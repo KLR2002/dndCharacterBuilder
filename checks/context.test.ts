@@ -117,6 +117,7 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
     if (name.includes("browserClient")) return { BrowserToolsClient: class {} };
     if (name.includes("catalogUpdateNotice")) return catalogUpdateNotice;
     if (name.includes("e2eSeedHook")) return { runE2eSeedHook: async () => {} };
+    if (name === "react-native") return { Platform: { OS: "ios" } };
     throw new Error(`Unexpected provider import: ${name}`);
   } });
   function commit() {

@@ -10,7 +10,7 @@ import {
 import { findClassData } from "../../rules/catalogs";
 import { classStepMinLevel, classStepOffer, isCreationFinished } from "../../rules/creationFlow";
 import { currentCompendium } from "../../services/compendium";
-import type { Character, CreationStepId } from "../../types/character";
+import type { Character } from "../../types/character";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { builderStyles as styles } from "./builderStyles";
@@ -23,8 +23,6 @@ export interface ClassLevelsSectionProps {
   fullHealOnLevelUp: boolean;
   totalLevel: number;
   activeBooks: ActiveBooks;
-  /** The Creation Step this part is hosted on. Unset in the free-form builder. */
-  step?: CreationStepId;
   /** Opens the Subclass step; the archetype line is plain text without it. */
   onOpenSubclassStep?: () => void;
   theme: any;
@@ -37,7 +35,6 @@ export const ClassLevelsSection: React.FC<ClassLevelsSectionProps> = ({
   fullHealOnLevelUp,
   totalLevel,
   activeBooks,
-  step,
   onOpenSubclassStep,
   theme,
 }) => {
@@ -58,10 +55,10 @@ export const ClassLevelsSection: React.FC<ClassLevelsSectionProps> = ({
   };
 
   // What the Class step offers here: Edit Build on a finished character lowers a held class's level but
-  // offers no raise or add-class control (a level up enters through the Level-Up Flow); a draft or the
-  // free-form builder keeps the full controls.
-  const editBuild = step !== undefined && isCreationFinished(character);
-  const canRaiseLevel = step === undefined || !isCreationFinished(character);
+  // offers no raise or add-class control (a level up enters through the Level-Up Flow); a draft keeps the
+  // full controls.
+  const editBuild = isCreationFinished(character);
+  const canRaiseLevel = !isCreationFinished(character);
   // The lowest level each held class can be lowered to; lowering below 1 removes the class.
   const canLowerTo = (level: number, classIndex: number) => level > classStepMinLevel(editBuild ? "edit" : undefined, classIndex);
   const maxLevel = classStepOffer().startingLevel.max;

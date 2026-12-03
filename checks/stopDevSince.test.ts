@@ -69,7 +69,7 @@ test("--since stops only the processes started after it", async () => {
   const fakeB = spawnFake();
   assert.ok(fakeB.pid !== undefined);
 
-  const result = await runStopDev(["--since", `@${since}`]);
+  const result = await runStopDev(["--android", "--since", `@${since}`]);
 
   assert.equal(await waitForExit(fakeB.pid, 5000), true, `fake B ${fakeB.pid} is still alive`);
   assert.equal(isAlive(fakeA.pid), true, `fake A ${fakeA.pid} was signalled`);
@@ -77,6 +77,23 @@ test("--since stops only the processes started after it", async () => {
     `left running \\(started before --since\\): gradle daemon pid\\(s\\) .*\\b${fakeA.pid}\\b`,
   );
   assert.match(result.output, leftRunning);
+  assert.equal(result.status, 0, result.output);
+});
+
+test("without --android, no Gradle daemon is signalled, even one started after --since", async () => {
+  const fakeA = spawnFake();
+  assert.ok(fakeA.pid !== undefined);
+  await sleep(2500);
+  const since = Math.floor(Date.now() / 1000);
+  await sleep(1100);
+  const fakeB = spawnFake();
+  assert.ok(fakeB.pid !== undefined);
+
+  const result = await runStopDev(["--since", `@${since}`]);
+
+  assert.equal(isAlive(fakeB.pid), true, `fake B ${fakeB.pid} was signalled without --android`);
+  assert.equal(isAlive(fakeA.pid), true, `fake A ${fakeA.pid} was signalled without --android`);
+  assert.doesNotMatch(result.output, /gradle daemon|emulator|adb/, result.output);
   assert.equal(result.status, 0, result.output);
 });
 

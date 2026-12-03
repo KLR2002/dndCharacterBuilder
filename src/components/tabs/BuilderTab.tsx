@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { ScrollView, Text, TouchableOpacity } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { ScrollView } from "react-native";
 import { UNSET_ABILITY_SCORE, unsetAbilityScores } from "../../constants/rules";
 import { POINT_BUY_BUDGET, canSetPointBuyScore, pointBuySpent } from "../../rules/pointBuy";
 import { proficiencySheet, sourceGrants } from "../../rules/proficiencySheet";
@@ -45,12 +44,9 @@ interface BuilderTabProps {
   character?: Character;
   onUpdate?: (updates: Partial<Character> | ((character: Character) => Character)) => void;
   onViewDetail?: (item: any) => void;
-  /**
-   * The Creation Step this tab is hosted on in the Creation Flow: only that step's section renders and the
-   * section nav is hidden. Unset in the free-form builder, where the nav switches sections.
-   */
-  step?: CreationStepId;
-  /** Opens the Subclass step from the Class tab's archetype line. Unset where there is no Creation Flow. */
+  /** The Creation Step this tab is hosted on: only that step's section renders. */
+  step: CreationStepId;
+  /** Opens the Subclass step from the Class tab's archetype line. */
   onOpenSubclassStep?: () => void;
 }
 
@@ -78,7 +74,6 @@ export const BuilderTab: React.FC<BuilderTabProps> = ({
   const { currentCharacter, updateCharacter: contextUpdate, activeBooks, fullHealOnLevelUp } = useCharacters();
 
   const [localDetail, setLocalDetail] = useState<any>(null);
-  const [activeSection, setActiveSection] = useState<"abilities" | "race" | "background" | "class">("abilities");
   const [pendingValue, setPendingValue] = useState<number | null>(null);
   const [pendingRoll, setPendingRoll] = useState<number | null>(null);
 
@@ -244,49 +239,12 @@ export const BuilderTab: React.FC<BuilderTabProps> = ({
   const resolvedLanguages = sheet.languages.map((l) => l.name);
   const resolvedTools = sheet.tools.map((t) => t.name);
 
-  const sectionTabs = [
-    { key: "abilities" as const, label: "Abilities", icon: "body-outline" as const },
-    { key: "race" as const, label: "Race", icon: "leaf-outline" as const },
-    { key: "background" as const, label: "Background", icon: "book-outline" as const },
-    { key: "class" as const, label: "Class", icon: "shield-outline" as const },
-  ];
-
-  // Hosted on one Creation Step, the matching section renders alone; the nav is hidden.
-  const hostedSection = step ? STEP_SECTION[step] : undefined;
+  // The Creation Step hosts one builder section; the other sections do not render.
+  const hostedSection = STEP_SECTION[step];
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={[styles.content, flowScrollPad]}>
-      {/* ── Section Tab Nav ── */}
-      {!step && (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={[styles.tabsScroll, { borderColor: theme.border }]}
-        contentContainerStyle={styles.tabsContent}
-      >
-        {sectionTabs.map(({ key, label, icon }) => {
-          const active = activeSection === key;
-          return (
-            <TouchableOpacity
-              key={key}
-              onPress={() => setActiveSection(key)}
-              style={[
-                styles.tabBtn,
-                {
-                  backgroundColor: active ? theme.accentGlow : "transparent",
-                  borderColor: active ? theme.accentHover : "transparent",
-                },
-              ]}
-            >
-              <Ionicons name={icon} size={15} color={active ? theme.accentHover : theme.textSecondary} />
-              <Text style={[styles.tabText, { color: active ? theme.accentHover : theme.textSecondary }]}>{label}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-      )}
-
-      {(hostedSection ?? activeSection) === "abilities" && (
+      {hostedSection === "abilities" && (
         <AbilityScoresSection
           character={character}
           onUpdate={onUpdate}
@@ -314,7 +272,7 @@ export const BuilderTab: React.FC<BuilderTabProps> = ({
         />
       )}
 
-      {(hostedSection ?? activeSection) === "race" && (
+      {hostedSection === "race" && (
         <AncestrySection
           character={character}
           onUpdate={onUpdate}
@@ -323,11 +281,11 @@ export const BuilderTab: React.FC<BuilderTabProps> = ({
           proficiencyChoices={raceProficiencyChoices}
           onViewDetail={onViewDetail}
           theme={theme}
-          step={step === "subrace" ? "subrace" : step === "race" ? "race" : undefined}
+          step={step === "subrace" ? "subrace" : "race"}
         />
       )}
 
-      {(hostedSection ?? activeSection) === "background" && (
+      {hostedSection === "background" && (
         <BackgroundSection
           character={character}
           onUpdate={onUpdate}
@@ -342,7 +300,7 @@ export const BuilderTab: React.FC<BuilderTabProps> = ({
         />
       )}
 
-      {(hostedSection ?? activeSection) === "class" && (
+      {hostedSection === "class" && (
         <ClassSteps
           character={character}
           onUpdate={onUpdate}

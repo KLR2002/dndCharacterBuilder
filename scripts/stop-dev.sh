@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
-# Stops what a session started: the emulators, the adb server, the Gradle and
-# Kotlin daemons, and the web servers listening on the --port numbers given.
-# With --since <time>, only the processes started at or after that time are
-# stopped, so a session leaves alone what the user started earlier. Then prints
-# what is still running.
+# Stops what a session started: the process group of each web server listening
+# on a --port number given. With --android, also the emulators, the adb server
+# and the Gradle and Kotlin daemons. Android tooling is opt-in because another
+# session may be using it. With --since <time>, only the processes started at or
+# after that time are stopped, so a session leaves alone what the user started
+# earlier. Then prints what is still running, of the kinds it was asked to stop.
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
-usage: scripts/stop-dev.sh [--since <time>] [--port <n>]...
+usage: scripts/stop-dev.sh [--android] [--since <time>] [--port <n>]...
 
-Stops the running emulators, the adb server and the Gradle and Kotlin daemons,
-and the process group of each process listening on a --port <n>. Repeat --port
-for each web server. Then prints what is still running.
+Stops the process group of each process listening on a --port <n>. Repeat
+--port for each web server. Then prints what is still running.
+
+--android also stops the running emulators, the adb server and the Gradle and
+Kotlin daemons. Without it they are never signalled, whatever --since says.
 
 --since <time> (any time date -d reads, such as @1763862000) limits the stop to
 the processes started at or after that time. Older processes are never signalled
@@ -25,8 +28,13 @@ EOF
 
 ports=()
 since_epoch=""
+android=0
 while (($# > 0)); do
   case "$1" in
+    --android)
+      android=1
+      shift
+      ;;
     --since)
       if (($# < 2)) || [[ -z "$2" ]] || ! since_epoch="$(date -d "$2" +%s 2>/dev/null)"; then
         echo "stop-dev: --since needs a time date -d reads, such as @1763862000" >&2
@@ -272,7 +280,12 @@ still_running() {
 
 report() {
   local port line older
-  for port in 5037 ${ports[@]+"${ports[@]}"}; do
+  local -a checked=()
+  if ((android)); then
+    checked+=(5037)
+  fi
+  checked+=(${ports[@]+"${ports[@]}"})
+  for port in ${checked[@]+"${checked[@]}"}; do
     line="$(listening_since "$port")"
     if [[ -n "$since_epoch" ]]; then
       if [[ -n "$line" ]]; then
@@ -288,15 +301,19 @@ report() {
       alive=1
     fi
   done
-  still_running "emulator" -x 'qemu-system-.*'
-  still_running "adb server" -x adb
-  still_running "gradle daemon" -f GradleDaemon
-  still_running "kotlin daemon" -f KotlinCompileDaemon
+  if ((android)); then
+    still_running "emulator" -x 'qemu-system-.*'
+    still_running "adb server" -x adb
+    still_running "gradle daemon" -f GradleDaemon
+    still_running "kotlin daemon" -f KotlinCompileDaemon
+  fi
 }
 
-stop_emulators
-stop_adb
-stop_gradle
+if ((android)); then
+  stop_emulators
+  stop_adb
+  stop_gradle
+fi
 for port in ${ports[@]+"${ports[@]}"}; do
   stop_port "$port"
   wait_for_port_free "$port"
