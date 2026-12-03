@@ -2,8 +2,8 @@
 // scripts/lib/scenarios.mjs (the character tabs and the Builder subtabs, home, settings, and the modals opened from
 // them) and checks each one: its expected texts, labels and rail buttons, the Builder's text rows, that no element
 // sticks out of a non-scrolling parent, that no text is squeezed, that no button holds another one, and that a long
-// character name is clipped in the header. Checks that open their own pages (the dice tray, the level-up flow, the modals, the sheet and the rest) live
-// in scripts/layout-checks/, one module per area. Each module exports `checks`, an array of { name, run, shot?,
+// character name is clipped in the header. Checks that open their own pages (the dice tray, the level-up flow,
+// the modals, the sheet and the rest) live in scripts/layout-checks/, one module per area. Each module exports `checks`, an array of { name, run, shot?,
 // integrated? }; the runner discovers the modules in file-name order, so a new check goes in its area's module or in
 // a new `*.mjs` file there. The shared helpers are in scripts/lib/layout-support.mjs. The helpers that start the app
 // and seed it are in scripts/lib/app-driver.mjs (see docs/agents/driving-the-app.md).
