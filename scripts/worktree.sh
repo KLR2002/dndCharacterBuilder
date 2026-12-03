@@ -96,6 +96,7 @@ else
   echo "merge of $branch failed: resolve the conflict, then rerun" >&2
   exit 1
 fi
+bash "$worktree/scripts/origin-master-warning.sh" "$branch"
 
 # `--version` makes tsc print its version and exit, so this checks that npm and tsc start
 # without running the full typecheck.
