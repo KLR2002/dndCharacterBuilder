@@ -6,8 +6,8 @@ Spec: `.scratch/layout-check-modules/spec.md` (read "Decisions" and "Verifying a
 
 ## What to build
 
-- `scripts/layout-checks/builder.mjs`: "Builder ASI feat Fighting Initiate" and "Subclass step keeps its list" (both integrated-only: the module filters them with `INTEGRATED`), with `controlDisabled` if only they use it.
-- `scripts/layout-checks/level-up.mjs`: every "Level-Up Flow …" check, "Level up hidden at level 20", "Spells after level-up", and "Level-Up Flow replace a spell" (SRD only: filtered with `INTEGRATED`), with `LU_ID`, `LU_NAME`, `continueFlow`, `openLevelUp`, `learnDueSpells`, `walkToReview`, `continueEnabledSoon`, `openAsiFeatStep` and the other helpers only they use.
+- `scripts/layout-checks/builder.mjs`: "Builder ASI feat Fighting Initiate" and "Subclass step keeps its list" (both `integrated: true`), with `controlDisabled` if only they use it.
+- `scripts/layout-checks/level-up.mjs`: every "Level-Up Flow …" check, "Level up hidden at level 20", "Spells after level-up", and "Level-Up Flow replace a spell" (`integrated: false`), with `LU_ID`, `LU_NAME`, `continueFlow`, `openLevelUp`, `learnDueSpells`, `walkToReview`, `continueEnabledSoon`, `openAsiFeatStep` and the other helpers only they use.
 - Helpers both areas or the runner use (for example `readStoredCharacter`, `restoreSeededCharacter`, `waitForVisibleText`) go to `scripts/lib/layout-support.mjs`.
 
 ## Acceptance Criteria
@@ -18,3 +18,7 @@ Spec: `.scratch/layout-check-modules/spec.md` (read "Decisions" and "Verifying a
 ## Blocked by
 
 01
+
+## Also in this ticket
+
+- The runner filters discovered entries on the `integrated` flag (spec, "Decisions"): `true` only with `--integrated`, `false` only on the SRD Baseline, absent on both. The module-shape test also fails when `integrated` is present and not a boolean.
