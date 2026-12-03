@@ -8,6 +8,7 @@ How to allocate model tiers when invoking subagents to conserve tokens and preve
 - **Implementers**: Haiku (`model: "haiku"`), one per ticket, in its own worktree. The brief carries the analysis: exact files, the seam to test, the acceptance criteria. An implementer writes its own code and never spawns further agents; say so in the brief.
 - **Mistral Large 4, only when the user asks for it**: a T3 delegate (`delegate_task`, provider `acpRegistry_mistral_vibe`, model `mistral-large-4-0-3`, `isolation: "worktree"`). Pass `options.mode: "auto-approve"`: the default mode stops on every shell command and the child stalls. It has no Skill tool, so the brief spells out the red-green steps in words.
 - **Brief contents**: the ticket path, the integration branch, the commit trailer, the verified facts (files, lines, the seam), and a pointer to "Implementer Rules" below. Every rule in that section reaches the implementer through the pointer, so the brief carries only what is specific to the ticket.
+- **Integration branch source**: the main session cuts the integration branch from `origin/master` after `git fetch origin`, since local `master` can lag far behind it.
 - **Reviewers**: Sonnet (`model: "sonnet"`), including the sub-agents of the `code-review` skill.
 - **Research and grep legwork**: the cheapest tier (an Explore agent, or Haiku) with a focused, bounded prompt: pass exact file lists and target diff filters rather than open-ended scans.
 
