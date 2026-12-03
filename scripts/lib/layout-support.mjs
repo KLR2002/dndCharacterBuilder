@@ -212,3 +212,87 @@ export async function waitForVisibleText(page, text) {
     .then(() => true)
     .catch(() => false);
 }
+
+// Checks the shape of the open modal against its width: on phones a bottom sheet flush with the bottom
+// edge and full width, a visible strip of background above it (at least about 10% of the screen), a handle
+// labelled "Close" at its top and no ✕; on wide screens a centred dialog of at most about 560px with a ✕
+// and no handle. Returns one message per violation.
+export async function checkModalShape(page, width) {
+  const shape = await page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"]');
+    const sheet = dialog?.querySelector('[data-testid="modal-sheet"]') ?? null;
+    if (!sheet) return null;
+    const r = sheet.getBoundingClientRect();
+    const handle = sheet.querySelector('[aria-label="Close"][role="button"]');
+    const hr = handle?.getBoundingClientRect();
+    const hasCloseX = [...dialog.querySelectorAll("*")].some(
+      (e) => e.children.length === 0 && e.textContent.trim() === "✕",
+    );
+    return {
+      rect: { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width },
+      vw: window.innerWidth,
+      vh: window.innerHeight,
+      handle: hr ? { top: hr.top, bottom: hr.bottom } : null,
+      hasCloseX,
+    };
+  });
+  if (!shape) return ['no open modal sheet (data-testid="modal-sheet")'];
+  const { rect, vw, vh } = shape;
+  const out = [];
+  if (width < 600) {
+    if (rect.bottom < vh - 1)
+      out.push(`the sheet is not flush with the bottom edge (bottom ${Math.round(rect.bottom)}px of ${vh}px)`);
+    if (rect.left > 1 || rect.right < vw - 1)
+      out.push(`the sheet is not full width (${Math.round(rect.left)}..${Math.round(rect.right)}px of ${vw}px)`);
+    if (rect.top < vh * 0.09)
+      out.push(`the background strip above the sheet is only ${Math.round(rect.top)}px (${((rect.top / vh) * 100).toFixed(1)}% of ${vh}px), under about 10%`);
+    if (shape.hasCloseX) out.push("the phone sheet shows a ✕ button");
+    if (!shape.handle) out.push('the phone sheet has no handle labelled "Close"');
+    else if (shape.handle.bottom > rect.top + 48) out.push('the "Close" handle is not at the top of the sheet');
+  } else {
+    if (rect.width > 561) out.push(`the dialog is ${Math.round(rect.width)}px wide, over about 560px`);
+    if (rect.bottom >= vh - 1) out.push("the wide-screen dialog sits on the bottom edge instead of centred");
+    if (Math.abs(rect.top - (vh - rect.bottom)) > 2)
+      out.push(`the dialog is not centred (${Math.round(rect.top)}px above, ${Math.round(vh - rect.bottom)}px below)`);
+    if (!shape.hasCloseX) out.push("the wide-screen dialog has no ✕ button");
+    if (shape.handle) out.push("the wide-screen dialog shows a drag handle");
+  }
+  return out;
+}
+
+// Closes the open modal through the shell's own close control at the current width: the handle labelled
+// "Close" on phones, the ✕ button on wide screens.
+export async function closeModalViaShell(page) {
+  const handle = page.locator('[aria-label="Close"][role="button"]').first();
+  if ((await handle.count()) > 0) await handle.click({ timeout: 5000 });
+  else await page.getByText("✕", { exact: true }).first().click({ timeout: 5000 });
+}
+
+// Drags the top of the sheet's content (just below the handle) downward with the mouse, the web form of
+// the phone's swipe-down: only the sheet's drag handler can close the modal from there, not a button press.
+// False when no sheet was found.
+export async function swipeSheetDown(page) {
+  // The dialog wrapper mounts a beat after the modal content, so wait for it before looking for the sheet.
+  await page.waitForSelector('[role="dialog"] [data-testid="modal-sheet"]', { state: "attached", timeout: 10000 }).catch(() => {});
+  const pt = await page.evaluate(() => {
+    const sheet = document.querySelector('[role="dialog"] [data-testid="modal-sheet"]');
+    if (!sheet) return null;
+    const r = sheet.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + 44 };
+  });
+  if (!pt) return false;
+  await page.mouse.move(pt.x, pt.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(pt.x, pt.y + i * 24, { steps: 2 });
+  await page.mouse.up();
+  return true;
+}
+
+// Runs in the browser. The open hit point modal (normal or wild shape): the smallest ancestor of its Amount field that holds the title and the buttons.
+export function findHpModal() {
+  for (let a = document.querySelector('[aria-label="Amount"]'); a; a = a.parentElement) {
+    const text = a.textContent || "";
+    if ((text.includes("Hit Points") || text.includes("Wild Shape HP")) && text.includes("Set to")) return a;
+  }
+  return null;
+}
