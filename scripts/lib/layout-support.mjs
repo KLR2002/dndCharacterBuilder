@@ -168,3 +168,47 @@ export function findLayoutViolations(root) {
   }
   return [...new Set(out)];
 }
+
+// Samples `shown` (an async check that resolves true while the item is on the page) every 100ms for `ms`.
+// Resolves true when the item never appeared in the window, false the first time it did: an absence
+// holds across a quiet window, not on a single read.
+export async function assertAbsentFor(shown, ms = 400) {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await shown()) return false;
+    if (Date.now() >= end) return true;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+}
+
+// The stored Character by id, read from the browser's localStorage.
+export function readStoredCharacter(page, id) {
+  return page.evaluate((charId) => JSON.parse(localStorage.getItem("@dnd5e_characters") ?? "[]").find((c) => c.id === charId) ?? null, id);
+}
+
+// Puts the seeded copy of character `id` back in storage on every load of `page`. The seed is written once per
+// width's context, so without this a check that reads exact numbers off the character sees whatever earlier
+// scenarios at that width changed (rolling abilities on Rendar's builder resets his base scores).
+export function restoreSeededCharacter(page, id) {
+  const seeded = ACTIVE_SEED.characters.find((c) => c.id === id);
+  return page.addInitScript((c) => {
+    const list = JSON.parse(localStorage.getItem("@dnd5e_characters") ?? "[]");
+    localStorage.setItem("@dnd5e_characters", JSON.stringify(list.map((x) => (x.id === c.id ? c : x))));
+  }, seeded);
+}
+
+// True when a visible leaf element shows exactly `text` (the stack can keep a hidden copy of the
+// previous screen, so a plain first() locator can wait on the hidden one).
+export async function waitForVisibleText(page, text) {
+  return page
+    .waitForFunction(
+      (needle) =>
+        [...document.querySelectorAll("*")].some(
+          (e) => e.children.length === 0 && e.textContent.trim() === needle && e.getBoundingClientRect().height > 0
+        ),
+      text,
+      { timeout: 10000, polling: 100 }
+    )
+    .then(() => true)
+    .catch(() => false);
+}
