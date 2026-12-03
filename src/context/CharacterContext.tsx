@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
 import { DEFAULT_ACTIVE_BOOK_CODES, SRD_SOURCE } from "../constants/books";
 import {
   DEFAULT_SETTINGS,
@@ -422,6 +423,17 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
   const selectCharacter = (id: string | null) => {
     setSelectedCharacterId(id);
   };
+
+  // Test-only marker for the layout scenarios: on a web build flagged for E2E, expose `window.__appReady` once
+  // the saved settings, characters and folders are in state, so a scenario can wait for them after a reload.
+  useEffect(() => {
+    if (Platform.OS !== "web" || process.env.EXPO_PUBLIC_E2E !== "1" || isLoading) return;
+    const scope = window as unknown as { __appReady?: boolean };
+    scope.__appReady = true;
+    return () => {
+      delete scope.__appReady;
+    };
+  }, [isLoading]);
 
   // The open character is reconciled against the active books when it is opened, when the books change,
   // when the catalog is swapped, and once loading finishes (it may be selected before its record loads).
