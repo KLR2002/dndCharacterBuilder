@@ -1,6 +1,6 @@
 # Layout checks in one module per area
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Problem
 

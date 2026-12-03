@@ -1,6 +1,7 @@
 # 02: Builder and Level-Up Flow checks
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 63ecebe6, 6bd9a653, e2a146af. The flag check was red on a temporary non-boolean fixture. Names unchanged (110 SRD, 135 integrated). Gate on 57da5043: check:all, layout:check (SRD, all widths) and layout:check --integrated at 320 passed.
 
 Spec: `.scratch/layout-check-modules/spec.md` (read "Decisions" and "Verifying a move").
 
@@ -12,8 +13,8 @@ Spec: `.scratch/layout-check-modules/spec.md` (read "Decisions" and "Verifying a
 
 ## Acceptance Criteria
 
-- [ ] Those checks run from the two modules; the runner no longer declares them or their area-only helpers.
-- [ ] "Verifying a move" steps 1 to 3 hold (moved names: all of the above; run `-- --integrated` for the builder module).
+- [x] Those checks run from the two modules; the runner no longer declares them or their area-only helpers.
+- [x] "Verifying a move" steps 1 to 3 hold (moved names: all of the above; run `-- --integrated` for the builder module).
 
 ## Blocked by
 

@@ -1,6 +1,7 @@
 # 03: Wild Shape, hit point modal, modal closing and draft folder checks
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 40e9afe1. Names unchanged (110 SRD, 135 integrated). Gate on 57da5043: check:all, layout:check (SRD, all widths) and layout:check --integrated at 320 passed.
 
 Spec: `.scratch/layout-check-modules/spec.md` (read "Decisions" and "Verifying a move").
 
@@ -13,8 +14,8 @@ Spec: `.scratch/layout-check-modules/spec.md` (read "Decisions" and "Verifying a
 
 ## Acceptance Criteria
 
-- [ ] Those checks run from the three modules; the runner no longer declares them or their area-only helpers.
-- [ ] "Verifying a move" steps 1 to 3 hold (moved names: the five above).
+- [x] Those checks run from the three modules; the runner no longer declares them or their area-only helpers.
+- [x] "Verifying a move" steps 1 to 3 hold (moved names: the five above).
 
 ## Blocked by
 

@@ -1,6 +1,7 @@
 # 05: Dice checks, and the runner without an inline list
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 20802f82, 57da5043. The runner is 584 lines with no inline check. Names unchanged (110 SRD, 135 integrated). Gate on 57da5043: check:all, layout:check (SRD, all widths) and layout:check --integrated at 320 passed.
 
 Spec: `.scratch/layout-check-modules/spec.md` (read "Decisions", "Verifying a move" and "Acceptance").
 
@@ -12,9 +13,9 @@ Spec: `.scratch/layout-check-modules/spec.md` (read "Decisions", "Verifying a mo
 
 ## Acceptance Criteria
 
-- [ ] `grep -n "^async function check\|EXTRA_CHECKS = \[" scripts/layout-check.mjs` finds only the SCREENS walk (`checkScreens`, `checkExpected`, `checkNoShrinkRows` and the like), no extra check and no literal list.
-- [ ] "Verifying a move" steps 1 to 3 hold (moved names: the seven dice checks).
-- [ ] The header comment carries the pointer.
+- [x] `grep -n "^async function check\|EXTRA_CHECKS = \[" scripts/layout-check.mjs` finds only the SCREENS walk (`checkScreens`, `checkExpected`, `checkNoShrinkRows` and the like), no extra check and no literal list.
+- [x] "Verifying a move" steps 1 to 3 hold (moved names: the seven dice checks).
+- [x] The header comment carries the pointer.
 
 ## Blocked by
 

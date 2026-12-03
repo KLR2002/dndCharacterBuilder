@@ -1,6 +1,7 @@
 # 01: Support module, discovery, and the beasts checks
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** a1dba77a. The module-shape test was red on the missing folder, then green. Names unchanged (110 SRD, 135 integrated). Gate on 57da5043: check:all, layout:check (SRD, all widths) and layout:check --integrated at 320 passed.
 
 Spec: `.scratch/layout-check-modules/spec.md` (read "Decisions" and "Verifying a move").
 
@@ -13,9 +14,9 @@ Spec: `.scratch/layout-check-modules/spec.md` (read "Decisions" and "Verifying a
 
 ## Acceptance Criteria
 
-- [ ] The four beasts checks run from `scripts/layout-checks/beasts.mjs`; the runner no longer declares them or their helpers.
-- [ ] The module-shape test exists, was red, and passes.
-- [ ] "Verifying a move" steps 1 to 3 hold (moved names: the four above; include `-- --integrated`).
+- [x] The four beasts checks run from `scripts/layout-checks/beasts.mjs`; the runner no longer declares them or their helpers.
+- [x] The module-shape test exists, was red, and passes.
+- [x] "Verifying a move" steps 1 to 3 hold (moved names: the four above; include `-- --integrated`).
 
 ## Constraints
 
