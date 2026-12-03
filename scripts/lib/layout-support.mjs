@@ -306,6 +306,19 @@ export function findHpModal() {
   return null;
 }
 
+// Runs in the browser. Whether the button labelled `text` is disabled, read from the aria-disabled that the Button
+// sets on its touch target (the element with a tabindex). Null when no such label is on the page; `state` says what was read.
+export function buttonDisabled(text) {
+  const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent.includes(text));
+  const target = el?.closest("[tabindex]");
+  if (!target) {
+    const near = [...document.querySelectorAll("*")].filter((e) => e.children.length === 0 && /Claim|Choose|Starting|Equipment/.test(e.textContent)).map((e) => e.textContent).slice(0, 10);
+    return { disabled: null, state: `no button with that label; near: ${near.join(" | ")}` };
+  }
+  const aria = target.getAttribute("aria-disabled");
+  return { disabled: aria === "true", state: `aria-disabled=${aria}` };
+}
+
 // "#rrggbb" as the CSS rgb() string getComputedStyle returns.
 export function hexToRgbString(hex) {
   const n = Number.parseInt(hex.slice(1), 16);
