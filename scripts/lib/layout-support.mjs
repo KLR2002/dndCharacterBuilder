@@ -12,6 +12,15 @@ export const INTEGRATED = process.argv.includes("--integrated") || process.env.L
 // The deviceScaleFactor of the browser contexts (DSF env). 1 by default: a full run at 1 gives the
 // same results as at 2 (GREEN, no violations), a little faster and with less memory.
 export const DSF = Number(process.env.DSF ?? 1);
+// The integrated run exists to catch long names and extra options, and those overflow at the narrowest
+// width, so it runs at 320 only unless WIDTHS is set explicitly.
+// Empty entries (a trailing comma) and non-numbers are dropped; a WIDTHS that names no width fails the run.
+const WIDTHS_RAW = process.env.WIDTHS ?? (INTEGRATED ? "320" : "320,393,768,1280");
+export const WIDTHS = WIDTHS_RAW.split(",").map((entry) => entry.trim()).filter(Boolean).map(Number).filter((width) => Number.isFinite(width) && width > 0);
+if (WIDTHS.length === 0) throw new Error(`WIDTHS="${WIDTHS_RAW}" names no width (for example WIDTHS=393,768)`);
+// The width the run-once checks use (the die-count cap, the result-card auto-dismiss): always the
+// narrowest width of this run, so dropping a default width never drops the branch with it.
+export const SINGLE_RUN_WIDTH = Math.min(...WIDTHS);
 // Lowercase substrings from SHOTS_ONLY ("all" writes every screenshot). Unset by default: a scenario or
 // extra check then writes its screenshot only when it fails or when it is marked shot: true.
 const SHOTS_ONLY = (process.env.SHOTS_ONLY ?? "").split(",").map((term) => term.trim().toLowerCase()).filter(Boolean);
@@ -295,4 +304,27 @@ export function findHpModal() {
     if ((text.includes("Hit Points") || text.includes("Wild Shape HP")) && text.includes("Set to")) return a;
   }
   return null;
+}
+
+// "#rrggbb" as the CSS rgb() string getComputedStyle returns.
+export function hexToRgbString(hex) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
+
+// Runs in the browser. No <button> or [role="button"] may contain another one: React logs "cannot contain
+// a nested <button>" for it and the inner control is not reliably tappable. `scopeSelector` is a CSS selector
+// to search inside, or null/"" for the whole document. Returns one message per offending outer button.
+export function findNestedButtonViolations(scopeSelector) {
+  const root = scopeSelector ? document.querySelector(scopeSelector) : document;
+  const out = [];
+  if (!root) return out;
+  for (const b of root.querySelectorAll('button, [role="button"]')) {
+    const inner = b.querySelectorAll('button, [role="button"]');
+    if (inner.length > 0) {
+      const name = b.getAttribute("aria-label") || (b.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30);
+      out.push(`the button "${name}" contains ${inner.length} nested button(s)`);
+    }
+  }
+  return [...new Set(out)];
 }
