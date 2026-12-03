@@ -53,7 +53,7 @@ export function classStepOffer(): ClassStepOffer {
  * The lowest level a held class can be lowered to in the given build-flow context, by the class's index in
  * `classes`: 0 means lowering below 1 removes the class through `removeClassLevel`. Edit Build (`"edit"`, a
  * finished Character reopened in the flow) keeps the first class at least 1 while a later class can be
- * lowered below 1, removing it; outside Edit Build (`undefined`: a draft or the free-form builder) any class
+ * lowered below 1, removing it; outside Edit Build (`undefined`: a draft) any class
  * may be lowered to removal.
  */
 export function classStepMinLevel(mode: "edit" | undefined, classIndex: number): number {

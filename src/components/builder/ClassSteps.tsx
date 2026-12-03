@@ -54,11 +54,8 @@ export interface ClassStepsProps {
   }) => void;
   theme: any;
   activeBooks: ActiveBooks;
-  /**
-   * The Creation Step this section is hosted on in the Creation Flow: only that step's parts render. Unset in
-   * the free-form builder, where every part renders in order.
-   */
-  step?: CreationStepId;
+  /** The Creation Step this section is hosted on: only that step's parts render. */
+  step: CreationStepId;
   /** Opens the Subclass step from the archetype line on the Class step. */
   onOpenSubclassStep?: () => void;
 }
@@ -116,20 +113,19 @@ export const ClassSteps: React.FC<ClassStepsProps> = ({
 
   return (
     <View style={styles.section}>
-      {(!step || step === "class") && (
+      {step === "class" && (
         <ClassLevelsSection
           character={character}
           onUpdate={onUpdate}
           fullHealOnLevelUp={fullHealOnLevelUp}
           totalLevel={totalLevel}
           activeBooks={activeBooks}
-          step={step}
           onOpenSubclassStep={onOpenSubclassStep}
           theme={theme}
         />
       )}
 
-      {(!step || step === "subclass") && (
+      {step === "subclass" && (
         <SubclassSection
           character={character}
           onUpdate={onUpdate}
@@ -138,7 +134,7 @@ export const ClassSteps: React.FC<ClassStepsProps> = ({
         />
       )}
 
-      {(!step || step === "classChoices") && (
+      {step === "classChoices" && (
         <ClassChoiceCards
           view={classChoices}
           picks={picks}
@@ -150,7 +146,7 @@ export const ClassSteps: React.FC<ClassStepsProps> = ({
         />
       )}
 
-      {(!step || step === "asiFeats") && (
+      {step === "asiFeats" && (
         <AsiFeatSection
           character={character}
           onUpdate={onUpdate}
@@ -164,7 +160,7 @@ export const ClassSteps: React.FC<ClassStepsProps> = ({
         />
       )}
 
-      {(!step || step === "equipment") && (
+      {step === "equipment" && (
         <ClassEquipmentSection
           character={character}
           onUpdate={onUpdate}
@@ -180,7 +176,7 @@ export const ClassSteps: React.FC<ClassStepsProps> = ({
         />
       )}
 
-      {(!step || step === "classChoices") && hasAnyClass && (
+      {step === "classChoices" && hasAnyClass && (
         <OptionalFeatureCard
           options={classChoices.optionalFeatures}
           replacements={character.optionalFeatureReplacements}
@@ -190,7 +186,7 @@ export const ClassSteps: React.FC<ClassStepsProps> = ({
         />
       )}
 
-      {(!step || step === "class") && (
+      {step === "class" && (
         <ClassListSection
           character={character}
           onUpdate={onUpdate}

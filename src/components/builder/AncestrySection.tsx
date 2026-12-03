@@ -45,11 +45,8 @@ export interface AncestrySectionProps {
   proficiencyChoices: AvailableRuleChoice[];
   onViewDetail: (item: { title: string; subtitle?: string; source?: string; description?: string }) => void;
   theme: any;
-  /**
-   * The Creation Step this section is hosted on: "race" shows the race and its cards, "subrace" shows only the
-   * subrace picker for the held race. Unset in the free-form builder, where everything renders at once.
-   */
-  step?: "race" | "subrace";
+  /** The Creation Step this section is hosted on: "race" shows the race and its cards, "subrace" shows only the subrace picker for the held race. */
+  step: "race" | "subrace";
 }
 
 export const AncestrySection: React.FC<AncestrySectionProps> = ({
@@ -188,7 +185,7 @@ export const AncestrySection: React.FC<AncestrySectionProps> = ({
     );
   };
 
-  // The Subrace step of the Creation Flow shows only the subrace picker for the held race.
+  // The Subrace step shows only the subrace picker for the held race.
   if (step === "subrace") {
     const { race: heldRace } = findHeldRace(allRaces, character.race, activeBooks);
     const subraces = heldRace?.subraces ?? [];

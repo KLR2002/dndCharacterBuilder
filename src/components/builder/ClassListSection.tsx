@@ -19,8 +19,8 @@ export interface ClassListSectionProps {
   fullHealOnLevelUp: boolean;
   allClasses: ClassData[];
   effectiveScores: Record<AbilityKey, number>;
-  /** The Creation Step this part is hosted on. Unset in the free-form builder. */
-  step?: CreationStepId;
+  /** The Creation Step this part is hosted on. */
+  step: CreationStepId;
   onViewDetail: (item: {
     title: string;
     subtitle?: string;
@@ -57,12 +57,9 @@ export const ClassListSection: React.FC<ClassListSectionProps> = ({
     );
   };
 
-  // In the Creation Flow the class list is the Class step's picker: it shows while no class is held and
-  // for a draft (which can still change its one class). Edit Build offers no add-class control, so the
-  // list stays hidden there.
-  const showClassList =
-    step === undefined ||
-    (step === "class" && (!hasAnyClass || !isCreationFinished(character)));
+  // The class list is the Class step's picker: it shows while no class is held and for a draft (which can
+  // still change its one class). Edit Build offers no add-class control, so the list stays hidden there.
+  const showClassList = step === "class" && (!hasAnyClass || !isCreationFinished(character));
   if (!showClassList) return null;
 
   return (
