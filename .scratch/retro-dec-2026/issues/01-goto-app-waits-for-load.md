@@ -1,6 +1,7 @@
 # 01: Layout checks wait for the saved data to load
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 67f35a10. Red with a 1.5 s load delay and no wait (3 violations), green with the wait; five green runs at 768. Gate on 983c1a89: check:all, layout:check (SRD, all widths) and layout:check --integrated at 320 passed.
 
 ## What to build
 
@@ -10,9 +11,9 @@ Then the Skip beasts check no longer needs its own polling: `checkSkipBeastsSett
 
 ## Acceptance Criteria
 
-- [ ] With the marker in place, `checkSkipBeastsSetting` reads the reloaded row once (no polling) and stays green at 320 and 768, five runs in a row at 768.
-- [ ] Removing the wait for the marker from `gotoApp` makes that check fail in at least one of five runs at 768, or, if the race does not reproduce locally, a temporary 1.5 s delay before `setIsLoading(false)` makes it fail without the wait and pass with it (show both).
-- [ ] A build without `EXPO_PUBLIC_E2E` defines no marker.
+- [x] With the marker in place, `checkSkipBeastsSetting` reads the reloaded row once (no polling) and stays green at 320 and 768, five runs in a row at 768.
+- [x] Removing the wait for the marker from `gotoApp` makes that check fail in at least one of five runs at 768, or, if the race does not reproduce locally, a temporary 1.5 s delay before `setIsLoading(false)` makes it fail without the wait and pass with it (show both).
+- [x] A build without `EXPO_PUBLIC_E2E` defines no marker.
 
 ## Verification
 

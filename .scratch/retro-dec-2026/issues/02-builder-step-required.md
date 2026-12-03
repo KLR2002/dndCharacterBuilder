@@ -1,6 +1,7 @@
 # 02: The builder sections always run on a Creation Step
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 4db12e19 (test wording in 983c1a89). The typecheck listed the one caller passing no step; no reachable !step branch. Gate on 983c1a89: check:all, layout:check (SRD, all widths) and layout:check --integrated at 320 passed.
 
 ## What to build
 
@@ -10,8 +11,8 @@ Make `step` required in each of those props (`CreationStepId`, or the narrower u
 
 ## Acceptance Criteria
 
-- [ ] No component under `src/components/builder/` or `src/components/tabs/BuilderTab.tsx` takes an optional `step`; `grep -rn "free-form builder" src` finds nothing; no `!step` branch is left in them.
-- [ ] Every Creation Step renders the same as before.
+- [x] No component under `src/components/builder/` or `src/components/tabs/BuilderTab.tsx` takes an optional `step`; `grep -rn "free-form builder" src` finds nothing; no `!step` branch is left in them.
+- [x] Every Creation Step renders the same as before.
 
 ## Verification
 

@@ -1,6 +1,7 @@
 # 03: Integration branches start from origin/master
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** e1c4b830, 3887ddcf (test environment typed in 983c1a89). Three red-green cases. An early run of the test wrote core.bare=true to the shared git config; it was reset, and the test now strips every GIT_ variable, which held under the hook. Gate on 983c1a89: check:all, layout:check (SRD, all widths) and layout:check --integrated at 320 passed.
 
 ## What to build
 
@@ -11,8 +12,8 @@ A branch cut from a stale local `master` (468 commits behind `origin/master`) pr
 
 ## Acceptance Criteria
 
-- [ ] The doc carries the line.
-- [ ] `worktree.sh` prints the warning for an integration branch missing `origin/master` commits, prints nothing extra when it contains `origin/master`, and prints nothing extra when there is no `origin` remote; the exit status is unchanged in all three.
+- [x] The doc carries the line.
+- [x] `worktree.sh` prints the warning for an integration branch missing `origin/master` commits, prints nothing extra when it contains `origin/master`, and prints nothing extra when there is no `origin` remote; the exit status is unchanged in all three.
 
 ## Verification
 

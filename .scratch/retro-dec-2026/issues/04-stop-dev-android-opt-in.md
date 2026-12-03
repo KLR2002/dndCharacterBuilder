@@ -1,6 +1,7 @@
 # 04: stop-dev.sh stops Android tooling only when asked
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 981edd67, 9a7ad2b7. Red-green: a fake Gradle daemon started after --since survives without --android. Gate on 983c1a89: check:all, layout:check (SRD, all widths) and layout:check --integrated at 320 passed.
 
 ## What to build
 
@@ -13,9 +14,9 @@
 
 ## Acceptance Criteria
 
-- [ ] Without `--android`, no emulator, adb or Gradle/Kotlin daemon is signalled, whatever `--since` says.
-- [ ] With `--android`, today's behaviour holds, `--since` included.
-- [ ] `--port` handling is unchanged.
+- [x] Without `--android`, no emulator, adb or Gradle/Kotlin daemon is signalled, whatever `--since` says.
+- [x] With `--android`, today's behaviour holds, `--since` included.
+- [x] `--port` handling is unchanged.
 
 ## Verification
 
