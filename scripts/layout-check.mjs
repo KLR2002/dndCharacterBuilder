@@ -4227,7 +4227,10 @@ const checkModules = [];
 for (const file of fs.readdirSync(CHECK_MODULES_DIR).filter((name) => name.endsWith(".mjs")).sort()) {
   checkModules.push(await import(pathToFileURL(join(CHECK_MODULES_DIR, file)).href));
 }
-const EXTRA_CHECKS = [...INLINE_CHECKS, ...checkModules.flatMap((mod) => mod.checks)];
+// An entry with `integrated: true` runs only with --integrated, `integrated: false` only on the SRD Baseline; without the flag it runs on both.
+const EXTRA_CHECKS = [...INLINE_CHECKS, ...checkModules.flatMap((mod) => mod.checks)].filter(
+  (check) => check.integrated === undefined || check.integrated === INTEGRATED,
+);
 
 // Every scenario name of this run: the SCREENS entries of the active catalog, then the extra checks.
 function scenarioNames() {

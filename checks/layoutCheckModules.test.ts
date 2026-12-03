@@ -25,6 +25,9 @@ for (const file of moduleFiles) {
     for (const check of mod.checks) {
       assert.equal(typeof check.name, "string", `${file}: an entry has no string name`);
       assert.equal(typeof check.run, "function", `${file}: "${check.name}" has no run function`);
+      if (check.integrated !== undefined) {
+        assert.equal(typeof check.integrated, "boolean", `${file}: "${check.name}" has an integrated flag that is not a boolean`);
+      }
     }
   });
 }
