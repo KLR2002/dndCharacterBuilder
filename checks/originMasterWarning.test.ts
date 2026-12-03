@@ -10,7 +10,7 @@ import path from "node:path";
 const scriptPath = path.join(process.cwd(), "scripts", "origin-master-warning.sh");
 // A git hook exports GIT_DIR and friends, which would point these commands at the repository that
 // runs the test. The environment is passed on without them.
-const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))) as NodeJS.ProcessEnv;
 // The repository's own hooks (core.hooksPath) would run on the throwaway commits, so they are off.
 const gitArgs = [
   "-c",
