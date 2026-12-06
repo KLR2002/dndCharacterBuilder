@@ -342,9 +342,118 @@ async function checkFolderMenu(ctx, width, meta) {
   return failures;
 }
 
+// Runs in the browser. The confirm button of the open dialog, found by its exact label: `disabled` is null when
+// the dialog has no such button.
+function dialogButtonState(label) {
+  const dialog = document.querySelector('[role="dialog"]');
+  const text = [...(dialog?.querySelectorAll("*") ?? [])].find((e) => e.children.length === 0 && e.textContent.trim() === label);
+  const target = text?.closest("[tabindex]");
+  if (!target) return { disabled: null };
+  return { disabled: target.getAttribute("aria-disabled") === "true" };
+}
+
+// Runs in the browser. The text of the visible home element with the test id `id`, or "".
+function visibleText(id) {
+  const el = [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.getClientRects().length > 0);
+  return el?.innerText ?? "";
+}
+
+// The "⋯" menu of the seeded top-level folder "Camp" offers Rename. The dialog opens filled with "Camp"; confirm is
+// disabled for an empty name and for "Trips" (a sibling of "Camp" in the seed), where the taken line shows; "Camp Two"
+// renames the folder and the header follows. The folder is renamed back to "Camp" through the same UI at the end,
+// because the seeded browser state is shared by the other folder checks at this width.
+async function checkFolderRename(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder rename]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  const nameInput = page.getByPlaceholder("e.g. Curse of Strahd, One-Shots");
+  const confirmButton = () => page.evaluate(dialogButtonState, "Rename");
+  const taken = page.getByText("A folder with this name is already here.", { exact: true });
+
+  const renameFolderTo = async (fromName, toName) => {
+    await page.getByRole("button", { name: `Folder actions ${fromName}`, exact: true }).click();
+    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await nameInput.waitFor({ state: "visible", timeout: 10000 });
+    await settleDialog(page);
+    await nameInput.fill(toName);
+    await settleDialog(page);
+    await page.locator('[role="dialog"]').getByText("Rename", { exact: true }).click();
+    await settle(page);
+  };
+
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  const camp = page.getByRole("button", { name: "Folder actions Camp", exact: true });
+  if (!(await camp.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`the home list shows no "Camp" folder`);
+    await closePage(page);
+    return failures;
+  }
+  await settle(page);
+  await camp.click();
+  const rename = page.getByRole("button", { name: "Rename", exact: true });
+  if (!(await rename.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`the "Folder actions Camp" menu does not list "Rename"`);
+    await closePage(page);
+    return failures;
+  }
+  await rename.click();
+  if (!(await nameInput.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`"Rename" did not open the name dialog`);
+    await closePage(page);
+    return failures;
+  }
+  await settleDialog(page);
+  if ((await nameInput.inputValue()) !== "Camp") fail(`the rename input does not start with "Camp"`);
+
+  await nameInput.fill("");
+  await settleDialog(page);
+  if ((await confirmButton()).disabled !== true) fail(`"Rename" is enabled for an empty name`);
+
+  await nameInput.fill("Trips");
+  if (!(await taken.waitFor({ state: "visible", timeout: 5000 }).then(() => true, () => false))) fail(`no taken-name line for "Trips", a sibling of "Camp"`);
+  if ((await confirmButton()).disabled !== true) fail(`"Rename" is enabled for "Trips", a name a sibling holds`);
+  await maybeShot(page, join(SHOTS, `FolderRenameTaken-${width}.png`), meta);
+
+  await nameInput.fill("Camp Two");
+  await settleDialog(page);
+  if (await taken.isVisible()) fail(`the taken-name line stays for "Camp Two"`);
+  if ((await confirmButton()).disabled !== false) fail(`"Rename" is disabled for "Camp Two"`);
+  await maybeShot(page, join(SHOTS, `FolderRename-${width}.png`), meta);
+  await page.locator('[role="dialog"]').getByText("Rename", { exact: true }).click();
+  await settle(page);
+
+  const header = () => page.evaluate(visibleText, CAMP_HEADER);
+  if (!(await page.getByText("Camp Two", { exact: true }).first().waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`the header does not read "Camp Two" after the rename`);
+  } else if (!(await header()).includes("Camp Two")) {
+    fail(`the "Camp" header does not read "Camp Two" after the rename`);
+  }
+
+  // Restore the seeded name through the same UI.
+  if (await page.getByRole("button", { name: "Folder actions Camp Two", exact: true }).count()) {
+    await renameFolderTo("Camp Two", "Camp");
+  }
+  if (!(await page.getByText("Camp", { exact: true }).first().waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`"Camp" was not restored after the rename check`);
+  }
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
   { name: "Folder menu and new subfolder", run: checkFolderMenu },
+  { name: "Folder menu rename", run: checkFolderRename },
   { name: "Drag a character onto a folder", run: checkFolderDrag },
 ];

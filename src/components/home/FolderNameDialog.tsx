@@ -14,6 +14,8 @@ type FolderNameDialogProps = {
   initialName: string;
   /** The folder the new or renamed folder sits in; null is the top level. */
   parentId: string | null;
+  /** The folder being renamed: it never clashes with its own name. */
+  excludeFolderId?: string | null;
   folders: Folder[];
   onConfirm: (name: string) => void;
   onClose: () => void;
@@ -25,6 +27,7 @@ export function FolderNameDialog({
   confirmLabel,
   initialName,
   parentId,
+  excludeFolderId,
   folders,
   onConfirm,
   onClose,
@@ -38,7 +41,7 @@ export function FolderNameDialog({
   }
 
   const trimmed = name.trim();
-  const taken = trimmed.length > 0 && isSiblingNameTaken(folders, parentId, trimmed);
+  const taken = trimmed.length > 0 && isSiblingNameTaken(folders, parentId, trimmed, excludeFolderId ?? undefined);
   const canConfirm = trimmed.length > 0 && !taken;
 
   return (

@@ -22,7 +22,7 @@ import { FolderActionsMenu, type FolderActionEntry } from "../components/home/Fo
 import { FolderNameDialog } from "../components/home/FolderNameDialog";
 import { FolderSection } from "../components/home/FolderSection";
 import { useCharacterDrag } from "../components/home/useCharacterDrag";
-import { childFolders, effectiveFolderId, folderCharacterCount, folderIndentLevel } from "../rules/folderTree";
+import { childFolders, effectiveFolderId, folderCharacterCount, folderIndentLevel, folderParentId } from "../rules/folderTree";
 import { MoveCharacterDialog } from "../components/home/MoveCharacterDialog";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -62,6 +62,7 @@ export default function HomeScreen() {
     activeBooks,
     setActiveBooks,
     createFolder,
+    renameFolder,
     deleteFolder,
     deleteCharacter,
     updateCharacter,
@@ -81,7 +82,10 @@ export default function HomeScreen() {
     title: string;
     confirmLabel: string;
     parentId: string | null;
-  }>({ visible: false, title: "Create New Folder", confirmLabel: "Create Folder", parentId: null });
+    initialName: string;
+    /** The folder being renamed, or null when the dialog creates one. */
+    renameId: string | null;
+  }>({ visible: false, title: "Create New Folder", confirmLabel: "Create Folder", parentId: null, initialName: "", renameId: null });
   const [folderMenu, setFolderMenu] = useState<{ visible: boolean; folder: Folder | null }>({
     visible: false,
     folder: null,
@@ -123,21 +127,34 @@ export default function HomeScreen() {
   };
 
   const openTopLevelFolderDialog = () => {
-    setFolderNameDialog({ visible: true, title: "Create New Folder", confirmLabel: "Create Folder", parentId: null });
+    setFolderNameDialog({ visible: true, title: "Create New Folder", confirmLabel: "Create Folder", parentId: null, initialName: "", renameId: null });
   };
 
   const openSubfolderDialog = (folder: Folder) => {
     setFolderMenu((menu) => ({ ...menu, visible: false }));
-    setFolderNameDialog({ visible: true, title: "New subfolder", confirmLabel: "Create", parentId: folder.id });
+    setFolderNameDialog({ visible: true, title: "New subfolder", confirmLabel: "Create", parentId: folder.id, initialName: "", renameId: null });
   };
 
-  const handleCreateFolder = (name: string) => {
-    const { parentId } = folderNameDialog;
+  const openRenameDialog = (folder: Folder) => {
+    setFolderMenu((menu) => ({ ...menu, visible: false }));
+    setFolderNameDialog({
+      visible: true,
+      title: "Rename folder",
+      confirmLabel: "Rename",
+      parentId: folderParentId(folders, folder.id),
+      initialName: folder.name,
+      renameId: folder.id,
+    });
+  };
+
+  const handleFolderNameConfirm = (name: string) => {
+    const { parentId, renameId } = folderNameDialog;
     // A name the provider refuses keeps the dialog open.
-    createFolder(name, parentId).then(
+    const saved = renameId ? renameFolder(renameId, name) : createFolder(name, parentId);
+    saved.then(
       () => {
         setFolderNameDialog((dialog) => ({ ...dialog, visible: false }));
-        if (parentId) setCollapsedFolders((prev) => ({ ...prev, [parentId]: false }));
+        if (!renameId && parentId) setCollapsedFolders((prev) => ({ ...prev, [parentId]: false }));
       },
       () => {},
     );
@@ -384,6 +401,7 @@ export default function HomeScreen() {
   // for every card, so a subfolder stays a full-width row) before its characters.
   const folderActionEntries = (folder: Folder): FolderActionEntry[] => [
     { key: "new-subfolder", label: "New subfolder", icon: "folder-outline", onPress: () => openSubfolderDialog(folder) },
+    { key: "rename", label: "Rename", icon: "create-outline", onPress: () => openRenameDialog(folder) },
     {
       key: "delete",
       label: "Delete",
@@ -629,10 +647,11 @@ export default function HomeScreen() {
         visible={folderNameDialog.visible}
         title={folderNameDialog.title}
         confirmLabel={folderNameDialog.confirmLabel}
-        initialName=""
+        initialName={folderNameDialog.initialName}
         parentId={folderNameDialog.parentId}
+        excludeFolderId={folderNameDialog.renameId}
         folders={folders}
-        onConfirm={handleCreateFolder}
+        onConfirm={handleFolderNameConfirm}
         onClose={() => setFolderNameDialog((dialog) => ({ ...dialog, visible: false }))}
       />
 
