@@ -10,6 +10,7 @@ import {
   effectiveFolderId,
   moveCharactersOutOf,
   planFolderDelete,
+  visibleFolders,
 } from "../src/rules/folderTree.ts";
 import { makeChar } from "./testUtils.ts";
 
@@ -171,4 +172,65 @@ test("characters in the deleted folder move to its parent and no character is lo
   assert.deepEqual(moved.map(c => c.folderId), ["roads", "trips-day1", null, "gone"]);
   const top = moveCharactersOutOf(characters, "trips", null);
   assert.deepEqual(top.map(c => c.folderId), [null, "trips-day1", null, "gone"]);
+});
+
+test("a search shows only the folders above a matching character, expanded, and keeps saved collapsed states", () => {
+  const folders: Folder[] = [
+    { id: "trips", name: "Trips", createdAt: 1, collapsed: true },
+    { id: "day1", name: "Day 1", createdAt: 1, parentId: "trips", collapsed: false },
+    { id: "camp", name: "Camp", createdAt: 1, collapsed: false },
+  ];
+  const aria = makeChar({ id: "aria", folderId: "day1" });
+  const shown = visibleFolders(folders, [aria], "aria");
+  assert.deepEqual(
+    shown,
+    new Map([
+      ["trips", { expanded: true }],
+      ["day1", { expanded: true }],
+    ]),
+  );
+  assert.equal(folders[0].collapsed, true);
+});
+
+test("an empty query shows every folder with its saved state", () => {
+  const folders: Folder[] = [
+    { id: "trips", name: "Trips", createdAt: 1, collapsed: true },
+    { id: "camp", name: "Camp", createdAt: 1 },
+  ];
+  assert.deepEqual(
+    visibleFolders(folders, [], ""),
+    new Map([
+      ["trips", { expanded: false }],
+      ["camp", { expanded: true }],
+    ]),
+  );
+});
+
+test("a query that matches no character shows no folder", () => {
+  const folders: Folder[] = [{ id: "camp", name: "Camp", createdAt: 1 }];
+  assert.deepEqual(visibleFolders(folders, [], "zzz"), new Map());
+});
+
+test("a match three levels deep shows all three ancestors expanded", () => {
+  const folders: Folder[] = [
+    { id: "a", name: "A", createdAt: 1, collapsed: true },
+    { id: "b", name: "B", createdAt: 1, parentId: "a", collapsed: true },
+    { id: "c", name: "C", createdAt: 1, parentId: "b", collapsed: true },
+    { id: "d", name: "D", createdAt: 1, collapsed: true },
+  ];
+  const deep = makeChar({ id: "deep", folderId: "c" });
+  assert.deepEqual(
+    visibleFolders(folders, [deep], "deep"),
+    new Map([
+      ["a", { expanded: true }],
+      ["b", { expanded: true }],
+      ["c", { expanded: true }],
+    ]),
+  );
+});
+
+test("a match whose folderId names no folder does not show anything", () => {
+  const folders: Folder[] = [{ id: "camp", name: "Camp", createdAt: 1 }];
+  const lost = makeChar({ id: "lost", folderId: "gone" });
+  assert.deepEqual(visibleFolders(folders, [lost], "lost"), new Map());
 });

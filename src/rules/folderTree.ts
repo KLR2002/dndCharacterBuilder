@@ -109,6 +109,31 @@ export function moveCharactersOutOf(
   return characters.map(character => (character.folderId === folderId ? { ...character, folderId: parentId } : character));
 }
 
+/**
+ * What Home shows for a search. Without a query every folder is shown with its saved state. With a query, only
+ * folders holding a matching character (directly or through a subfolder) are shown, expanded; the saved
+ * `collapsed` value is left untouched. A folder missing from the map is hidden.
+ */
+export function visibleFolders(
+  folders: readonly Folder[],
+  matchingCharacters: readonly Character[],
+  query: string,
+): Map<string, { expanded: boolean }> {
+  if (query.trim() === "") {
+    return new Map(folders.map(folder => [folder.id, { expanded: !folder.collapsed }]));
+  }
+  const byId = byIdMap(folders);
+  const shown = new Map<string, { expanded: boolean }>();
+  for (const character of matchingCharacters) {
+    let cursor = effectiveFolderId(folders, character);
+    while (cursor !== null && !shown.has(cursor)) {
+      shown.set(cursor, { expanded: true });
+      cursor = parentWithin(byId, cursor);
+    }
+  }
+  return shown;
+}
+
 /** Depth below the top level, capped at MAX_INDENT_LEVEL. */
 export function folderIndentLevel(folders: readonly Folder[], folderId: string): number {
   const byId = byIdMap(folders);
