@@ -1,6 +1,7 @@
 # 01: Folder UI leaves the Home page
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 59b75292. check:all green (hook run), ONLY=folder layout check green at 320 and 393, before/after Home screenshot at 393 matches; index.tsx 931 to 725 lines.
 **Blocked by:** None (can start immediately)
 
 Spec: `.scratch/nested-folders/spec.md` (read "Architecture Constraints").
@@ -15,9 +16,9 @@ No acceptance criterion: this ticket only makes room for the later ones, so two 
 
 ## Acceptance Criteria
 
-- [ ] `src/app/index.tsx` no longer declares the folder section, the new-folder dialog or the move dialog; each lives in a file under `src/components/home/`.
-- [ ] Home looks and behaves exactly as before: the existing "New character draft folder" layout check passes and a before/after screenshot at 393 px of the seeded Home matches.
-- [ ] `src/app/index.tsx` is shorter than before the change.
+- [x] `src/app/index.tsx` no longer declares the folder section, the new-folder dialog or the move dialog; each lives in a file under `src/components/home/`.
+- [x] Home looks and behaves exactly as before: the existing "New character draft folder" layout check passes and a before/after screenshot at 393 px of the seeded Home matches.
+- [x] `src/app/index.tsx` is shorter than before the change.
 
 ## Verification
 
