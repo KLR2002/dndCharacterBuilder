@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { Folder } from "../src/types/character.ts";
 import {
   canMoveFolder,
+  dropAllowed,
   childFolders,
   folderCharacterCount,
   folderIndentLevel,
@@ -337,4 +338,45 @@ test("folderMoveProblem names why a folder cannot go to a place", () => {
   assert.equal(folderMoveProblem(folders, "camp", "trips"), null);
   assert.equal(folderMoveProblem(folders, "camp-child", null), "clash");
   assert.equal(folderMoveProblem(folders, "camp-child", "missing"), "missing");
+});
+
+test("a dragged folder is refused on itself, on its subfolder at depth, on a clashing folder and on its current parent", () => {
+  const folders = [
+    folder("roads", "Roads"),
+    folder("trips", "Trips", "roads"),
+    folder("day1", "Day 1", "trips"),
+    folder("night", "Night", "day1"),
+    folder("camp", "Camp"),
+    folder("misc", "Misc"),
+    folder("misc-trips", "Trips", "misc"),
+  ];
+  const item = { kind: "folder" as const, id: "trips" };
+  assert.equal(dropAllowed(folders, item, "trips"), false);
+  assert.equal(dropAllowed(folders, item, "night"), false);
+  assert.equal(dropAllowed(folders, item, "misc"), false);
+  assert.equal(dropAllowed(folders, item, "roads"), false);
+});
+
+test("a dragged folder is allowed onto a free folder and onto Uncategorized", () => {
+  const folders = [
+    folder("roads", "Roads"),
+    folder("trips", "Trips", "roads"),
+    folder("camp", "Camp"),
+  ];
+  const item = { kind: "folder" as const, id: "trips" };
+  assert.equal(dropAllowed(folders, item, "camp"), true);
+  assert.equal(dropAllowed(folders, item, null), true);
+  assert.equal(dropAllowed(folders, { kind: "folder", id: "camp" }, null), false);
+});
+
+test("a dragged character is refused on its own folder and allowed on any other folder or Uncategorized", () => {
+  const folders = [folder("roads", "Roads"), folder("trips", "Trips", "roads"), folder("camp", "Camp")];
+  const inTrips = { kind: "character" as const, folderId: "trips" };
+  assert.equal(dropAllowed(folders, inTrips, "trips"), false);
+  assert.equal(dropAllowed(folders, inTrips, "camp"), true);
+  assert.equal(dropAllowed(folders, inTrips, "roads"), true);
+  assert.equal(dropAllowed(folders, inTrips, null), true);
+  const uncategorized = { kind: "character" as const, folderId: null };
+  assert.equal(dropAllowed(folders, uncategorized, null), false);
+  assert.equal(dropAllowed(folders, uncategorized, "camp"), true);
 });

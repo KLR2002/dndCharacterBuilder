@@ -163,6 +163,11 @@ export function canMoveFolder(folders: readonly Folder[], folderId: string, pare
   return folderMoveProblem(folders, folderId, parentId) === null;
 }
 
+/** True when a drag of `item` may be dropped on `parentId` (null: Uncategorized). Same rule as the move dialog. */
+export function dropAllowed(folders: readonly Folder[], item: MoveItem, parentId: string | null): boolean {
+  return moveTargets(folders, item).some(row => row.id === parentId && row.state === "free");
+}
+
 /**
  * The rows of the move dialog: Uncategorized first, then every folder in tree order. A folder item leaves out
  * its own subtree; a character item lists every folder. Each row says whether the item is already there, would
