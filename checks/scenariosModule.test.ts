@@ -34,8 +34,12 @@ test("buildSeed returns { characters, folders, settings, integrated }", () => {
   const srd = buildSeed({ root: ROOT, integrated: false });
   assert.deepEqual(Object.keys(srd).sort(), ["characters", "folders", "integrated", "settings"]);
   assert.ok(Array.isArray(srd.characters));
-  // The one folder the home list shows, so the "New character" draft-folder check lands its draft in it.
-  assert.deepEqual(srd.folders, [{ id: "folder_camp", name: "Camp", createdAt: 1 }]);
+  // Camp keeps its badge for the "New character" draft-folder check; Trips holds the subfolder Day 1.
+  assert.deepEqual(srd.folders, [
+    { id: "folder_camp", name: "Camp", createdAt: 1 },
+    { id: "folder_trips", name: "Trips", createdAt: 2, parentId: null },
+    { id: "folder_day1", name: "Day 1", createdAt: 3, parentId: "folder_trips" },
+  ]);
   assert.equal(srd.settings.hasCompletedFirstRun, true);
   assert.equal(srd.integrated, null);
 

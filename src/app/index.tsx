@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import {
   Alert,
   Image,
@@ -17,6 +17,7 @@ import { CatalogUpdateModal } from "../components/CatalogUpdateModal";
 import { FirstRunModal } from "../components/FirstRunModal";
 import { STEP_TITLES } from "../components/creationFlow/stepTitles";
 import { FolderSection } from "../components/home/FolderSection";
+import { childFolders, effectiveFolderId, folderCharacterCount, folderIndentLevel } from "../rules/folderTree";
 import { MoveCharacterDialog } from "../components/home/MoveCharacterDialog";
 import { NewFolderDialog } from "../components/home/NewFolderDialog";
 import { Badge } from "../components/ui/Badge";
@@ -104,9 +105,14 @@ export default function HomeScreen() {
 
   const handleCreateFolder = () => {
     if (newFolderName.trim()) {
-      createFolder(newFolderName.trim());
-      setNewFolderName("");
-      setNewFolderModalVisible(false);
+      // A refused name (a taken one) keeps the dialog open.
+      createFolder(newFolderName.trim()).then(
+        () => {
+          setNewFolderName("");
+          setNewFolderModalVisible(false);
+        },
+        () => {},
+      );
     }
   };
 
@@ -189,8 +195,9 @@ export default function HomeScreen() {
     }
 
     for (const char of filteredCharacters) {
-      if (char.folderId && map[char.folderId]) {
-        map[char.folderId].push(char);
+      const place = effectiveFolderId(folders, char);
+      if (place) {
+        map[place].push(char);
       } else if (!isCreationFinished(char)) {
         drafts.push(char);
       } else {
@@ -329,6 +336,29 @@ export default function HomeScreen() {
     <View style={{ gap: 8 }}>{chars.map((char) => renderCharacterCard(char, false))}</View>
   );
 
+  // A folder and, inside it, its subfolders (indented on phones only: the wide grid measures one width
+  // for every card, so a subfolder stays a full-width row) before its characters.
+  const renderFolder = (folder: Folder, parent: Folder | null): ReactNode => {
+    const level = folderIndentLevel(folders, folder.id);
+    const indent = !grid && parent ? level - folderIndentLevel(folders, parent.id) : 0;
+    return (
+      <FolderSection
+        key={folder.id}
+        folder={folder}
+        characters={folderMap[folder.id] || []}
+        count={folderCharacterCount(folders, filteredCharacters, folder.id)}
+        subfolders={childFolders(folders, folder.id).map((child) => renderFolder(child, folder))}
+        indent={indent}
+        collapsed={!!collapsedFolders[folder.id]}
+        grid={grid}
+        onToggle={() => toggleFolderCollapse(folder.id)}
+        onDelete={() => confirmDeleteFolder(folder)}
+        gridCards={gridCards}
+        listRows={listRows}
+      />
+    );
+  };
+
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: theme.background }]}
@@ -453,19 +483,7 @@ export default function HomeScreen() {
         )}
 
         {/* Folders List */}
-        {folders.map((folder) => (
-          <FolderSection
-            key={folder.id}
-            folder={folder}
-            characters={folderMap[folder.id] || []}
-            collapsed={!!collapsedFolders[folder.id]}
-            grid={grid}
-            onToggle={() => toggleFolderCollapse(folder.id)}
-            onDelete={() => confirmDeleteFolder(folder)}
-            gridCards={gridCards}
-            listRows={listRows}
-          />
-        ))}
+        {childFolders(folders, null).map((folder) => renderFolder(folder, null))}
 
         {/* Uncategorized Characters */}
         {(uncategorized.length > 0 || (!grid && uncatDrafts.length > 0)) && (

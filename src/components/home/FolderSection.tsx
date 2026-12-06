@@ -5,9 +5,19 @@ import { useAppTheme } from "../../context/ThemeContext";
 import { Character, Folder } from "../../types/character";
 import { Badge } from "../ui/Badge";
 
+// Width of one nesting step; the page passes the number of steps for each subfolder.
+const FOLDER_INDENT_STEP = 12;
+
 type FolderSectionProps = {
   folder: Folder;
+  /** Characters directly in this folder. */
   characters: Character[];
+  /** Characters in this folder and every folder below it: the header badge. */
+  count: number;
+  /** Rendered subfolder sections, shown before the characters. */
+  subfolders: ReactNode[];
+  /** Steps this section is indented inside its container. */
+  indent: number;
   collapsed: boolean;
   grid: boolean;
   onToggle: () => void;
@@ -19,6 +29,9 @@ type FolderSectionProps = {
 export function FolderSection({
   folder,
   characters,
+  count,
+  subfolders,
+  indent,
   collapsed,
   grid,
   onToggle,
@@ -29,7 +42,7 @@ export function FolderSection({
   const { theme } = useAppTheme();
 
   return (
-    <View style={styles.folderSection}>
+    <View style={[styles.folderSection, { marginLeft: indent * FOLDER_INDENT_STEP }]}>
       {/* Folder Accordion Header: a pressable main region with the trash button as its sibling, so
           no touchable contains another; the trash is a 48dp target. */}
       <View
@@ -53,7 +66,7 @@ export function FolderSection({
             {folder.name}
           </Text>
           <Badge
-            label={`${characters.length}`}
+            label={`${count}`}
             variant="secondary"
             size="sm"
           />
@@ -81,10 +94,12 @@ export function FolderSection({
         </Pressable>
       </View>
 
-      {/* Characters inside this folder */}
+      {/* Subfolders, then the characters inside this folder */}
       {!collapsed && (
         <View style={[styles.folderContent, grid && styles.folderContentGrid]}>
-          {characters.length === 0 ? (
+          {subfolders}
+          {characters.length > 0 && (grid ? gridCards(characters) : listRows(characters))}
+          {characters.length === 0 && subfolders.length === 0 && (
             <Text
               style={[
                 styles.folderEmptyText,
@@ -93,10 +108,6 @@ export function FolderSection({
             >
               Folder is empty.
             </Text>
-          ) : grid ? (
-            gridCards(characters)
-          ) : (
-            listRows(characters)
           )}
         </View>
       )}
