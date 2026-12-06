@@ -8,11 +8,12 @@ type UncategorizedDropZoneProps = {
   registerTarget: (targetId: string, node: View | null) => void;
 };
 
-// Mounted only while a drag is in progress, between Home's header bar and the scrolling list.
+// Mounted only while a drag is in progress, pinned over the top of the list. It covers the list's first rows
+// rather than pushing the list down, so the rows under the pointer stay where they were when the drag began.
 export function UncategorizedDropZone({ highlighted, registerTarget }: UncategorizedDropZoneProps) {
   const { theme } = useAppTheme();
   return (
-    <View style={styles.wrap}>
+    <View style={styles.wrap} pointerEvents="box-none">
       <View
         testID="uncategorized-drop-zone"
         ref={node => registerTarget(UNCATEGORIZED_DROP_ID, node)}
@@ -32,13 +33,19 @@ export function UncategorizedDropZone({ highlighted, registerTarget }: Uncategor
 
 const styles = StyleSheet.create({
   wrap: {
-    width: "100%",
-    maxWidth: 1200,
-    alignSelf: "center",
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 5,
+    elevation: 5,
+    alignItems: "center",
     paddingHorizontal: 16,
     paddingTop: 12,
   },
   zone: {
+    width: "100%",
+    maxWidth: 1200,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,

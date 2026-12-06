@@ -582,67 +582,93 @@ deleteCharacter,
         </View>
       </View>
 
-      {drag.dragging !== null && (
-        <UncategorizedDropZone
-          highlighted={drag.hoveredTargetId === UNCATEGORIZED_DROP_ID}
-          registerTarget={drag.registerTarget}
-        />
-      )}
-
-      <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={drag.dragging === null}>
-        {/* Search Bar */}
-        {characters.length > 0 && (
-          <View style={{ marginBottom: 14 }}>
-            <SearchBar
-              testID="home-search-bar"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Search by name, race, or class..."
-            />
-          </View>
-        )}
-
-        {/* Empty State */}
-        {characters.length === 0 && (
-          <View style={styles.emptyContainer}>
-            <View
-              style={[
-                styles.emptyIconCircle,
-                { borderColor: theme.border, backgroundColor: theme.surface },
-              ]}
-            >
-              <Ionicons
-                name="person-add-outline"
-                size={48}
-                color={theme.accentHover}
+      <View style={styles.listArea}>
+        <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={drag.dragging === null}>
+          {/* Search Bar */}
+          {characters.length > 0 && (
+            <View style={{ marginBottom: 14 }}>
+              <SearchBar
+                testID="home-search-bar"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Search by name, race, or class..."
               />
             </View>
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              No Characters Yet
-            </Text>
-            <Text
-              style={[styles.emptySubtitle, { color: theme.textSecondary }]}
-            >
-              Begin your journey by creating your first hero!
-            </Text>
-            <Button
-              title="Create New Character"
-              icon="add"
-              variant="primary"
-              size="lg"
-              onPress={handleNewCharacter}
-              style={{ marginTop: 16 }}
-            />
-          </View>
-        )}
+          )}
 
-        {/* Folders List */}
-        {shownChildren(null).map((folder) => renderFolder(folder, null))}
+          {/* Empty State */}
+          {characters.length === 0 && (
+            <View style={styles.emptyContainer}>
+              <View
+                style={[
+                  styles.emptyIconCircle,
+                  { borderColor: theme.border, backgroundColor: theme.surface },
+                ]}
+              >
+                <Ionicons
+                  name="person-add-outline"
+                  size={48}
+                  color={theme.accentHover}
+                />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>
+                No Characters Yet
+              </Text>
+              <Text
+                style={[styles.emptySubtitle, { color: theme.textSecondary }]}
+              >
+                Begin your journey by creating your first hero!
+              </Text>
+              <Button
+                title="Create New Character"
+                icon="add"
+                variant="primary"
+                size="lg"
+                onPress={handleNewCharacter}
+                style={{ marginTop: 16 }}
+              />
+            </View>
+          )}
 
-        {/* Uncategorized Characters */}
-        {(uncategorized.length > 0 || (!grid && uncatDrafts.length > 0)) && (
-          <View style={styles.folderSection}>
-            {folders.length > 0 && (
+          {/* Folders List */}
+          {shownChildren(null).map((folder) => renderFolder(folder, null))}
+
+          {/* Uncategorized Characters */}
+          {(uncategorized.length > 0 || (!grid && uncatDrafts.length > 0)) && (
+            <View style={styles.folderSection}>
+              {folders.length > 0 && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    marginBottom: 8,
+                  }}
+                >
+                  <Ionicons
+                    name="albums-outline"
+                    size={16}
+                    color={theme.textMuted}
+                  />
+                  <Text
+                    style={[styles.sectionTitle, { color: theme.textSecondary }]}
+                  >
+                    UNCATEGORIZED ({uncategorized.length + (grid ? 0 : uncatDrafts.length)})
+                  </Text>
+                </View>
+              )}
+
+              {grid ? (
+                gridCards(uncategorized)
+              ) : (
+                listRows([...uncategorized, ...uncatDrafts])
+              )}
+            </View>
+          )}
+
+          {/* Drafts get their own group in the wide grid */}
+          {grid && uncatDrafts.length > 0 && (
+            <View style={styles.folderSection}>
               <View
                 style={{
                   flexDirection: "row",
@@ -652,52 +678,28 @@ deleteCharacter,
                 }}
               >
                 <Ionicons
-                  name="albums-outline"
+                  name="document-outline"
                   size={16}
                   color={theme.textMuted}
                 />
                 <Text
                   style={[styles.sectionTitle, { color: theme.textSecondary }]}
                 >
-                  UNCATEGORIZED ({uncategorized.length + (grid ? 0 : uncatDrafts.length)})
+                  DRAFTS ({uncatDrafts.length})
                 </Text>
               </View>
-            )}
-
-            {grid ? (
-              gridCards(uncategorized)
-            ) : (
-              listRows([...uncategorized, ...uncatDrafts])
-            )}
-          </View>
-        )}
-
-        {/* Drafts get their own group in the wide grid */}
-        {grid && uncatDrafts.length > 0 && (
-          <View style={styles.folderSection}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                marginBottom: 8,
-              }}
-            >
-              <Ionicons
-                name="document-outline"
-                size={16}
-                color={theme.textMuted}
-              />
-              <Text
-                style={[styles.sectionTitle, { color: theme.textSecondary }]}
-              >
-                DRAFTS ({uncatDrafts.length})
-              </Text>
+              {gridCards(uncatDrafts)}
             </View>
-            {gridCards(uncatDrafts)}
-          </View>
+          )}
+        </ScrollView>
+
+        {drag.dragging !== null && (
+          <UncategorizedDropZone
+            highlighted={drag.hoveredTargetId === UNCATEGORIZED_DROP_ID}
+            registerTarget={drag.registerTarget}
+          />
         )}
-      </ScrollView>
+      </View>
 
       <DragPreview drag={drag} />
 
@@ -746,6 +748,9 @@ deleteCharacter,
 
 const styles = StyleSheet.create({
   container: {
+    flex: 1,
+  },
+  listArea: {
     flex: 1,
   },
   headerBar: {
