@@ -99,7 +99,10 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
     if (name.includes("migrateCharacter")) return { migrateCharacter };
     if (name.includes("savedPicksMigration")) return { migrateSavedPicks };
     if (name.includes("characterReconciler")) return { reconcileForActiveBooks };
-    if (name.includes("folderTree")) return { isSiblingNameTaken: folderTreeReal.isSiblingNameTaken };
+    if (name.includes("folderTree")) return {
+      isSiblingNameTaken: folderTreeReal.isSiblingNameTaken,
+      folderParentId: folderTreeReal.folderParentId,
+    };
     if (name.endsWith("services/compendium")) return {
       integrate: (bundle: any) => { integrated = bundle; },
       revertToSrd: () => { integrated = null; },
@@ -313,6 +316,85 @@ test("two concurrent creates of one name under one parent accept one and reject 
     (await storage.loadFolders()).filter(f => f.parentId === trip.id).map(f => f.name),
     ["Day 1"],
   );
+});
+
+test("renameFolder trims the name, saves it, and leaves id, parent and contents alone", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const trip = await trips;
+  const day = h.value.createFolder("Day 1", trip.id);
+  h.render();
+  const day1 = await day;
+  const charId = (await storage.loadCharacters())[0].id;
+  const moved = h.value.moveCharacterToFolder(charId, trip.id);
+  h.render();
+  await moved;
+  const renamed = h.value.renameFolder(trip.id, "  Journeys ");
+  h.render();
+  await renamed;
+  assert.deepEqual(
+    (await storage.loadFolders()).map(f => [f.id, f.name, f.parentId ?? null]),
+    [[trip.id, "Journeys", null], [day1.id, "Day 1", trip.id]],
+  );
+  assert.equal((await storage.loadCharacters())[0].folderId, trip.id);
+});
+
+test("renameFolder rejects a name a sibling already has, ignoring case, and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  await camp;
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const trip = await trips;
+  const before = h.kv.get("@dnd5e_folders");
+  const taken = h.value.renameFolder(trip.id, "camp");
+  const rejected = assert.rejects(taken, /already/);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+  assert.deepEqual((await storage.loadFolders()).map(f => f.name), ["Camp", "Trips"]);
+});
+
+test("renameFolder rejects an empty name and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  const folder = await camp;
+  const before = h.kv.get("@dnd5e_folders");
+  const empty = h.value.renameFolder(folder.id, "   ");
+  const rejected = assert.rejects(empty, /required/);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("renameFolder accepts a folder's own name in another case", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  const folder = await camp;
+  const renamed = h.value.renameFolder(folder.id, "camp");
+  h.render();
+  await renamed;
+  assert.deepEqual((await storage.loadFolders()).map(f => [f.id, f.name]), [[folder.id, "camp"]]);
+});
+
+test("two concurrent renames to one sibling name accept one and reject the other", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  const campFolder = await camp;
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const tripFolder = await trips;
+  const a = h.value.renameFolder(campFolder.id, "Lodge");
+  const b = h.value.renameFolder(tripFolder.id, "lodge");
+  const results = [a, b].map(p => p.then(() => "accepted", () => "rejected"));
+  h.render();
+  assert.deepEqual(await Promise.all(results), ["accepted", "rejected"]);
+  assert.deepEqual((await storage.loadFolders()).map(f => f.name), ["Lodge", "Trips"]);
 });
 
 test("no-op collection mutations settle and later edits survive acknowledgement cleanup", { timeout: 3000 }, async () => {

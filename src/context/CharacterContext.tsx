@@ -12,7 +12,7 @@ import type { Character, CreationProgress, Folder } from "../types/character";
 import { applyCharacterUpdate } from "./characterUpdates";
 import type { DiceAnimation } from "../rules/diceAnimation";
 import { migrateCharacter } from "../rules/migrateCharacter";
-import { isSiblingNameTaken } from "../rules/folderTree";
+import { folderParentId, isSiblingNameTaken } from "../rules/folderTree";
 import { migrateSavedPicks } from "../rules/savedPicksMigration";
 import { reconcileForActiveBooks } from "../rules/characterReconciler";
 import { checkActiveBooksIntegrity } from "../rules/builderTransitions";
@@ -57,6 +57,7 @@ interface CharacterContextValue {
   };
   deleteCharacter: (id: string) => Promise<void>;
   createFolder: (name: string, parentId?: string | null) => Promise<Folder>;
+  renameFolder: (id: string, name: string) => Promise<void>;
   deleteFolder: (id: string) => Promise<void>;
   moveCharacterToFolder: (charId: string, folderId: string | null) => Promise<void>;
   setActiveBooks: (books: string[]) => Promise<void>;
@@ -332,6 +333,19 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
     return newFolder;
   };
 
+  const renameFolder = async (id: string, name: string): Promise<void> => {
+    requireReady();
+    const trimmed = name.trim();
+    await changeFolders(previous => {
+      if (!trimmed) throw new Error("Folder name is required.");
+      const folder = previous.find(f => f.id === id);
+      if (!folder) throw new Error("Folder not found.");
+      const parentId = folderParentId(previous, id);
+      if (isSiblingNameTaken(previous, parentId, trimmed, id)) throw new Error("A folder with this name is already here.");
+      return previous.map(f => f.id === id ? { ...f, name: trimmed } : f);
+    });
+  };
+
   const deleteFolder = async (id: string) => {
     requireReady();
     await Promise.all([
@@ -500,6 +514,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
         updateCharacter,
         deleteCharacter,
         createFolder,
+        renameFolder,
         deleteFolder,
         moveCharacterToFolder,
         setActiveBooks,
