@@ -9,7 +9,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -17,9 +16,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CatalogUpdateModal } from "../components/CatalogUpdateModal";
 import { FirstRunModal } from "../components/FirstRunModal";
 import { STEP_TITLES } from "../components/creationFlow/stepTitles";
+import { FolderSection } from "../components/home/FolderSection";
+import { MoveCharacterDialog } from "../components/home/MoveCharacterDialog";
+import { NewFolderDialog } from "../components/home/NewFolderDialog";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
-import { Modal } from "../components/ui/Modal";
 import { SearchBar } from "../components/ui/SearchBar";
 import { useCharacters } from "../context/CharacterContext";
 import { useAppTheme } from "../context/ThemeContext";
@@ -452,85 +453,19 @@ export default function HomeScreen() {
         )}
 
         {/* Folders List */}
-        {folders.map((folder) => {
-          const charsInFolder = folderMap[folder.id] || [];
-          const isCollapsed = !!collapsedFolders[folder.id];
-
-          return (
-            <View key={folder.id} style={styles.folderSection}>
-              {/* Folder Accordion Header: a pressable main region with the trash button as its sibling, so
-                  no touchable contains another; the trash is a 48dp target. */}
-              <View
-                style={[
-                  styles.folderHeader,
-                  { backgroundColor: theme.surface, borderColor: theme.border },
-                ]}
-              >
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Toggle folder ${folder.name}`}
-                  onPress={() => toggleFolderCollapse(folder.id)}
-                  style={styles.folderHeaderMain}
-                >
-                  <Ionicons
-                    name={isCollapsed ? "folder-outline" : "folder-open"}
-                    size={20}
-                    color={theme.accentHover}
-                  />
-                  <Text style={[styles.folderTitle, { color: theme.text }]}>
-                    {folder.name}
-                  </Text>
-                  <Badge
-                    label={`${charsInFolder.length}`}
-                    variant="secondary"
-                    size="sm"
-                  />
-
-                  <View style={{ flex: 1 }} />
-
-                  <Ionicons
-                    name={isCollapsed ? "chevron-down" : "chevron-up"}
-                    size={18}
-                    color={theme.textSecondary}
-                  />
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Delete folder ${folder.name}`}
-                  onPress={() => confirmDeleteFolder(folder)}
-                  style={styles.folderTrashBtn}
-                >
-                  <Ionicons
-                    name="trash-outline"
-                    size={16}
-                    color={theme.textMuted}
-                  />
-                </Pressable>
-              </View>
-
-              {/* Characters inside this folder */}
-              {!isCollapsed && (
-                <View style={[styles.folderContent, grid && styles.folderContentGrid]}>
-                  {charsInFolder.length === 0 ? (
-                    <Text
-                      style={[
-                        styles.folderEmptyText,
-                        { color: theme.textMuted },
-                      ]}
-                    >
-                      Folder is empty.
-                    </Text>
-                  ) : grid ? (
-                    gridCards(charsInFolder)
-                  ) : (
-                    listRows(charsInFolder)
-                  )}
-                </View>
-              )}
-            </View>
-          );
-        })}
+        {folders.map((folder) => (
+          <FolderSection
+            key={folder.id}
+            folder={folder}
+            characters={folderMap[folder.id] || []}
+            collapsed={!!collapsedFolders[folder.id]}
+            grid={grid}
+            onToggle={() => toggleFolderCollapse(folder.id)}
+            onDelete={() => confirmDeleteFolder(folder)}
+            gridCards={gridCards}
+            listRows={listRows}
+          />
+        ))}
 
         {/* Uncategorized Characters */}
         {(uncategorized.length > 0 || (!grid && uncatDrafts.length > 0)) && (
@@ -601,108 +536,26 @@ export default function HomeScreen() {
         onLater={handleCatalogUpdateLater}
       />
 
-      {/* New Folder Creation Modal */}
-      <Modal
+      <NewFolderDialog
         visible={newFolderModalVisible}
+        name={newFolderName}
+        onNameChange={setNewFolderName}
         onClose={() => setNewFolderModalVisible(false)}
-        title="Create New Folder"
-        hasUnsavedChanges={newFolderName.trim().length > 0}
-        footer={
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "flex-end",
-              gap: 10,
-            }}
-          >
-            <Button
-              title="Cancel"
-              variant="secondary"
-              size="sm"
-              onPress={() => setNewFolderModalVisible(false)}
-            />
-            <Button
-              title="Create Folder"
-              variant="primary"
-              size="sm"
-              onPress={handleCreateFolder}
-            />
-          </View>
-        }
-      >
-        <TextInput
-          style={[
-            styles.input,
-            {
-              color: theme.text,
-              backgroundColor: theme.surfaceHighlight,
-              borderColor: theme.border,
-            },
-          ]}
-          value={newFolderName}
-          onChangeText={setNewFolderName}
-          placeholder="e.g. Curse of Strahd, One-Shots"
-          placeholderTextColor={theme.textMuted}
-          autoFocus
-        />
-      </Modal>
+        onCreate={handleCreateFolder}
+      />
 
-      {/* Move Character to Folder Modal */}
-      <Modal
+      <MoveCharacterDialog
         visible={moveCharModal.visible}
+        character={moveCharModal.char}
+        folders={folders}
         onClose={() => setMoveCharModal({ visible: false, char: null })}
-        title={
-          moveCharModal.char
-            ? `Move ${moveCharModal.char.name} to Folder`
-            : "Move Character to Folder"
-        }
-        footer={
-          <Button
-            title="Cancel"
-            variant="secondary"
-            size="sm"
-            onPress={() => setMoveCharModal({ visible: false, char: null })}
-          />
-        }
-      >
-        <TouchableOpacity
-          onPress={() => {
-            if (moveCharModal.char) {
-              updateCharacter(moveCharModal.char.id, { folderId: null });
-            }
-            setMoveCharModal({ visible: false, char: null });
-          }}
-          style={[styles.folderOptionRow, { borderBottomColor: theme.border }]}
-        >
-          <Ionicons
-            name="albums-outline"
-            size={18}
-            color={theme.textSecondary}
-          />
-          <Text style={{ color: theme.text, fontSize: 14 }}>
-            Uncategorized (No Folder)
-          </Text>
-        </TouchableOpacity>
-
-        {folders.map((f) => (
-          <TouchableOpacity
-            key={f.id}
-            onPress={() => {
-              if (moveCharModal.char) {
-                updateCharacter(moveCharModal.char.id, { folderId: f.id });
-              }
-              setMoveCharModal({ visible: false, char: null });
-            }}
-            style={[
-              styles.folderOptionRow,
-              { borderBottomColor: theme.border },
-            ]}
-          >
-            <Ionicons name="folder-outline" size={18} color={theme.accentHover} />
-            <Text style={{ color: theme.text, fontSize: 14 }}>{f.name}</Text>
-          </TouchableOpacity>
-        ))}
-      </Modal>
+        onMove={(folderId) => {
+          if (moveCharModal.char) {
+            updateCharacter(moveCharModal.char.id, { folderId });
+          }
+          setMoveCharModal({ visible: false, char: null });
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -784,48 +637,6 @@ const styles = StyleSheet.create({
   },
   folderSection: {
     marginBottom: 16,
-  },
-  folderHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginBottom: 8,
-  },
-  folderHeaderMain: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  folderTrashBtn: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  folderTitle: {
-    fontSize: 14,
-    fontWeight: "bold",
-  },
-  folderContent: {
-    gap: 8,
-    paddingLeft: 8,
-  },
-  // In the wide grid the cards start at the search bar's left edge, not indented under the folder header.
-  folderContentGrid: {
-    paddingLeft: 0,
-  },
-  folderEmptyText: {
-    fontSize: 12,
-    fontStyle: "italic",
-    paddingVertical: 8,
-    paddingLeft: 8,
   },
   sectionTitle: {
     fontSize: 12,
@@ -911,21 +722,4 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
 
-  input: {
-    minHeight: 44,
-    borderRadius: 6,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: Platform.OS === "android" ? 0 : 8,
-    textAlignVertical: "center",
-    includeFontPadding: false,
-    fontSize: 14,
-  },
-  folderOptionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
 });
