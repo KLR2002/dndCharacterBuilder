@@ -22,7 +22,7 @@ import { FolderActionsMenu, type FolderActionEntry } from "../components/home/Fo
 import { FolderNameDialog } from "../components/home/FolderNameDialog";
 import { FolderSection } from "../components/home/FolderSection";
 import { useCharacterDrag } from "../components/home/useCharacterDrag";
-import { childFolders, effectiveFolderId, folderCharacterCount, folderIndentLevel, folderParentId } from "../rules/folderTree";
+import { childFolders, effectiveFolderId, folderCharacterCount, folderIndentLevel, folderParentId, visibleFolders } from "../rules/folderTree";
 import { MoveCharacterDialog } from "../components/home/MoveCharacterDialog";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -221,6 +221,11 @@ deleteCharacter,
     });
   }, [characters, searchQuery]);
 
+  const shownFolders = useMemo(
+    () => visibleFolders(folders, filteredCharacters, searchQuery),
+    [folders, filteredCharacters, searchQuery],
+  );
+
   // Group characters by folder; drafts are listed with the uncategorized on phones and get their own
   // group in the wide grid.
   const { folderMap, uncategorized, uncatDrafts } = useMemo(() => {
@@ -409,7 +414,13 @@ deleteCharacter,
     },
   ];
 
+  // Folders hidden by a search are left out entirely; the rest show expanded while a search is active.
+  const shownChildren = (parentId: string | null) =>
+    childFolders(folders, parentId).filter((child) => shownFolders.has(child.id));
+
   const renderFolder = (folder: Folder, parent: Folder | null): ReactNode => {
+    const shown = shownFolders.get(folder.id);
+    if (!shown) return null;
     const level = folderIndentLevel(folders, folder.id);
     const indent = !grid && parent ? level - folderIndentLevel(folders, parent.id) : 0;
     return (
@@ -418,9 +429,9 @@ deleteCharacter,
         folder={folder}
         characters={folderMap[folder.id] || []}
         count={folderCharacterCount(folders, filteredCharacters, folder.id)}
-        subfolders={childFolders(folders, folder.id).map((child) => renderFolder(child, folder))}
+        subfolders={shownChildren(folder.id).map((child) => renderFolder(child, folder))}
         indent={indent}
-        collapsed={!!folder.collapsed}
+        collapsed={!shown.expanded}
         grid={grid}
         onToggle={() => toggleFolderCollapse(folder)}
         onActions={() => setFolderMenu({ visible: true, folder })}
@@ -556,7 +567,7 @@ deleteCharacter,
         )}
 
         {/* Folders List */}
-        {childFolders(folders, null).map((folder) => renderFolder(folder, null))}
+        {shownChildren(null).map((folder) => renderFolder(folder, null))}
 
         {/* Uncategorized Characters */}
         {(uncategorized.length > 0 || (!grid && uncatDrafts.length > 0)) && (

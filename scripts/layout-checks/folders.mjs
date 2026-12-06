@@ -583,6 +583,67 @@ async function checkFolderCollapse(ctx, width, meta) {
   return failures;
 }
 
+// The search on Home: "aria" shows "Trips", "Day 1" and "Aria" expanded and hides "Camp". "Trips" is collapsed first,
+// so the expansion during the query is visible and the saved state is what clearing the search brings back. A query
+// that matches nothing shows no folder. The check ends with "Trips" expanded, as the seed has it.
+async function checkFolderSearch(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder search]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  const trips = page.getByRole("button", { name: "Toggle folder Trips", exact: true });
+  const day1 = page.getByRole("button", { name: "Toggle folder Day 1", exact: true });
+  const camp = page.getByRole("button", { name: "Toggle folder Camp", exact: true });
+  const aria = page.getByText("Aria", { exact: true }).first();
+  const search = page.getByPlaceholder("Search by name, race, or class...");
+
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  if (!(await trips.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`the home list shows no "Trips" folder`);
+    await closePage(page);
+    return failures;
+  }
+  await settle(page);
+
+  await trips.click();
+  await settle(page);
+  if (await day1.isVisible()) fail(`collapsing "Trips" leaves "Day 1" visible`);
+
+  await search.fill("aria");
+  await settle(page);
+  if (!(await trips.isVisible())) fail(`"Trips" is hidden while "aria" is searched, but it holds "Aria"`);
+  if (!(await day1.isVisible())) fail(`"Day 1" is hidden while "aria" is searched, but it holds "Aria"`);
+  if (!(await aria.isVisible())) fail(`"Aria" is hidden while "aria" is searched`);
+  if (await camp.isVisible()) fail(`"Camp" is listed while "aria" is searched, but it holds no match`);
+
+  await search.fill("zzzz");
+  await settle(page);
+  if (await trips.isVisible() || (await camp.isVisible()) || (await day1.isVisible())) {
+    fail(`a query that matches nothing still lists a folder`);
+  }
+
+  await search.fill("");
+  await settle(page);
+  if (!(await camp.isVisible())) fail(`"Camp" is not listed again after the search is cleared`);
+  if (!(await trips.isVisible())) fail(`"Trips" is not listed again after the search is cleared`);
+  if (await day1.isVisible()) fail(`"Trips" is expanded after the search is cleared, expected its saved collapsed state`);
+
+  await trips.click();
+  await settle(page);
+  if (!(await day1.isVisible())) fail(`expanding "Trips" again hides "Day 1"`);
+  await closePage(page);
+  return failures;
+}
+
 // A top-level folder deleted from the header dialog: its confirmation names Uncategorized as the place its contents
 // go, and the folder is gone once the delete is accepted. The check leaves no folder behind.
 async function checkTopLevelFolderDelete(ctx, width, meta) {
@@ -641,5 +702,6 @@ export const checks = [
   { name: "Folder delete moves contents up", run: checkFolderDelete },
   { name: "Top-level folder delete message", run: checkTopLevelFolderDelete },
   { name: "Folder collapse survives a reload", run: checkFolderCollapse },
+  { name: "Folder search shows matching folders", run: checkFolderSearch },
   { name: "Drag a character onto a folder", run: checkFolderDrag },
 ];
