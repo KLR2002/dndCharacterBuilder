@@ -1,9 +1,9 @@
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import type { CharacterDrag } from "./useCharacterDrag";
+import type { ItemDrag } from "./useItemDrag";
 import { StyleSheet } from "react-native";
 
-// The picked-up entry, drawn above the list where it was and following the pointer by the distance it moved.
-export function DragPreview({ drag }: { drag: CharacterDrag }) {
+// The picked-up item, drawn above the list where it was and following the pointer by the distance it moved.
+export function DragPreview({ drag }: { drag: ItemDrag }) {
   const { dragging, pointerX, pointerY, startX, startY } = drag;
   const movement = useAnimatedStyle(() => ({
     transform: [{ translateX: pointerX.value - startX.value }, { translateY: pointerY.value - startY.value }],

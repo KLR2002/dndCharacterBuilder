@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "../../context/ThemeContext";
 import { Character, Folder } from "../../types/character";
 import { Badge } from "../ui/Badge";
+import { DraggableEntry } from "./DraggableEntry";
+import type { ItemDrag } from "./useItemDrag";
 
 // Width of one nesting step; the page passes the number of steps for each subfolder.
 const FOLDER_INDENT_STEP = 12;
@@ -24,9 +26,10 @@ type FolderSectionProps = {
   onActions: () => void;
   gridCards: (characters: Character[]) => ReactNode;
   listRows: (characters: Character[]) => ReactNode;
-  /** A dragged entry is over this header. */
+  /** A dragged item is over this header. */
   dropHighlighted: boolean;
   registerHeader: (folderId: string, node: View | null) => void;
+  drag: ItemDrag;
 };
 
 export function FolderSection({
@@ -43,8 +46,18 @@ export function FolderSection({
   listRows,
   dropHighlighted,
   registerHeader,
+  drag,
 }: FolderSectionProps) {
   const { theme } = useAppTheme();
+
+  // The copy drawn while the header is picked up: icon, name and badge only.
+  const dragPreview = (
+    <View style={[styles.folderHeader, styles.folderHeaderCopy, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <Ionicons name={collapsed ? "folder-outline" : "folder-open"} size={20} color={theme.accentHover} />
+      <Text style={[styles.folderTitle, { color: theme.text }]}>{folder.name}</Text>
+      <Badge label={`${count}`} variant="secondary" size="sm" />
+    </View>
+  );
 
   return (
     <View style={[styles.folderSection, { marginLeft: indent * FOLDER_INDENT_STEP }]}>
@@ -60,34 +73,36 @@ export function FolderSection({
             : { backgroundColor: theme.surface, borderColor: theme.border },
         ]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Toggle folder ${folder.name}`}
-          onPress={onToggle}
-          style={styles.folderHeaderMain}
-        >
-          <Ionicons
-            name={collapsed ? "folder-outline" : "folder-open"}
-            size={20}
-            color={theme.accentHover}
-          />
-          <Text style={[styles.folderTitle, { color: theme.text }]}>
-            {folder.name}
-          </Text>
-          <Badge
-            label={`${count}`}
-            variant="secondary"
-            size="sm"
-          />
+        <DraggableEntry item={{ kind: "folder", id: folder.id }} preview={dragPreview} drag={drag}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Toggle folder ${folder.name}`}
+            onPress={onToggle}
+            style={styles.folderHeaderMain}
+          >
+            <Ionicons
+              name={collapsed ? "folder-outline" : "folder-open"}
+              size={20}
+              color={theme.accentHover}
+            />
+            <Text style={[styles.folderTitle, { color: theme.text }]}>
+              {folder.name}
+            </Text>
+            <Badge
+              label={`${count}`}
+              variant="secondary"
+              size="sm"
+            />
 
-          <View style={{ flex: 1 }} />
+            <View style={{ flex: 1 }} />
 
-          <Ionicons
-            name={collapsed ? "chevron-down" : "chevron-up"}
-            size={18}
-            color={theme.textSecondary}
-          />
-        </Pressable>
+            <Ionicons
+              name={collapsed ? "chevron-down" : "chevron-up"}
+              size={18}
+              color={theme.textSecondary}
+            />
+          </Pressable>
+        </DraggableEntry>
 
         <Pressable
           accessibilityRole="button"
@@ -144,6 +159,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+  },
+  folderHeaderCopy: {
+    marginBottom: 0,
+    alignSelf: "flex-start",
   },
   folderActionsBtn: {
     width: 48,

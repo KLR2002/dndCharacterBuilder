@@ -21,8 +21,10 @@ import { DraggableEntry } from "../components/home/DraggableEntry";
 import { FolderActionsMenu, type FolderActionEntry } from "../components/home/FolderActionsMenu";
 import { FolderNameDialog } from "../components/home/FolderNameDialog";
 import { FolderSection } from "../components/home/FolderSection";
-import { useCharacterDrag } from "../components/home/useCharacterDrag";
-import { childFolders, effectiveFolderId, folderCharacterCount, folderIndentLevel, folderParentId, visibleFolders } from "../rules/folderTree";
+import { UncategorizedDropZone } from "../components/home/UncategorizedDropZone";
+import { UNCATEGORIZED_DROP_ID } from "../components/home/dropTarget";
+import { type DragItem, useItemDrag } from "../components/home/useItemDrag";
+import { childFolders, dropAllowed, effectiveFolderId, folderCharacterCount, folderIndentLevel, folderParentId, type MoveItem, visibleFolders } from "../rules/folderTree";
 import { MoveDialog, type MoveSubject } from "../components/home/MoveDialog";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -71,10 +73,25 @@ deleteCharacter,
     moveCharacterToFolder,
   } = useCharacters();
 
-  const drag = useCharacterDrag((characterId, folderId) => {
-    const char = characters.find(c => c.id === characterId);
-    if (!char || effectiveFolderId(folders, char) === folderId) return;
-    void moveCharacterToFolder(characterId, folderId);
+  // The same allowed-moves rule the move dialog uses: a target the rule refuses never highlights or accepts a drop.
+  const moveItemOf = (item: DragItem): MoveItem | null => {
+    if (item.kind === "folder") return { kind: "folder", id: item.id };
+    const char = characters.find(c => c.id === item.id);
+    return char ? { kind: "character", folderId: effectiveFolderId(folders, char) } : null;
+  };
+
+  const drag = useItemDrag({
+    onDrop: (item, folderId) => {
+      if (item.kind === "folder") {
+        moveFolder(item.id, folderId).catch(() => {});
+        return;
+      }
+      moveCharacterToFolder(item.id, folderId).catch(() => {});
+    },
+    isAllowed: (item, folderId) => {
+      const move = moveItemOf(item);
+      return move !== null && dropAllowed(folders, move, folderId);
+    },
   });
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -397,7 +414,7 @@ deleteCharacter,
           draft && styles.cardDraft,
           card && styles.characterCardGrid,
         ]}>
-        <DraggableEntry characterId={char.id} preview={preview} drag={drag}>
+        <DraggableEntry item={{ kind: "character", id: char.id }} preview={preview} drag={drag}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={cardTitle}
@@ -475,12 +492,16 @@ deleteCharacter,
         indent={indent}
         collapsed={!shown.expanded}
         grid={grid}
-        onToggle={() => toggleFolderCollapse(folder)}
+        onToggle={() => {
+          if (drag.swallowPress()) return;
+          toggleFolderCollapse(folder);
+        }}
         onActions={() => setFolderMenu({ visible: true, folder })}
         gridCards={gridCards}
         listRows={listRows}
-        dropHighlighted={drag.hoveredFolderId === folder.id}
-        registerHeader={drag.registerHeader}
+        dropHighlighted={drag.hoveredTargetId === folder.id}
+        registerHeader={drag.registerTarget}
+        drag={drag}
       />
     );
   };
@@ -560,6 +581,13 @@ deleteCharacter,
           </View>
         </View>
       </View>
+
+      {drag.dragging !== null && (
+        <UncategorizedDropZone
+          highlighted={drag.hoveredTargetId === UNCATEGORIZED_DROP_ID}
+          registerTarget={drag.registerTarget}
+        />
+      )}
 
       <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={drag.dragging === null}>
         {/* Search Bar */}
