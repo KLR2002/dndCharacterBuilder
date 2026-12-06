@@ -398,6 +398,42 @@ test("two concurrent renames to one sibling name accept one and reject the other
   assert.deepEqual((await storage.loadFolders()).map(f => f.name), ["Lodge", "Trips"]);
 });
 
+test("setFolderCollapsed saves the flag on that folder only and leaves characters and updatedAt alone", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const trip = await trips;
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  const campFolder = await camp;
+  const before = (await storage.loadCharacters())[0];
+  const collapsed = h.value.setFolderCollapsed(trip.id, true);
+  h.render();
+  await collapsed;
+  const saved = await storage.loadFolders();
+  assert.equal(saved.find(f => f.id === trip.id)?.collapsed, true);
+  assert.equal(saved.find(f => f.id === campFolder.id)?.collapsed, undefined);
+  assert.deepEqual((await storage.loadCharacters())[0], before);
+  const expanded = h.value.setFolderCollapsed(trip.id, false);
+  h.render();
+  await expanded;
+  assert.equal((await storage.loadFolders()).find(f => f.id === trip.id)?.collapsed, false);
+  assert.deepEqual((await storage.loadCharacters())[0], before);
+});
+
+test("setFolderCollapsed on a missing folder rejects like renameFolder and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  await camp;
+  const before = h.kv.get("@dnd5e_folders");
+  const missing = h.value.setFolderCollapsed("missing", true);
+  const rejected = assert.rejects(missing, /not found/);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
 test("no-op collection mutations settle and later edits survive acknowledgement cleanup", { timeout: 3000 }, async () => {
   const h = await providerHarness();
   const noop = h.value.updateCharacter("missing", (c: Character) => c);

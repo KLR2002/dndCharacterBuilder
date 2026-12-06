@@ -58,6 +58,7 @@ interface CharacterContextValue {
   deleteCharacter: (id: string) => Promise<void>;
   createFolder: (name: string, parentId?: string | null) => Promise<Folder>;
   renameFolder: (id: string, name: string) => Promise<void>;
+  setFolderCollapsed: (id: string, collapsed: boolean) => Promise<void>;
   deleteFolder: (id: string) => Promise<void>;
   moveCharacterToFolder: (charId: string, folderId: string | null) => Promise<void>;
   setActiveBooks: (books: string[]) => Promise<void>;
@@ -346,6 +347,14 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const setFolderCollapsed = async (id: string, collapsed: boolean): Promise<void> => {
+    requireReady();
+    await changeFolders(previous => {
+      if (!previous.some(f => f.id === id)) throw new Error("Folder not found.");
+      return previous.map(f => f.id === id ? { ...f, collapsed } : f);
+    });
+  };
+
   // Folders and characters are saved separately. The folder change goes first and its updater runs against
   // the latest folders, reporting the parent the contents move to; the character change follows once that
   // save has landed. A failed folder save therefore leaves every character where it was.
@@ -524,6 +533,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
         deleteCharacter,
         createFolder,
         renameFolder,
+        setFolderCollapsed,
         deleteFolder,
         moveCharacterToFolder,
         setActiveBooks,
