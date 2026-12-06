@@ -694,6 +694,179 @@ async function checkTopLevelFolderDelete(ctx, width, meta) {
   return failures;
 }
 
+const DAY1_HEADER = "folder-header-folder_day1";
+
+// Runs in the browser. The rows of the open move dialog whose names are in `names`, in order: the name, its left
+// edge, whether it is disabled, its opacity (a clash is dimmed), and whether it shows a check mark (the icon, the
+// name and the mark are three text leaves; a plain row has two).
+function moveDialogRows(names) {
+  const dialog = document.querySelector('[role="dialog"]');
+  if (!dialog) return null;
+  return [...dialog.querySelectorAll('[role="button"][aria-label]')]
+    .filter((row) => names.includes(row.getAttribute("aria-label")))
+    .map((row) => {
+      const name = row.getAttribute("aria-label");
+      const leaves = [...row.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim() !== "");
+      const label = leaves.find((e) => e.textContent.trim() === name);
+      return {
+        name,
+        left: label ? label.getBoundingClientRect().left : null,
+        disabled: row.getAttribute("aria-disabled") === "true",
+        opacity: Number(getComputedStyle(row).opacity),
+        current: leaves.length > 2,
+      };
+    });
+}
+
+// The move dialog for a character ("Bo", in "Trips") and for a folder. Characters: Uncategorized first, the
+// folders below it with "Day 1" indented under "Trips", the current place marked and not tappable; a free row
+// moves the character. Folders: "Trips" is moved through its menu, with "Trips" and "Day 1" left out, "Camp"
+// greyed (its own "Trips" clashes) and Uncategorized marked. "Day 1" moves to "Camp" and back through its menu.
+// A "Trips" is created inside "Camp" for the clash and deleted again at the end, so the seed is left as found.
+async function checkFolderMove(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder move]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  const check = (ok, msg) => {
+    if (!ok) fail(msg);
+    return ok;
+  };
+  page.on("dialog", (dialog) => dialog.accept());
+  const moveDialog = page.locator('[role="dialog"]');
+  const rowNames = ["Uncategorized", "Camp", "Trips", "Day 1"];
+  const rowsOpen = () => page.evaluate(moveDialogRows, rowNames);
+  const rowButton = (name) => moveDialog.getByRole("button", { name, exact: true });
+  const shown = (locator) => locator.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false);
+  const names = (rows) => (rows ?? []).map((row) => row.name);
+  const sameNames = (rows, expected) => JSON.stringify(names(rows)) === JSON.stringify(expected);
+  const moveFolderFrom = async (menuButton) => {
+    await menuButton.click();
+    await page.getByRole("button", { name: "Move to…", exact: true }).click();
+    await settleDialog(page);
+  };
+
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  const bo = page.getByRole("button", { name: "Move Bo to folder", exact: true });
+  if (!(await shown(bo))) {
+    await page.getByRole("button", { name: "Toggle folder Trips", exact: true }).click();
+    await settle(page);
+  }
+  if (!(await shown(bo))) {
+    fail(`the home list shows no move button for "Bo"`);
+    await closePage(page);
+    return failures;
+  }
+  await settle(page);
+
+  // A character: its dialog, then moved to "Camp" and back to "Trips".
+  await bo.click();
+  await settleDialog(page);
+  if (check(await shown(moveDialog.getByText("Move Bo to Folder", { exact: true })), `the move dialog for "Bo" has no "Move Bo to Folder" title`)) {
+    const rows = await rowsOpen();
+    if (check(sameNames(rows, ["Uncategorized", "Camp", "Trips", "Day 1"]), `the character's rows are ${JSON.stringify(names(rows))}, expected Uncategorized, Camp, Trips, Day 1`)) {
+      check(rows[0].current === false && rows[0].disabled === false, `Uncategorized is not a free row for "Bo"`);
+      check(rows[2].current && rows[2].disabled, `"Trips", the place "Bo" is in, is not marked current and untappable`);
+      check(rows.filter((row) => row.current).length === 1, `more than one place is marked current for "Bo"`);
+      check(!rows[1].disabled && !rows[3].disabled, `"Camp" or "Day 1" is untappable for "Bo"`);
+      check(rows[3].left > rows[2].left, `"Day 1" is not indented under "Trips"`);
+      check(rows[0].left === rows[2].left, `Uncategorized and "Trips" do not start at the same edge`);
+    }
+    await maybeShot(page, join(SHOTS, `FolderMoveCharacter-${width}.png`), meta);
+    await rowButton("Camp").click();
+    await settle(page);
+    check(await page.evaluate(entryInsideFolder, { headerId: CAMP_HEADER, entryId: BO_ID }), `"Bo" is not inside "Camp" after the move`);
+    await bo.click();
+    await settleDialog(page);
+    await rowButton("Trips").click();
+    await settle(page);
+    check(await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID }), `"Bo" is not back inside "Trips"`);
+  } else {
+    await moveDialog.getByText("Cancel", { exact: true }).click();
+  }
+  await settle(page);
+
+  // A folder: "Camp" gets its own "Trips", so moving the top-level "Trips" into "Camp" clashes.
+  const campMenu = page.getByRole("button", { name: "Folder actions Camp", exact: true });
+  await campMenu.click();
+  await page.getByRole("button", { name: "New subfolder", exact: true }).click();
+  const nameInput = page.getByPlaceholder("e.g. Curse of Strahd, One-Shots");
+  await nameInput.waitFor({ state: "visible", timeout: 10000 });
+  await settleDialog(page);
+  await nameInput.fill("Trips");
+  await settleDialog(page);
+  await moveDialog.getByText("Create", { exact: true }).click();
+  await settle(page);
+
+  const topTripsHeader = page.locator(`[data-testid="${TRIPS_HEADER}"]`);
+  await moveFolderFrom(topTripsHeader.getByRole("button", { name: "Folder actions Trips", exact: true }));
+  if (check(await shown(moveDialog.getByText("Move folder Trips", { exact: true })), `the folder move dialog has no "Move folder Trips" title`)) {
+    const rows = await rowsOpen();
+    if (check(sameNames(rows, ["Uncategorized", "Camp", "Trips"]), `the folder's rows are ${JSON.stringify(names(rows))}, expected Uncategorized, Camp, and the Trips inside Camp only`)) {
+      check(rows[0].current && rows[0].disabled, `Uncategorized is not marked current and untappable for "Trips"`);
+      check(rows[1].disabled && rows[1].opacity < 1, `"Camp" is not greyed out for the clashing "Trips"`);
+      check(rows[2].left > rows[0].left, `the "Trips" row is not the one inside "Camp"`);
+    }
+    await maybeShot(page, join(SHOTS, `FolderMoveFolder-${width}.png`), meta);
+    await moveDialog.getByText("Cancel", { exact: true }).click();
+  }
+  await settle(page);
+
+  // "Day 1" moves into "Camp" and back into the top-level "Trips" through its menu.
+  await moveFolderFrom(page.getByRole("button", { name: "Folder actions Day 1", exact: true }));
+  await rowButton("Camp").click();
+  await settle(page);
+  const campBox = await page.locator(`[data-testid="folder-header-folder_camp"]`).boundingBox();
+  const day1Box = await page.locator(`[data-testid="${DAY1_HEADER}"]`).boundingBox();
+  const tripsBox = await topTripsHeader.boundingBox();
+  if (campBox && day1Box && tripsBox) {
+    check(day1Box.y > campBox.y && day1Box.y < tripsBox.y, `"Day 1" is not listed under "Camp" after its move`);
+  } else {
+    fail(`"Day 1" or "Camp" is not on the page after its move`);
+  }
+
+  await moveFolderFrom(page.getByRole("button", { name: "Folder actions Day 1", exact: true }));
+  const backRows = await rowsOpen();
+  if (check(sameNames(backRows, ["Uncategorized", "Camp", "Trips", "Trips"]), `"Day 1"'s rows are ${JSON.stringify(names(backRows))}`)) {
+    check(backRows[1].current && backRows[1].disabled, `"Camp", the place "Day 1" is in, is not marked current`);
+    check(backRows[3].left === backRows[0].left, `the top-level "Trips" row is not at the top level`);
+    await moveDialog.getByRole("button", { name: "Trips", exact: true }).last().click();
+    await settle(page);
+  }
+  const day1Back = await page.locator(`[data-testid="${DAY1_HEADER}"]`).boundingBox();
+  const tripsBack = await topTripsHeader.boundingBox();
+  if (day1Back && tripsBack) {
+    check(day1Back.y > tripsBack.y, `"Day 1" is not back under "Trips"`);
+  }
+
+  // Delete the "Trips" created inside "Camp": the one listed above the top-level "Trips".
+  const tripsMenus = page.getByRole("button", { name: "Folder actions Trips", exact: true });
+  let nestedIndex = -1;
+  const topY = tripsBack?.y ?? Infinity;
+  for (let i = 0; i < (await tripsMenus.count()); i += 1) {
+    const box = await tripsMenus.nth(i).boundingBox();
+    if (box && box.y < topY) nestedIndex = i;
+  }
+  if (check(nestedIndex !== -1, `the "Trips" created inside "Camp" is not on the page`)) {
+    await tripsMenus.nth(nestedIndex).click();
+    await page.getByRole("button", { name: "Delete folder Trips", exact: true }).click();
+    await settle(page);
+  }
+  check((await tripsMenus.count()) === 1, `the "Trips" created inside "Camp" was not deleted`);
+
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
@@ -704,4 +877,5 @@ export const checks = [
   { name: "Folder collapse survives a reload", run: checkFolderCollapse },
   { name: "Folder search shows matching folders", run: checkFolderSearch },
   { name: "Drag a character onto a folder", run: checkFolderDrag },
+  { name: "Folder move dialog for a character and a folder", run: checkFolderMove },
 ];

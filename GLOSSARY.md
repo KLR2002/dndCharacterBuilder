@@ -372,4 +372,4 @@ _Avoid_: Child folder, nested group
 
 **Uncategorized**:
 The top level of Home, outside every Folder. A Character or Folder there has no parent.
-_Avoid_: Root, unsorted
+_Avoid_: Root, no folder, unsorted

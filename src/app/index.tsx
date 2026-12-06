@@ -23,7 +23,7 @@ import { FolderNameDialog } from "../components/home/FolderNameDialog";
 import { FolderSection } from "../components/home/FolderSection";
 import { useCharacterDrag } from "../components/home/useCharacterDrag";
 import { childFolders, effectiveFolderId, folderCharacterCount, folderIndentLevel, folderParentId, visibleFolders } from "../rules/folderTree";
-import { MoveCharacterDialog } from "../components/home/MoveCharacterDialog";
+import { MoveDialog, type MoveSubject } from "../components/home/MoveDialog";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { SearchBar } from "../components/ui/SearchBar";
@@ -63,10 +63,10 @@ export default function HomeScreen() {
     setActiveBooks,
     createFolder,
     renameFolder,
+    moveFolder,
     setFolderCollapsed,
     deleteFolder,
 deleteCharacter,
-    updateCharacter,
     createCharacter,
     moveCharacterToFolder,
   } = useCharacters();
@@ -92,13 +92,9 @@ deleteCharacter,
     folder: null,
   });
 
-  // Move character to folder modal
-  const [moveCharModal, setMoveCharModal] = useState<{
-    visible: boolean;
-    char: Character | null;
-  }>({
+  const [moveDialog, setMoveDialog] = useState<{ visible: boolean; subject: MoveSubject | null }>({
     visible: false,
-    char: null,
+    subject: null,
   });
 
   const handleFirstRunComplete = (books?: string[]) => {
@@ -119,7 +115,7 @@ deleteCharacter,
 
   // "New character" creates a draft on the Class step in the current folder and opens the Creation Flow.
   const handleNewCharacter = async () => {
-    // A new draft is created in the root (no folder); the player moves it with the card's move-to-folder action.
+    // A new draft is created in Uncategorized; the player moves it with the card's move-to-folder action.
     const created = await createCharacter({ name: "", creationProgress: { currentStep: "class" } });
     router.push(`/build/${created.id}` as any);
   };
@@ -143,6 +139,22 @@ deleteCharacter,
       initialName: folder.name,
       renameId: folder.id,
     });
+  };
+
+  const openMoveFolderDialog = (folder: Folder) => {
+    setFolderMenu((menu) => ({ ...menu, visible: false }));
+    setMoveDialog({ visible: true, subject: { kind: "folder", folder } });
+  };
+
+  const handleMove = (parentId: string | null) => {
+    const subject = moveDialog.subject;
+    setMoveDialog({ visible: false, subject: null });
+    if (!subject) return;
+    if (subject.kind === "character") {
+      void moveCharacterToFolder(subject.character.id, parentId);
+      return;
+    }
+    moveFolder(subject.folder.id, parentId).catch(() => {});
   };
 
   const handleFolderNameConfirm = (name: string) => {
@@ -271,7 +283,7 @@ deleteCharacter,
           accessibilityRole="button"
           accessibilityLabel={`Move ${cardTitle} to folder`}
           hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-          onPress={() => setMoveCharModal({ visible: true, char })}
+          onPress={() => setMoveDialog({ visible: true, subject: { kind: "character", character: char } })}
           style={styles.rowAction}>
           <Ionicons name="folder-outline" size={18} color={theme.textSecondary} />
         </Pressable>
@@ -401,6 +413,7 @@ deleteCharacter,
   const folderActionEntries = (folder: Folder): FolderActionEntry[] => [
     { key: "new-subfolder", label: "New subfolder", icon: "folder-outline", onPress: () => openSubfolderDialog(folder) },
     { key: "rename", label: "Rename", icon: "create-outline", onPress: () => openRenameDialog(folder) },
+    { key: "move", label: "Move to…", icon: "folder-open-outline", onPress: () => openMoveFolderDialog(folder) },
     {
       key: "delete",
       label: "Delete",
@@ -660,17 +673,12 @@ deleteCharacter,
         onClose={() => setFolderNameDialog((dialog) => ({ ...dialog, visible: false }))}
       />
 
-      <MoveCharacterDialog
-        visible={moveCharModal.visible}
-        character={moveCharModal.char}
+      <MoveDialog
+        visible={moveDialog.visible}
+        subject={moveDialog.subject}
         folders={folders}
-        onClose={() => setMoveCharModal({ visible: false, char: null })}
-        onMove={(folderId) => {
-          if (moveCharModal.char) {
-            updateCharacter(moveCharModal.char.id, { folderId });
-          }
-          setMoveCharModal({ visible: false, char: null });
-        }}
+        onClose={() => setMoveDialog({ visible: false, subject: null })}
+        onMove={handleMove}
       />
     </SafeAreaView>
   );
