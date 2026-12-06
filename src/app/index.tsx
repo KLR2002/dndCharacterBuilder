@@ -18,11 +18,12 @@ import { FirstRunModal } from "../components/FirstRunModal";
 import { STEP_TITLES } from "../components/creationFlow/stepTitles";
 import { DragPreview } from "../components/home/DragPreview";
 import { DraggableEntry } from "../components/home/DraggableEntry";
+import { FolderActionsMenu, type FolderActionEntry } from "../components/home/FolderActionsMenu";
+import { FolderNameDialog } from "../components/home/FolderNameDialog";
 import { FolderSection } from "../components/home/FolderSection";
 import { useCharacterDrag } from "../components/home/useCharacterDrag";
 import { childFolders, effectiveFolderId, folderCharacterCount, folderIndentLevel } from "../rules/folderTree";
 import { MoveCharacterDialog } from "../components/home/MoveCharacterDialog";
-import { NewFolderDialog } from "../components/home/NewFolderDialog";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { SearchBar } from "../components/ui/SearchBar";
@@ -75,8 +76,16 @@ export default function HomeScreen() {
   });
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [newFolderModalVisible, setNewFolderModalVisible] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
+  const [folderNameDialog, setFolderNameDialog] = useState<{
+    visible: boolean;
+    title: string;
+    confirmLabel: string;
+    parentId: string | null;
+  }>({ visible: false, title: "Create New Folder", confirmLabel: "Create Folder", parentId: null });
+  const [folderMenu, setFolderMenu] = useState<{ visible: boolean; folder: Folder | null }>({
+    visible: false,
+    folder: null,
+  });
   const [collapsedFolders, setCollapsedFolders] = useState<
     Record<string, boolean>
   >({});
@@ -113,17 +122,25 @@ export default function HomeScreen() {
     router.push(`/build/${created.id}` as any);
   };
 
-  const handleCreateFolder = () => {
-    if (newFolderName.trim()) {
-      // A refused name (a taken one) keeps the dialog open.
-      createFolder(newFolderName.trim()).then(
-        () => {
-          setNewFolderName("");
-          setNewFolderModalVisible(false);
-        },
-        () => {},
-      );
-    }
+  const openTopLevelFolderDialog = () => {
+    setFolderNameDialog({ visible: true, title: "Create New Folder", confirmLabel: "Create Folder", parentId: null });
+  };
+
+  const openSubfolderDialog = (folder: Folder) => {
+    setFolderMenu((menu) => ({ ...menu, visible: false }));
+    setFolderNameDialog({ visible: true, title: "New subfolder", confirmLabel: "Create", parentId: folder.id });
+  };
+
+  const handleCreateFolder = (name: string) => {
+    const { parentId } = folderNameDialog;
+    // A name the provider refuses keeps the dialog open.
+    createFolder(name, parentId).then(
+      () => {
+        setFolderNameDialog((dialog) => ({ ...dialog, visible: false }));
+        if (parentId) setCollapsedFolders((prev) => ({ ...prev, [parentId]: false }));
+      },
+      () => {},
+    );
   };
 
   const toggleFolderCollapse = (folderId: string) => {
@@ -365,6 +382,21 @@ export default function HomeScreen() {
 
   // A folder and, inside it, its subfolders (indented on phones only: the wide grid measures one width
   // for every card, so a subfolder stays a full-width row) before its characters.
+  const folderActionEntries = (folder: Folder): FolderActionEntry[] => [
+    { key: "new-subfolder", label: "New subfolder", icon: "folder-outline", onPress: () => openSubfolderDialog(folder) },
+    {
+      key: "delete",
+      label: "Delete",
+      icon: "trash-outline",
+      accessibilityLabel: `Delete folder ${folder.name}`,
+      destructive: true,
+      onPress: () => {
+        setFolderMenu((menu) => ({ ...menu, visible: false }));
+        confirmDeleteFolder(folder);
+      },
+    },
+  ];
+
   const renderFolder = (folder: Folder, parent: Folder | null): ReactNode => {
     const level = folderIndentLevel(folders, folder.id);
     const indent = !grid && parent ? level - folderIndentLevel(folders, parent.id) : 0;
@@ -379,7 +411,7 @@ export default function HomeScreen() {
         collapsed={!!collapsedFolders[folder.id]}
         grid={grid}
         onToggle={() => toggleFolderCollapse(folder.id)}
-        onDelete={() => confirmDeleteFolder(folder)}
+        onActions={() => setFolderMenu({ visible: true, folder })}
         gridCards={gridCards}
         listRows={listRows}
         dropHighlighted={drag.hoveredFolderId === folder.id}
@@ -422,7 +454,7 @@ export default function HomeScreen() {
 
           <View style={{ flexDirection: "row", gap: 8 }}>
             <TouchableOpacity
-              onPress={() => setNewFolderModalVisible(true)}
+              onPress={openTopLevelFolderDialog}
               style={[
                 styles.headerActionBtn,
                 {
@@ -585,12 +617,23 @@ export default function HomeScreen() {
         onLater={handleCatalogUpdateLater}
       />
 
-      <NewFolderDialog
-        visible={newFolderModalVisible}
-        name={newFolderName}
-        onNameChange={setNewFolderName}
-        onClose={() => setNewFolderModalVisible(false)}
-        onCreate={handleCreateFolder}
+      {folderMenu.visible && folderMenu.folder ? (
+        <FolderActionsMenu
+          folderName={folderMenu.folder.name}
+          entries={folderActionEntries(folderMenu.folder)}
+          onClose={() => setFolderMenu((menu) => ({ ...menu, visible: false }))}
+        />
+      ) : null}
+
+      <FolderNameDialog
+        visible={folderNameDialog.visible}
+        title={folderNameDialog.title}
+        confirmLabel={folderNameDialog.confirmLabel}
+        initialName=""
+        parentId={folderNameDialog.parentId}
+        folders={folders}
+        onConfirm={handleCreateFolder}
+        onClose={() => setFolderNameDialog((dialog) => ({ ...dialog, visible: false }))}
       />
 
       <MoveCharacterDialog

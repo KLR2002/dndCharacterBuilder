@@ -21,7 +21,7 @@ type FolderSectionProps = {
   collapsed: boolean;
   grid: boolean;
   onToggle: () => void;
-  onDelete: () => void;
+  onActions: () => void;
   gridCards: (characters: Character[]) => ReactNode;
   listRows: (characters: Character[]) => ReactNode;
   /** A dragged entry is over this header. */
@@ -38,7 +38,7 @@ export function FolderSection({
   collapsed,
   grid,
   onToggle,
-  onDelete,
+  onActions,
   gridCards,
   listRows,
   dropHighlighted,
@@ -48,8 +48,8 @@ export function FolderSection({
 
   return (
     <View style={[styles.folderSection, { marginLeft: indent * FOLDER_INDENT_STEP }]}>
-      {/* Folder Accordion Header: a pressable main region with the trash button as its sibling, so
-          no touchable contains another; the trash is a 48dp target. */}
+      {/* Folder Accordion Header: a pressable main region with the actions button as its sibling, so
+          no touchable contains another; the actions button is a 48dp target. */}
       <View
         ref={node => registerHeader(folder.id, node)}
         testID={`folder-header-${folder.id}`}
@@ -91,13 +91,13 @@ export function FolderSection({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Delete folder ${folder.name}`}
-          onPress={onDelete}
-          style={styles.folderTrashBtn}
+          accessibilityLabel={`Folder actions ${folder.name}`}
+          onPress={onActions}
+          style={styles.folderActionsBtn}
         >
           <Ionicons
-            name="trash-outline"
-            size={16}
+            name="ellipsis-horizontal"
+            size={18}
             color={theme.textMuted}
           />
         </Pressable>
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  folderTrashBtn: {
+  folderActionsBtn: {
     width: 48,
     height: 48,
     alignItems: "center",
@@ -153,6 +153,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   folderTitle: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: "bold",
   },

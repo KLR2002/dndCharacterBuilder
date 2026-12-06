@@ -3,7 +3,7 @@
 
 import { join } from "node:path";
 import { playStep } from "../lib/web-steps.mjs";
-import { BASE, SHOTS, closePage, gotoApp, maybeShot, restoreSeededCharacter, settle, shotFailed } from "../lib/layout-support.mjs";
+import { BASE, SHOTS, buttonDisabled, closePage, gotoApp, maybeShot, restoreSeededCharacter, settle, settleDialog, shotFailed } from "../lib/layout-support.mjs";
 import { BREAKPOINTS } from "../../src/hooks/responsiveLayout.ts";
 
 // Runs in the browser. The count badge of the home folder section named `folder` (the digit beside the
@@ -241,8 +241,110 @@ async function checkFolderDrag(ctx, width, meta) {
   return failures;
 }
 
+// Runs in the browser. True when the rendered folder section of `headerId` holds the toggle labelled `label`.
+function toggleInsideFolder({ headerId, label }) {
+  const rendered = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((el) => el.getClientRects().length > 0) ?? null;
+  const header = rendered(headerId);
+  const toggle = [...document.querySelectorAll(`[aria-label="Toggle folder ${label}"]`)].find((el) => el.getClientRects().length > 0);
+  return !!header && !!toggle && header.parentElement.contains(toggle);
+}
+
+// The "⋯" menu of the nested "Trips" folder: "Trips" is collapsed first, so the expansion is visible. "New subfolder"
+// opens an empty name dialog; confirm is disabled for an empty name and for "Day 1" (Trips already holds it), where
+// the taken line shows. "Day 2" creates the subfolder inside "Trips" and expands it. The created folder is deleted
+// again through its own menu, so later checks see the seed's folders.
+async function checkFolderMenu(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder menu]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  const trips = page.getByRole("button", { name: "Toggle folder Trips", exact: true });
+  const createButton = () => page.locator('[role="dialog"]').getByText("Create", { exact: true });
+
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  if (!(await trips.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`the home list shows no "Trips" folder`);
+    await closePage(page);
+    return failures;
+  }
+  await settle(page);
+  await trips.click();
+  await settle(page);
+  if (await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID })) fail(`collapsing "Trips" did not hide "Bo"`);
+
+  await page.getByRole("button", { name: "Folder actions Trips", exact: true }).click();
+  const newSubfolder = page.getByRole("button", { name: "New subfolder", exact: true });
+  if (!(await newSubfolder.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`the "Folder actions Trips" menu does not list "New subfolder"`);
+    await closePage(page);
+    return failures;
+  }
+  await settleDialog(page);
+  await maybeShot(page, join(SHOTS, `FolderMenu-${width}.png`), meta);
+
+  await newSubfolder.click();
+  const nameInput = page.getByPlaceholder("e.g. Curse of Strahd, One-Shots");
+  if (!(await nameInput.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`"New subfolder" did not open the name dialog`);
+    await closePage(page);
+    return failures;
+  }
+  await settleDialog(page);
+  const menuOpen = await page.evaluate(() => [...document.querySelectorAll('[data-testid="modal-sheet"]')].some((sheet) => sheet.getClientRects().length > 0 && sheet.innerText.includes("Delete")));
+  if (menuOpen) fail(`the "Folder actions Trips" menu is still open behind the name dialog`);
+  if ((await nameInput.inputValue()) !== "") fail(`the "New subfolder" name input does not start empty`);
+  if ((await page.evaluate(buttonDisabled, "Create")).disabled !== true) fail(`"Create" is enabled for an empty name`);
+
+  const taken = page.getByText("A folder with this name is already here.", { exact: true });
+  await nameInput.fill("Day 1");
+  if (!(await taken.waitFor({ state: "visible", timeout: 5000 }).then(() => true, () => false))) fail(`no taken-name line for "Day 1" inside "Trips"`);
+  if ((await page.evaluate(buttonDisabled, "Create")).disabled !== true) fail(`"Create" is enabled for "Day 1", a name "Trips" already holds`);
+  await maybeShot(page, join(SHOTS, `FolderNameDialogTaken-${width}.png`), meta);
+
+  await nameInput.fill("Day 2");
+  await settleDialog(page);
+  if (await taken.isVisible()) fail(`the taken-name line stays for "Day 2"`);
+  if ((await page.evaluate(buttonDisabled, "Create")).disabled !== false) fail(`"Create" is disabled for "Day 2"`);
+  await maybeShot(page, join(SHOTS, `FolderNameDialog-${width}.png`), meta);
+  await createButton().click();
+  await settle(page);
+
+  const day2 = page.getByRole("button", { name: "Toggle folder Day 2", exact: true });
+  if (!(await day2.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`"Day 2" is not listed after "Create"`);
+  } else {
+    if (!(await page.evaluate(toggleInsideFolder, { headerId: TRIPS_HEADER, label: "Day 2" }))) fail(`"Day 2" is not inside "Trips"`);
+    if (!(await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID }))) fail(`"Trips" is not expanded after "Day 2" was created`);
+    const tripsBox = await trips.boundingBox();
+    const day2Box = await day2.boundingBox();
+    if (tripsBox && day2Box && width < BREAKPOINTS.tablet) {
+      const offset = day2Box.x - tripsBox.x;
+      if (offset < 12 || offset > 28) fail(`"Day 2" starts ${Math.round(offset)}px inside "Trips", expected an indent of 12 to 28px`);
+    }
+  }
+
+  // Remove "Day 2" again through its own menu; the browser asks to confirm the delete.
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Folder actions Day 2", exact: true }).click();
+  await page.getByRole("button", { name: "Delete folder Day 2", exact: true }).click();
+  await settle(page);
+  if (await day2.isVisible()) fail(`"Day 2" is still listed after its menu's Delete`);
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
+  { name: "Folder menu and new subfolder", run: checkFolderMenu },
   { name: "Drag a character onto a folder", run: checkFolderDrag },
 ];
