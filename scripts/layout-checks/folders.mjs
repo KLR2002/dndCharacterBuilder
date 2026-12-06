@@ -129,6 +129,8 @@ async function checkNestedFolders(ctx, width, meta) {
   if (collapsed !== 2) fail(`collapsed "Trips" badge shows ${collapsed}, expected 2`);
   if (await day1.isVisible()) fail(`collapsing "Trips" leaves "Day 1" visible`);
   if (await bo.isVisible()) fail(`collapsing "Trips" leaves its character visible`);
+  await trips.click();
+  await settle(page);
   await closePage(page);
   return failures;
 }
@@ -529,11 +531,64 @@ async function checkFolderDelete(ctx, width, meta) {
   return failures;
 }
 
+// "Trips" collapses, the collapse is still there after a reload, and expanding it again is remembered too. The
+// check ends with "Trips" expanded, as the seed has it.
+async function checkFolderCollapse(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder collapse]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  const trips = page.getByRole("button", { name: "Toggle folder Trips", exact: true });
+  const day1 = page.getByRole("button", { name: "Toggle folder Day 1", exact: true });
+  const bo = page.getByText("Bo", { exact: true }).first();
+  const loadHome = async () => {
+    await gotoApp(page, `${BASE}/`);
+    await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+    return trips.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false);
+  };
+  const contentsShown = async () => (await day1.isVisible()) || (await bo.isVisible());
+
+  if (!(await loadHome())) {
+    fail(`the home list shows no "Trips" folder`);
+    await closePage(page);
+    return failures;
+  }
+  await settle(page);
+  if (!(await contentsShown())) fail(`"Trips" starts with its contents hidden, expected the seed's expanded state`);
+
+  await trips.click();
+  await settle(page);
+  if (await contentsShown()) fail(`collapsing "Trips" leaves its contents visible`);
+
+  await loadHome();
+  await settle(page);
+  if (await contentsShown()) fail(`"Trips" is expanded again after a reload, expected it collapsed`);
+
+  await trips.click();
+  await settle(page);
+  if (!(await contentsShown())) fail(`expanding "Trips" hides its contents`);
+
+  await loadHome();
+  await settle(page);
+  if (!(await contentsShown())) fail(`"Trips" is collapsed again after a reload, expected it expanded`);
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
   { name: "Folder menu and new subfolder", run: checkFolderMenu },
   { name: "Folder menu rename", run: checkFolderRename },
   { name: "Folder delete moves contents up", run: checkFolderDelete },
+  { name: "Folder collapse survives a reload", run: checkFolderCollapse },
   { name: "Drag a character onto a folder", run: checkFolderDrag },
 ];

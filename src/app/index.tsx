@@ -63,8 +63,9 @@ export default function HomeScreen() {
     setActiveBooks,
     createFolder,
     renameFolder,
+    setFolderCollapsed,
     deleteFolder,
-    deleteCharacter,
+deleteCharacter,
     updateCharacter,
     createCharacter,
     moveCharacterToFolder,
@@ -90,9 +91,6 @@ export default function HomeScreen() {
     visible: false,
     folder: null,
   });
-  const [collapsedFolders, setCollapsedFolders] = useState<
-    Record<string, boolean>
-  >({});
 
   // Move character to folder modal
   const [moveCharModal, setMoveCharModal] = useState<{
@@ -154,17 +152,14 @@ export default function HomeScreen() {
     saved.then(
       () => {
         setFolderNameDialog((dialog) => ({ ...dialog, visible: false }));
-        if (!renameId && parentId) setCollapsedFolders((prev) => ({ ...prev, [parentId]: false }));
+        if (!renameId && parentId) void setFolderCollapsed(parentId, false).catch(() => {});
       },
       () => {},
     );
   };
 
-  const toggleFolderCollapse = (folderId: string) => {
-    setCollapsedFolders((prev) => ({
-      ...prev,
-      [folderId]: !prev[folderId],
-    }));
+  const toggleFolderCollapse = (folder: Folder) => {
+    void setFolderCollapsed(folder.id, !folder.collapsed).catch(() => {});
   };
 
   const confirmDeleteCharacter = (char: Character) => {
@@ -425,9 +420,9 @@ export default function HomeScreen() {
         count={folderCharacterCount(folders, filteredCharacters, folder.id)}
         subfolders={childFolders(folders, folder.id).map((child) => renderFolder(child, folder))}
         indent={indent}
-        collapsed={!!collapsedFolders[folder.id]}
+        collapsed={!!folder.collapsed}
         grid={grid}
-        onToggle={() => toggleFolderCollapse(folder.id)}
+        onToggle={() => toggleFolderCollapse(folder)}
         onActions={() => setFolderMenu({ visible: true, folder })}
         gridCards={gridCards}
         listRows={listRows}
