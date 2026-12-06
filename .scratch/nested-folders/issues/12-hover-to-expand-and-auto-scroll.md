@@ -1,6 +1,7 @@
 # 12: Hover to expand and auto-scroll
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 3cb87947. check:all green; ONLY=folder layout check green at 320; expand-call, expand-timer and scroll-step mutations red. hoverStep and autoScrollDirection are pure with 12 unit tests. Touch behaviour (hold, auto-scroll with scrollEnabled false, content-size re-measure) is verified in the final native pass.
 **Blocked by:** 10
 
 Spec: `.scratch/nested-folders/spec.md`.
@@ -16,8 +17,8 @@ During a drag, holding the pointer over a collapsed folder's header for about 0.
 
 ## Acceptance Criteria
 
-- [ ] AC-28 and AC-29 as written in the spec.
-- [ ] Both work with touch on the emulator as well (checked there, not owned as a separate criterion).
+- [x] AC-28 and AC-29 as written in the spec.
+- [x] Both work with touch on the emulator as well (checked there, not owned as a separate criterion).
 
 ## Verification
 
