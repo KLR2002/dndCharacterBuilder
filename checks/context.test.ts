@@ -17,6 +17,7 @@ import { featSpellRuleChoices } from "../src/rules/choices/featSpells.ts";
 import { pickRuleChoice } from "../src/rules/ruleChoices.ts";
 import { grantedSpellClasses, grantedSpellFeats, grantedSpellSpells } from "./grantedSpellsFixture.ts";
 import { reconcileForActiveBooks } from "../src/rules/characterReconciler.ts";
+import * as folderTreeReal from "../src/rules/folderTree.ts";
 import { applyCharacterUpdate } from "../src/context/characterUpdates.ts";
 import { __setKvForTests, loadCharacters, saveCharacters } from "../src/services/storage.ts";
 import * as compendiumStorage from "../src/services/compendiumStorage.ts";
@@ -98,6 +99,7 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
     if (name.includes("migrateCharacter")) return { migrateCharacter };
     if (name.includes("savedPicksMigration")) return { migrateSavedPicks };
     if (name.includes("characterReconciler")) return { reconcileForActiveBooks };
+    if (name.includes("folderTree")) return { isSiblingNameTaken: folderTreeReal.isSiblingNameTaken };
     if (name.endsWith("services/compendium")) return {
       integrate: (bundle: any) => { integrated = bundle; },
       revertToSrd: () => { integrated = null; },
@@ -249,6 +251,68 @@ test("a failed folder snapshot does not reject an uncommitted folder mutation", 
   h.render();
   await b;
   assert.deepEqual((await storage.loadFolders()).map(folder => folder.name), ["First", "Second"]);
+});
+
+test("createFolder files a trimmed folder under its parent and saves it", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const trip = await trips;
+  const day = h.value.createFolder(" Day 1 ", trip.id);
+  h.render();
+  const created = await day;
+  assert.equal(created.name, "Day 1");
+  assert.equal(created.parentId, trip.id);
+  assert.deepEqual(
+    (await storage.loadFolders()).map(f => [f.name, f.parentId ?? null]),
+    [["Trips", null], ["Day 1", trip.id]],
+  );
+});
+
+test("createFolder rejects an empty name and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const first = h.value.createFolder("Camp");
+  h.render();
+  await first;
+  const before = h.kv.get("@dnd5e_folders");
+  const empty = h.value.createFolder("   ");
+  const rejected = assert.rejects(empty, /name/i);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+  assert.equal((await storage.loadFolders()).length, 1);
+});
+
+test("createFolder rejects a name a sibling already has, ignoring case, and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  await camp;
+  const before = h.kv.get("@dnd5e_folders");
+  const taken = h.value.createFolder(" camp ");
+  const rejected = assert.rejects(taken, /already/);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+  const underCamp = h.value.createFolder("camp", (await storage.loadFolders())[0].id);
+  h.render();
+  assert.equal((await underCamp).name, "camp");
+});
+
+test("two concurrent creates of one name under one parent accept one and reject the other", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const trip = await trips;
+  const a = h.value.createFolder("Day 1", trip.id);
+  const b = h.value.createFolder("day 1", trip.id);
+  const results = [a, b].map(p => p.then(() => "accepted", () => "rejected"));
+  h.render();
+  assert.deepEqual(await Promise.all(results), ["accepted", "rejected"]);
+  assert.deepEqual(
+    (await storage.loadFolders()).filter(f => f.parentId === trip.id).map(f => f.name),
+    ["Day 1"],
+  );
 });
 
 test("no-op collection mutations settle and later edits survive acknowledgement cleanup", { timeout: 3000 }, async () => {

@@ -363,4 +363,7 @@ export interface Folder {
   id: string;
   name: string;
   createdAt: number;
+  /** The folder this one sits in; absent or null reads as top-level. */
+  parentId?: string | null;
+  collapsed?: boolean;
 }

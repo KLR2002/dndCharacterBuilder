@@ -12,6 +12,7 @@ import type { Character, CreationProgress, Folder } from "../types/character";
 import { applyCharacterUpdate } from "./characterUpdates";
 import type { DiceAnimation } from "../rules/diceAnimation";
 import { migrateCharacter } from "../rules/migrateCharacter";
+import { isSiblingNameTaken } from "../rules/folderTree";
 import { migrateSavedPicks } from "../rules/savedPicksMigration";
 import { reconcileForActiveBooks } from "../rules/characterReconciler";
 import { checkActiveBooksIntegrity } from "../rules/builderTransitions";
@@ -55,7 +56,7 @@ interface CharacterContextValue {
     (id: string, updates: Partial<Character>): Promise<void>;
   };
   deleteCharacter: (id: string) => Promise<void>;
-  createFolder: (name: string) => Promise<Folder>;
+  createFolder: (name: string, parentId?: string | null) => Promise<Folder>;
   deleteFolder: (id: string) => Promise<void>;
   moveCharacterToFolder: (charId: string, folderId: string | null) => Promise<void>;
   setActiveBooks: (books: string[]) => Promise<void>;
@@ -93,7 +94,7 @@ const CharacterContext = createContext<CharacterContextValue | null>(null);
 // mutation promise resolves/rejects with its batch's actual queued storage write.
 function usePersistedCollection<T>(save: (items: T[]) => Promise<void>) {
   const [snapshot, setSnapshot] = useState<{ items: T[]; operations: symbol[] }>({ items: [], operations: [] });
-  const pending = useRef(new Map<symbol, { resolve: () => void; reject: (error: unknown) => void }>());
+  const pending = useRef(new Map<symbol, { resolve: () => void; reject: (error: unknown) => void; failure?: { error: unknown } }>());
   useEffect(() => {
     // Only IDs carried by this render's state can be acknowledged by its save.
     const included = new Set(snapshot.operations);
@@ -107,21 +108,37 @@ function usePersistedCollection<T>(save: (items: T[]) => Promise<void>) {
       ...previous,
       operations: previous.operations.filter(id => !included.has(id)),
     }));
+    // An updater that threw changed nothing: its own promise rejects, and it does not force a save.
+    const refused = waiting.filter(waiter => waiter.failure);
+    const accepted = waiting.filter(waiter => !waiter.failure);
+    if (!accepted.length) {
+      prune();
+      refused.forEach(waiter => waiter.reject(waiter.failure!.error));
+      return;
+    }
+    refused.forEach(waiter => waiter.reject(waiter.failure!.error));
     save(snapshot.items).then(
-      () => { prune(); waiting.forEach(waiter => waiter.resolve()); },
-      error => { prune(); waiting.forEach(waiter => waiter.reject(error)); },
+      () => { prune(); accepted.forEach(waiter => waiter.resolve()); },
+      error => { prune(); accepted.forEach(waiter => waiter.reject(error)); },
     );
   }, [snapshot, save]);
   const setItems = useCallback((items: T[]) => {
     setSnapshot(previous => ({ ...previous, items }));
   }, []);
+  // The updater runs against the latest queued items (React applies queued updates in order), so a
+  // throw here is a refusal of this one change: it rejects that promise and leaves the items alone.
   const change = (updater: (previous: T[]) => T[]): Promise<void> => new Promise((resolve, reject) => {
     const id = Symbol();
-    pending.current.set(id, { resolve, reject });
-    setSnapshot(previous => ({
-      items: updater(previous.items),
-      operations: [...previous.operations, id],
-    }));
+    const waiter: { resolve: () => void; reject: (error: unknown) => void; failure?: { error: unknown } } = { resolve, reject };
+    pending.current.set(id, waiter);
+    setSnapshot(previous => {
+      try {
+        return { items: updater(previous.items), operations: [...previous.operations, id] };
+      } catch (error) {
+        waiter.failure = { error };
+        return { items: previous.items, operations: [...previous.operations, id] };
+      }
+    });
   });
   return [snapshot.items, setItems, change] as const;
 }
@@ -298,14 +315,20 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
     await changeCharacters(previous => previous.filter(c => c.id !== id));
   };
 
-  const createFolder = async (name: string): Promise<Folder> => {
+  const createFolder = async (name: string, parentId: string | null = null): Promise<Folder> => {
     requireReady();
+    const trimmed = name.trim();
     const newFolder: Folder = {
       id: `folder_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      name: name.trim(),
+      name: trimmed,
+      parentId,
       createdAt: Date.now(),
     };
-    await changeFolders(previous => [...previous, newFolder]);
+    await changeFolders(previous => {
+      if (!trimmed) throw new Error("Folder name is required.");
+      if (isSiblingNameTaken(previous, parentId, trimmed)) throw new Error("A folder with this name is already here.");
+      return [...previous, newFolder];
+    });
     return newFolder;
   };
 
