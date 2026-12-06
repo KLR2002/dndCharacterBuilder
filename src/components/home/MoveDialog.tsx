@@ -16,12 +16,13 @@ type MoveDialogProps = {
   folders: Folder[];
   onClose: () => void;
   onMove: (parentId: string | null) => void;
+  onNewFolder: () => void;
 };
 
 const INDENT_STEP = 16;
 const BASE_PADDING = 10;
 
-export function MoveDialog({ visible, subject, folders, onClose, onMove }: MoveDialogProps) {
+export function MoveDialog({ visible, subject, folders, onClose, onMove, onNewFolder }: MoveDialogProps) {
   const { theme } = useAppTheme();
 
   const item: MoveItem | null =
@@ -82,6 +83,15 @@ export function MoveDialog({ visible, subject, folders, onClose, onMove }: MoveD
           </Pressable>
         );
       })}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="New folder"
+        onPress={onNewFolder}
+        style={[styles.row, { borderBottomColor: theme.border, paddingLeft: BASE_PADDING }]}
+      >
+        <Ionicons name="add-circle-outline" size={18} color={theme.accentHover} />
+        <Text style={[styles.label, { color: theme.text }]}>New folder</Text>
+      </Pressable>
     </Modal>
   );
 }

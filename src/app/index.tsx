@@ -96,6 +96,8 @@ deleteCharacter,
     visible: false,
     subject: null,
   });
+  /** The item the name dialog moves into a folder it creates from the move dialog. */
+  const [pendingMove, setPendingMove] = useState<MoveSubject | null>(null);
 
   const handleFirstRunComplete = (books?: string[]) => {
     if (books && books.length > 0) {
@@ -157,13 +159,40 @@ deleteCharacter,
     moveFolder(subject.folder.id, parentId).catch(() => {});
   };
 
+  const closeFolderNameDialog = () => {
+    setFolderNameDialog((dialog) => ({ ...dialog, visible: false }));
+    setPendingMove(null);
+  };
+
+  // The move dialog closes and the name dialog opens in one handler, so the two are never open together.
+  const openNewFolderFromMove = () => {
+    const subject = moveDialog.subject;
+    setMoveDialog({ visible: false, subject: null });
+    setPendingMove(subject);
+    setFolderNameDialog({ visible: true, title: "New folder", confirmLabel: "Create", parentId: null, initialName: "", renameId: null });
+  };
+
   const handleFolderNameConfirm = (name: string) => {
     const { parentId, renameId } = folderNameDialog;
+    if (pendingMove && !renameId) {
+      const item = pendingMove;
+      // A name the provider refuses keeps the dialog open. A failed move leaves the new empty folder in place.
+      createFolder(name, null).then(
+        (created) => {
+          const moved = item.kind === "character"
+            ? moveCharacterToFolder(item.character.id, created.id)
+            : moveFolder(item.folder.id, created.id);
+          return moved.catch(() => {}).then(closeFolderNameDialog);
+        },
+        () => {},
+      );
+      return;
+    }
     // A name the provider refuses keeps the dialog open.
     const saved = renameId ? renameFolder(renameId, name) : createFolder(name, parentId);
     saved.then(
       () => {
-        setFolderNameDialog((dialog) => ({ ...dialog, visible: false }));
+        closeFolderNameDialog();
         if (!renameId && parentId) void setFolderCollapsed(parentId, false).catch(() => {});
       },
       () => {},
@@ -670,16 +699,19 @@ deleteCharacter,
         excludeFolderId={folderNameDialog.renameId}
         folders={folders}
         onConfirm={handleFolderNameConfirm}
-        onClose={() => setFolderNameDialog((dialog) => ({ ...dialog, visible: false }))}
+        onClose={closeFolderNameDialog}
       />
 
-      <MoveDialog
-        visible={moveDialog.visible}
-        subject={moveDialog.subject}
-        folders={folders}
-        onClose={() => setMoveDialog({ visible: false, subject: null })}
-        onMove={handleMove}
-      />
+      {moveDialog.visible ? (
+        <MoveDialog
+          visible
+          subject={moveDialog.subject}
+          folders={folders}
+          onClose={() => setMoveDialog({ visible: false, subject: null })}
+          onMove={handleMove}
+          onNewFolder={openNewFolderFromMove}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
