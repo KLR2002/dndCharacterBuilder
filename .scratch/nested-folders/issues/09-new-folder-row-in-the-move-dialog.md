@@ -1,6 +1,7 @@
 # 09: "New folder" row in the move dialog
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** a8727169. check:all green; ONLY=folder layout check green at 320; move-after-create, move-dialog-close and name-dialog-close mutations red. No unit seam (page wiring over tested provider calls). Edge: if createFolder succeeds and the move rejects, the empty folder stays. Android pass deferred to the end (one build covers tickets 03, 08, 09, 11, 12).
 **Blocked by:** 08
 
 Spec: `.scratch/nested-folders/spec.md`.
@@ -15,7 +16,7 @@ The move dialog gets a "New folder" row (for a character and for a folder). Tapp
 
 ## Acceptance Criteria
 
-- [ ] AC-21 as written in the spec, for a character and for a folder (a folder moved this way sits inside the new folder with its contents).
+- [x] AC-21 as written in the spec, for a character and for a folder (a folder moved this way sits inside the new folder with its contents).
 
 ## Verification
 
