@@ -1,6 +1,7 @@
 # 03: Folder menu and New subfolder
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 1164596e. check:all green; ONLY=folder layout check green at 320 and 1280; mutation checks (expand-parent line, taken-name disabled rule) red. Menu mounts only while open (a same-event open left it behind the dialog). Android pass deferred to the batch after ticket 09.
 **Blocked by:** 02
 
 Spec: `.scratch/nested-folders/spec.md`.
@@ -16,9 +17,9 @@ A folder header's trash button becomes a "⋯" button that opens a menu. This ti
 
 ## Acceptance Criteria
 
-- [ ] AC-7 and AC-8 as written in the spec ("each entry works" means: New subfolder and Delete today; the menu is built so later entries slot in).
-- [ ] The confirm button is disabled for an empty or taken name, and the taken case shows exactly "A folder with this name is already here."
-- [ ] The "⋯" button is at least 44 dp; the header does not overflow at 320 px at any nesting level.
+- [x] AC-7 and AC-8 as written in the spec ("each entry works" means: New subfolder and Delete today; the menu is built so later entries slot in).
+- [x] The confirm button is disabled for an empty or taken name, and the taken case shows exactly "A folder with this name is already here."
+- [x] The "⋯" button is at least 44 dp; the header does not overflow at 320 px at any nesting level.
 
 ## Verification
 
