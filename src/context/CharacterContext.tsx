@@ -12,7 +12,7 @@ import type { Character, CreationProgress, Folder } from "../types/character";
 import { applyCharacterUpdate } from "./characterUpdates";
 import type { DiceAnimation } from "../rules/diceAnimation";
 import { migrateCharacter } from "../rules/migrateCharacter";
-import { folderParentId, isSiblingNameTaken, moveCharactersOutOf, planFolderDelete } from "../rules/folderTree";
+import { folderMoveProblem, folderParentId, isSiblingNameTaken, moveCharactersOutOf, planFolderDelete } from "../rules/folderTree";
 import { migrateSavedPicks } from "../rules/savedPicksMigration";
 import { reconcileForActiveBooks } from "../rules/characterReconciler";
 import { checkActiveBooksIntegrity } from "../rules/builderTransitions";
@@ -59,6 +59,7 @@ interface CharacterContextValue {
   createFolder: (name: string, parentId?: string | null) => Promise<Folder>;
   renameFolder: (id: string, name: string) => Promise<void>;
   setFolderCollapsed: (id: string, collapsed: boolean) => Promise<void>;
+  moveFolder: (id: string, parentId: string | null) => Promise<void>;
   deleteFolder: (id: string) => Promise<void>;
   moveCharacterToFolder: (charId: string, folderId: string | null) => Promise<void>;
   setActiveBooks: (books: string[]) => Promise<void>;
@@ -355,6 +356,16 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const moveFolder = async (id: string, parentId: string | null): Promise<void> => {
+    requireReady();
+    await changeFolders(previous => {
+      const problem = folderMoveProblem(previous, id, parentId);
+      if (problem === "clash") throw new Error("A folder with this name is already here.");
+      if (problem !== null) throw new Error("Folder can't go there.");
+      return previous.map(f => f.id === id ? { ...f, parentId } : f);
+    });
+  };
+
   // Folders and characters are saved separately. The folder change goes first and its updater runs against
   // the latest folders, reporting the parent the contents move to; the character change follows once that
   // save has landed. A failed folder save therefore leaves every character where it was.
@@ -534,6 +545,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
         createFolder,
         renameFolder,
         setFolderCollapsed,
+        moveFolder,
         deleteFolder,
         moveCharacterToFolder,
         setActiveBooks,

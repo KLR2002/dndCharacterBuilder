@@ -102,6 +102,7 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
     if (name.includes("folderTree")) return {
       isSiblingNameTaken: folderTreeReal.isSiblingNameTaken,
       folderParentId: folderTreeReal.folderParentId,
+      folderMoveProblem: folderTreeReal.folderMoveProblem,
       moveCharactersOutOf: folderTreeReal.moveCharactersOutOf,
       planFolderDelete: folderTreeReal.planFolderDelete,
     };
@@ -396,6 +397,99 @@ test("two concurrent renames to one sibling name accept one and reject the other
   h.render();
   assert.deepEqual(await Promise.all(results), ["accepted", "rejected"]);
   assert.deepEqual((await storage.loadFolders()).map(f => f.name), ["Lodge", "Trips"]);
+});
+
+async function seedMovableFolders(h: Awaited<ReturnType<typeof providerHarness>>) {
+  const make = async (name: string, parentId: string | null = null) => {
+    const created = h.value.createFolder(name, parentId);
+    h.render();
+    return created;
+  };
+  const roads = await make("Roads");
+  const trips = await make("Trips", roads.id);
+  const day = await make("Day 1", trips.id);
+  const night = await make("Night", day.id);
+  const camp = await make("Camp");
+  const misc = await make("Misc");
+  const miscTrips = await make("Trips", misc.id);
+  return { roads, trips, day, night, camp, misc, miscTrips };
+}
+
+test("moveFolder re-parents a folder into a free place and saves only that change", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { trips, camp } = await seedMovableFolders(h);
+  const before = (await storage.loadFolders()).map(f => [f.id, f.name, f.parentId ?? null]);
+  const moved = h.value.moveFolder(trips.id, camp.id);
+  h.render();
+  await moved;
+  assert.deepEqual(
+    (await storage.loadFolders()).map(f => [f.id, f.name, f.parentId ?? null]),
+    before.map(([id, name, parentId]) => [id, name, id === trips.id ? camp.id : parentId]),
+  );
+});
+
+test("moveFolder rejects a folder into itself, into its subtree at any depth, and into a clash, leaving data unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { trips, day, night, misc } = await seedMovableFolders(h);
+  const before = h.kv.get("@dnd5e_folders");
+  const attempts = [
+    [trips.id, trips.id],
+    [trips.id, day.id],
+    [trips.id, night.id],
+    [trips.id, misc.id],
+  ] as const;
+  for (const [id, parentId] of attempts) {
+    const rejected = assert.rejects(h.value.moveFolder(id, parentId), /.+/);
+    h.render();
+    await rejected;
+  }
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("moveFolder into a clashing place names the clash", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { trips, misc } = await seedMovableFolders(h);
+  const rejected = assert.rejects(h.value.moveFolder(trips.id, misc.id), /A folder with this name is already here\./);
+  h.render();
+  await rejected;
+});
+
+test("moveFolder to Uncategorized sets the parent to none", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { day } = await seedMovableFolders(h);
+  const moved = h.value.moveFolder(day.id, null);
+  h.render();
+  await moved;
+  assert.equal((await storage.loadFolders()).find(f => f.id === day.id)?.parentId, null);
+});
+
+test("moveFolder on a missing folder rejects and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  await seedMovableFolders(h);
+  const before = h.kv.get("@dnd5e_folders");
+  const rejected = assert.rejects(h.value.moveFolder("missing", null), /can't go there/);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("two concurrent moves that would give one parent a clash accept one and reject the other", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { roads, camp, misc } = await seedMovableFolders(h);
+  const roadsNight = h.value.createFolder("Night", roads.id);
+  h.render();
+  const miscNight = h.value.createFolder("Night", misc.id);
+  h.render();
+  const [roadsNightFolder, miscNightFolder] = await Promise.all([roadsNight, miscNight]);
+  const a = h.value.moveFolder(roadsNightFolder.id, camp.id);
+  const b = h.value.moveFolder(miscNightFolder.id, camp.id);
+  const results = [a, b].map(p => p.then(() => "accepted", () => "rejected"));
+  h.render();
+  assert.deepEqual(await Promise.all(results), ["accepted", "rejected"]);
+  assert.deepEqual(
+    (await storage.loadFolders()).filter(f => f.parentId === camp.id).map(f => f.name),
+    ["Night"],
+  );
 });
 
 test("setFolderCollapsed saves the flag on that folder only and leaves characters and updatedAt alone", { timeout: 3000 }, async () => {
