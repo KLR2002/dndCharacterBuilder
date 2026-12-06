@@ -1,6 +1,7 @@
 # 07: Search shows matching folders
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 5c908b98. check:all green; ONLY=folder layout check green at 320; no-match-visible mutation red (4 unit tests) and search-ignores-state mutation red. Advisory: while a query is active, tapping a forced-open folder header still writes its saved collapsed value (decide at the gate).
 **Blocked by:** 02
 
 Spec: `.scratch/nested-folders/spec.md`.
@@ -16,7 +17,7 @@ While the search box holds text, Home shows only the folders that have a matchin
 
 ## Acceptance Criteria
 
-- [ ] AC-16 and AC-17 as written in the spec.
+- [x] AC-16 and AC-17 as written in the spec.
 
 ## Verification
 
