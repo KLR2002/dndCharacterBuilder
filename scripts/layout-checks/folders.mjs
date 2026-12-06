@@ -243,6 +243,162 @@ async function checkFolderDrag(ctx, width, meta) {
   return failures;
 }
 
+const UNCATEGORIZED_ZONE = "uncategorized-drop-zone";
+
+// Runs in the browser. True when a dialog or an alert is on screen.
+function messageShown() {
+  return [...document.querySelectorAll('[role="dialog"], [role="alert"]')].some((el) => el.getClientRects().length > 0);
+}
+
+// Real mouse: the grip of a folder header is the left of its toggle, which a press picks the header up by.
+async function headerGrip(page, headerId, name) {
+  const box = await page
+    .locator(`[data-testid="${headerId}"]:visible`)
+    .getByRole("button", { name: `Toggle folder ${name}`, exact: true })
+    .boundingBox();
+  return box ? { x: box.x + 16, y: box.y + box.height / 2 } : null;
+}
+
+// Real mouse: a press on the grip of the header `headerId`, a short move that starts the drag, then a move in steps to
+// the centre of the rendered node `targetId`. The target is read after the drag has begun, because the Uncategorized
+// zone then shifts the list. The caller releases the mouse. False when the header cannot be picked up.
+async function pressHeaderAndMoveTo(page, headerId, name, targetId) {
+  const grip = await headerGrip(page, headerId, name);
+  if (!grip) return false;
+  await page.mouse.move(grip.x, grip.y);
+  await page.mouse.down();
+  await page.mouse.move(grip.x, grip.y + 10, { steps: 4 });
+  await page.waitForTimeout(150);
+  const target = await centreOf(page, targetId);
+  if (!target) return false;
+  await page.mouse.move(target.x, target.y, { steps: 12 });
+  await page.waitForTimeout(150);
+  return true;
+}
+
+// The ids of the targets whose border is not `rest`: the drop highlight.
+async function highlightedAmong(page, ids, rest) {
+  const lit = [];
+  for (const id of ids) {
+    if ((await page.evaluate(headerBorder, id)) !== rest) lit.push(id);
+  }
+  return lit;
+}
+
+// A folder dragged onto another folder, the Uncategorized zone, and refused drops, on the seed's
+// "Trips" (holding "Bo" and "Day 1") and the empty "Camp". "Trips" goes into "Camp", back to the top level through the
+// zone, and a "Trips" created inside "Camp" through the UI makes "Camp" a clash for "Trips": its own header, "Day 1" and
+// "Camp" are then refused and highlight nothing. The clash folder is deleted again at the end.
+async function checkFolderDragOnto(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder onto folder]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  await restoreSeededCharacter(page, BO_ID);
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  const shown = await page.locator(`[data-testid="${CAMP_HEADER}"]:visible`).waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false);
+  if (!shown) {
+    fail(`the home list shows no "Camp" header`);
+    await closePage(page);
+    return failures;
+  }
+  await settle(page);
+  if ((await page.evaluate(renderedRect, UNCATEGORIZED_ZONE)) !== null) fail(`the Uncategorized zone shows with no drag in progress`);
+  const restBorder = await page.evaluate(headerBorder, CAMP_HEADER);
+
+  // "Trips" onto "Camp". The zone shows during the drag and is gone after it.
+  if (!(await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", CAMP_HEADER))) fail(`"Trips" could not be picked up`);
+  if ((await page.evaluate(renderedRect, UNCATEGORIZED_ZONE)) === null) fail(`the Uncategorized zone does not show during a folder drag`);
+  if ((await page.evaluate(headerBorder, CAMP_HEADER)) === restBorder) fail(`"Camp" is not highlighted while "Trips" is over it`);
+  await maybeShot(page, join(SHOTS, `FolderOntoFolderDrag-${width}.png`), meta);
+  await page.mouse.up();
+  await settle(page);
+  if ((await page.evaluate(renderedRect, UNCATEGORIZED_ZONE)) !== null) fail(`the Uncategorized zone is still shown after the drag`);
+  if (!(await page.evaluate(sectionHolds, { headerId: CAMP_HEADER, innerId: TRIPS_HEADER }))) {
+    fail(`"Trips" is not inside "Camp" after the drop`);
+  } else {
+    const camp = await page.evaluate(renderedRect, CAMP_HEADER);
+    const trips = await page.evaluate(renderedRect, TRIPS_HEADER);
+    if (camp && trips && width < BREAKPOINTS.tablet) {
+      const offset = trips.x - camp.x;
+      if (offset < 12 || offset > 28) fail(`"Trips" starts ${Math.round(offset)}px inside "Camp", expected an indent of 12 to 28px`);
+    }
+  }
+  if (!(await page.evaluate(sectionHolds, { headerId: TRIPS_HEADER, innerId: DAY1_HEADER }))) fail(`"Day 1" left "Trips" in the drop`);
+  if (!(await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID }))) fail(`"Bo" left "Trips" in the drop`);
+
+  // "Trips" inside "Camp" dropped on the Uncategorized zone is top-level again.
+  if (!(await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", UNCATEGORIZED_ZONE))) fail(`"Trips" could not be picked up inside "Camp"`);
+  if ((await page.evaluate(headerBorder, UNCATEGORIZED_ZONE)) === restBorder) fail(`the Uncategorized zone is not highlighted while "Trips" is over it`);
+  await page.mouse.up();
+  await settle(page);
+  if ((await page.evaluate(renderedRect, UNCATEGORIZED_ZONE)) !== null) fail(`the Uncategorized zone is still shown after the drop onto it`);
+  if (await page.evaluate(sectionHolds, { headerId: CAMP_HEADER, innerId: TRIPS_HEADER })) fail(`"Trips" is still inside "Camp" after the drop onto Uncategorized`);
+  if (!(await page.evaluate(sectionHolds, { headerId: TRIPS_HEADER, innerId: DAY1_HEADER }))) fail(`"Day 1" is not inside "Trips" after the drop onto Uncategorized`);
+
+  // A "Trips" created inside "Camp" through New subfolder makes "Camp" a clash for "Trips".
+  await page.getByRole("button", { name: "Folder actions Camp", exact: true }).click();
+  await page.getByRole("button", { name: "New subfolder", exact: true }).click();
+  const nameInput = page.getByPlaceholder("e.g. Curse of Strahd, One-Shots");
+  await nameInput.waitFor({ state: "visible", timeout: 10000 });
+  await nameInput.fill("Trips");
+  await settleDialog(page);
+  await page.locator('[role="dialog"]').getByText("Create", { exact: true }).click();
+  await settle(page);
+
+  const refused = [
+    { label: "its own header", targetId: TRIPS_HEADER },
+    { label: "its subfolder", targetId: DAY1_HEADER },
+    { label: "Camp, where it would clash", targetId: CAMP_HEADER },
+  ];
+  for (const { label, targetId } of refused) {
+    if (!(await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", targetId))) {
+      fail(`"Trips" could not be picked up for the drop over ${label}`);
+      continue;
+    }
+    const lit = await highlightedAmong(page, [TRIPS_HEADER, DAY1_HEADER, CAMP_HEADER, UNCATEGORIZED_ZONE], restBorder);
+    if (lit.length > 0) fail(`dragging "Trips" over ${label} highlights ${lit.join(", ")}`);
+    await page.mouse.up();
+    await settle(page);
+    if (await page.evaluate(messageShown)) fail(`a refused drop over ${label} shows a message or dialog`);
+    if (await page.evaluate(sectionHolds, { headerId: CAMP_HEADER, innerId: TRIPS_HEADER })) fail(`a refused drop over ${label} moved "Trips" into "Camp"`);
+    if (!(await page.evaluate(sectionHolds, { headerId: TRIPS_HEADER, innerId: DAY1_HEADER }))) fail(`a refused drop over ${label} moved "Day 1" out of "Trips"`);
+    if (!(await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID }))) fail(`a refused drop over ${label} moved "Bo" out of "Trips"`);
+  }
+
+  // Delete the "Trips" created inside "Camp" through its own menu; the browser asks to confirm.
+  const camp = page.locator(`[data-testid="${CAMP_HEADER}"]:visible`).locator("xpath=..");
+  page.once("dialog", (dialog) => dialog.accept());
+  await camp.getByRole("button", { name: "Folder actions Trips", exact: true }).click();
+  await page.getByRole("button", { name: "Delete folder Trips", exact: true }).click();
+  await settle(page);
+  if ((await camp.locator('[data-testid^="folder-header-"]:visible').count()) !== 1) fail(`"Camp" still holds a subfolder after its "Trips" was deleted`);
+
+  // A character drag shows the zone too, whatever Uncategorized holds.
+  await pressBoAndMoveTo(page, { x: 4, y: 4 });
+  if ((await page.evaluate(renderedRect, UNCATEGORIZED_ZONE)) === null) fail(`the Uncategorized zone does not show during a character drag`);
+  await page.mouse.up();
+  await settle(page);
+  if ((await page.evaluate(renderedRect, UNCATEGORIZED_ZONE)) !== null) fail(`the Uncategorized zone is still shown after a character drag`);
+  if (!(await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID }))) fail(`a release over the corner moved "Bo" out of "Trips"`);
+
+  await gotoApp(page, `${BASE}/`);
+  await page.locator(`[data-testid="${TRIPS_HEADER}"]:visible`).waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
+  if (await page.evaluate(sectionHolds, { headerId: CAMP_HEADER, innerId: TRIPS_HEADER })) fail(`"Trips" is inside "Camp" after the check`);
+  if (!(await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID }))) fail(`"Bo" is not back in "Trips" after the check`);
+  await closePage(page);
+  return failures;
+}
+
 // Runs in the browser. True when the rendered folder section of `headerId` holds the toggle labelled `label`.
 function toggleInsideFolder({ headerId, label }) {
   const rendered = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((el) => el.getClientRects().length > 0) ?? null;
@@ -1040,6 +1196,7 @@ export const checks = [
   { name: "Folder collapse survives a reload", run: checkFolderCollapse },
   { name: "Folder search shows matching folders", run: checkFolderSearch },
   { name: "Drag a character onto a folder", run: checkFolderDrag },
+  { name: "Drag a folder onto a folder, the Uncategorized zone and refused drops", run: checkFolderDragOnto },
   { name: "Folder move dialog for a character and a folder", run: checkFolderMove },
   { name: "Folder move dialog new folder row", run: checkNewFolderFromMove },
 ];
