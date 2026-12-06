@@ -1,6 +1,7 @@
 # 05: Delete moves contents up
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 48820a79. check:all green; ONLY=folder layout check green at 320; subfolder re-parenting and suffix mutations red. Design: folder change first (records the parent it used), then the character change after that save; between the two saves moved characters read as Uncategorized (advisory for the gate review). The browser check covers the nested destination only; the top-level 'Uncategorized' message is added to the browser check in ticket 09 once a top-level folder can be created in the UI.
 **Blocked by:** 03
 
 Spec: `.scratch/nested-folders/spec.md` (the " (2)" rule is in "Decisions").
@@ -16,8 +17,8 @@ Deleting a folder moves everything in it up into its parent: its characters get 
 
 ## Acceptance Criteria
 
-- [ ] AC-12 and AC-13 as written in the spec.
-- [ ] Two moved subfolders that clash with each other or with existing ones all end up with distinct names in the parent.
+- [x] AC-12 and AC-13 as written in the spec.
+- [x] Two moved subfolders that clash with each other or with existing ones all end up with distinct names in the parent.
 
 ## Verification
 
