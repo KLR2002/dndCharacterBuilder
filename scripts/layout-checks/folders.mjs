@@ -1186,6 +1186,187 @@ async function checkNewFolderFromMove(ctx, width, meta) {
   return failures;
 }
 
+const HOVER_HOLD_MS = 900;
+const HOVER_SHORT_MS = 300;
+const AUTOSCROLL_HOLD_MS = 1000;
+
+// Runs in the browser. Whether the folder section under the header `headerId` shows its content: the header and the
+// content are the section's two children, and the content is not rendered while the folder is collapsed.
+function folderShowsContent(headerId) {
+  const header = [...document.querySelectorAll(`[data-testid="${headerId}"]`)].find((el) => el.getClientRects().length > 0);
+  return !!header && header.parentElement.children.length > 1;
+}
+
+// Runs in the browser. The id of the first rendered Home entry, which is the first uncategorized character while
+// "Trips" is collapsed, or null.
+function firstVisibleEntryId() {
+  const el = [...document.querySelectorAll('[data-testid^="home-entry-"]')].find((e) => e.getClientRects().length > 0);
+  return el ? el.dataset.testid.slice("home-entry-".length) : null;
+}
+
+// Runs in the browser. The header test id of the folder that holds the home entry `entryId`, or null when the
+// entry is not inside a folder (Uncategorized).
+function holdingHeaderOf(entryId) {
+  const entry = [...document.querySelectorAll(`[data-testid="home-entry-${entryId}"]`)].find((e) => e.getClientRects().length > 0);
+  for (let el = entry?.parentElement ?? null; el; el = el.parentElement) {
+    const header = [...el.children].find((child) => child.dataset.testid?.startsWith("folder-header-"));
+    if (header) return header.dataset.testid;
+  }
+  return null;
+}
+
+// Runs in the browser. The scroll offset of the Home list: the nearest scrollable ancestor of the search bar.
+function listScrollTop() {
+  const bar = [...document.querySelectorAll('[data-testid="home-search-bar"]')].find((e) => e.getClientRects().length > 0);
+  for (let el = bar?.parentElement ?? null; el; el = el.parentElement) {
+    if (el.scrollHeight > el.clientHeight + 1 && /(auto|scroll|hidden)/.test(getComputedStyle(el).overflowY)) return el.scrollTop;
+  }
+  return null;
+}
+
+// Real mouse: a press on the left of the rendered node `testId`, then a move in steps to `point`. The drag starts
+// past the web threshold. The caller holds or releases the mouse.
+async function pressAndMoveTo(page, testId, point) {
+  const box = await page.evaluate(renderedRect, testId);
+  if (!box) return false;
+  await page.mouse.move(box.x + 36, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(point.x, point.y, { steps: 12 });
+  return true;
+}
+
+// The first uncategorized character is held over "Trips" (collapsed first) for HOVER_HOLD_MS: "Trips" expands, and
+// it stays expanded after a release away from the headers. A second collapsed folder, "Camp", is passed over for
+// HOVER_SHORT_MS only: it stays collapsed. Both collapsed states are restored at the end.
+async function checkFolderHoverExpand(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder hover]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  const shown = await page.locator(`[data-testid="${TRIPS_HEADER}"]:visible`).waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false);
+  if (!shown) {
+    fail(`the home list shows no "Trips" header`);
+    await closePage(page);
+    return failures;
+  }
+  await settle(page);
+  const trips = page.getByRole("button", { name: "Toggle folder Trips", exact: true });
+  const camp = page.getByRole("button", { name: "Toggle folder Camp", exact: true });
+
+  await trips.click();
+  await settle(page);
+  if (await page.evaluate(folderShowsContent, TRIPS_HEADER)) fail(`"Trips" did not collapse`);
+  const uncategorizedId = await page.evaluate(firstVisibleEntryId);
+  if (uncategorizedId === null || (await page.evaluate(holdingHeaderOf, uncategorizedId)) !== null) {
+    fail(`no uncategorized character is on the list to drag`);
+  } else {
+    if (!(await pressAndMoveTo(page, `home-entry-${uncategorizedId}`, await centreOf(page, TRIPS_HEADER)))) fail(`the uncategorized character cannot be picked up`);
+    await page.waitForTimeout(HOVER_HOLD_MS);
+    if (!(await page.evaluate(folderShowsContent, TRIPS_HEADER))) fail(`"Trips" did not expand after ${HOVER_HOLD_MS} ms with the pointer on its header`);
+    if (!(await page.evaluate(folderShowsContent, DAY1_HEADER))) fail(`"Day 1" is not visible inside "Trips" while the drag is held`);
+    await maybeShot(page, join(SHOTS, `FolderHoverExpanded-${width}.png`), meta);
+    await page.mouse.move(4, 4, { steps: 4 });
+    await page.mouse.up();
+    await settle(page);
+    if (!(await page.evaluate(folderShowsContent, TRIPS_HEADER))) fail(`"Trips" collapsed again after a release away from the headers`);
+    if ((await page.evaluate(holdingHeaderOf, uncategorizedId)) !== null) fail(`the character moved on a release away from the headers`);
+  }
+
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  await settle(page);
+  if (!(await page.evaluate(folderShowsContent, TRIPS_HEADER))) fail(`"Trips" did not stay expanded after a reload`);
+
+  await camp.click();
+  await settle(page);
+  if (await page.evaluate(folderShowsContent, CAMP_HEADER)) fail(`"Camp" did not collapse`);
+  const passedId = await page.evaluate(firstVisibleEntryId);
+  const passedHeld = passedId === null ? null : await page.evaluate(holdingHeaderOf, passedId);
+  if (passedId !== null && (await pressAndMoveTo(page, `home-entry-${passedId}`, await centreOf(page, CAMP_HEADER)))) {
+    await page.waitForTimeout(HOVER_SHORT_MS);
+    await page.mouse.move(4, 4, { steps: 4 });
+    await page.waitForTimeout(AUTOSCROLL_HOLD_MS);
+    await page.mouse.up();
+    await settle(page);
+    if (await page.evaluate(folderShowsContent, CAMP_HEADER)) fail(`"Camp" expanded after the pointer left its header within ${HOVER_SHORT_MS} ms`);
+    if ((await page.evaluate(holdingHeaderOf, passedId)) !== passedHeld) fail(`the character moved on a release away from the headers`);
+  } else {
+    fail(`no character could be picked up for the short pass over "Camp"`);
+  }
+
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  await settle(page);
+  if (!(await page.evaluate(folderShowsContent, CAMP_HEADER))) {
+    await camp.click();
+    await settle(page);
+  }
+  if (!(await page.evaluate(folderShowsContent, TRIPS_HEADER))) fail(`"Trips" is not expanded after the check`);
+  await closePage(page);
+  return failures;
+}
+
+// The list scrolls while a drag is held near its bottom edge (down) and its top edge (up), and not when the pointer
+// is released away from the headers. A character is picked up and held; the list offset is read before and after.
+async function checkFolderAutoScroll(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder autoscroll]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  await page.locator(`[data-testid="${TRIPS_HEADER}"]:visible`).waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
+  await settle(page);
+
+  const entryId = await page.evaluate(firstVisibleEntryId);
+  const before = await page.evaluate(listScrollTop);
+  if (entryId === null || before === null) {
+    fail(`the home list has no character to hold or no scrollable list`);
+    await closePage(page);
+    return failures;
+  }
+  const entry = await page.evaluate(renderedRect, `home-entry-${entryId}`);
+  const viewport = page.viewportSize();
+  const column = { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 };
+  const heldBefore = await page.evaluate(holdingHeaderOf, entryId);
+
+  await pressAndMoveTo(page, `home-entry-${entryId}`, { x: column.x, y: viewport.height - 20 });
+  await page.waitForTimeout(AUTOSCROLL_HOLD_MS);
+  const down = await page.evaluate(listScrollTop);
+  await maybeShot(page, join(SHOTS, `FolderAutoScrollDown-${width}.png`), meta);
+  if (down === null || down <= before) fail(`the list did not scroll down with the pointer at the bottom edge (offset ${before} to ${down})`);
+
+  await page.mouse.move(column.x, 4, { steps: 12 });
+  await page.waitForTimeout(AUTOSCROLL_HOLD_MS);
+  const up = await page.evaluate(listScrollTop);
+  if (up === null || down === null || up >= down) fail(`the list did not scroll up with the pointer at the top edge (offset ${down} to ${up})`);
+
+  await page.mouse.up();
+  await settle(page);
+  const heldAfter = await page.evaluate(holdingHeaderOf, entryId);
+  if (heldAfter !== heldBefore) fail(`the character moved on a release away from the headers (${heldBefore} to ${heldAfter})`);
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
@@ -1199,4 +1380,6 @@ export const checks = [
   { name: "Drag a folder onto a folder, the Uncategorized zone and refused drops", run: checkFolderDragOnto },
   { name: "Folder move dialog for a character and a folder", run: checkFolderMove },
   { name: "Folder move dialog new folder row", run: checkNewFolderFromMove },
+  { name: "Drag hover expands a collapsed folder", run: checkFolderHoverExpand },
+  { name: "Drag near the list edge autoscrolls the folder list", run: checkFolderAutoScroll },
 ];

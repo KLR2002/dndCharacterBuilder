@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Image,
@@ -23,6 +23,7 @@ import { FolderNameDialog } from "../components/home/FolderNameDialog";
 import { FolderSection } from "../components/home/FolderSection";
 import { UncategorizedDropZone } from "../components/home/UncategorizedDropZone";
 import { UNCATEGORIZED_DROP_ID } from "../components/home/dropTarget";
+import { AUTOSCROLL_TICK_MS } from "../components/home/dragMotion";
 import { type DragItem, useItemDrag } from "../components/home/useItemDrag";
 import { childFolders, dropAllowed, effectiveFolderId, folderCharacterCount, folderIndentLevel, folderParentId, type MoveItem, visibleFolders } from "../rules/folderTree";
 import { MoveDialog, type MoveSubject } from "../components/home/MoveDialog";
@@ -79,20 +80,6 @@ deleteCharacter,
     const char = characters.find(c => c.id === item.id);
     return char ? { kind: "character", folderId: effectiveFolderId(folders, char) } : null;
   };
-
-  const drag = useItemDrag({
-    onDrop: (item, folderId) => {
-      if (item.kind === "folder") {
-        moveFolder(item.id, folderId).catch(() => {});
-        return;
-      }
-      moveCharacterToFolder(item.id, folderId).catch(() => {});
-    },
-    isAllowed: (item, folderId) => {
-      const move = moveItemOf(item);
-      return move !== null && dropAllowed(folders, move, folderId);
-    },
-  });
 
   const [searchQuery, setSearchQuery] = useState("");
   const [folderNameDialog, setFolderNameDialog] = useState<{
@@ -283,6 +270,35 @@ deleteCharacter,
     () => visibleFolders(folders, filteredCharacters, searchQuery),
     [folders, filteredCharacters, searchQuery],
   );
+
+  // The folders drawn collapsed: a header held over one of them expands it during a drag.
+  const collapsedFolderIds = useMemo(
+    () => new Set([...shownFolders].filter(([, shown]) => !shown.expanded).map(([id]) => id)),
+    [shownFolders],
+  );
+
+  const listRef = useRef<ScrollView>(null);
+  const listAreaRef = useRef<View>(null);
+
+  const drag = useItemDrag({
+    onDrop: (item, folderId) => {
+      if (item.kind === "folder") {
+        moveFolder(item.id, folderId).catch(() => {});
+        return;
+      }
+      moveCharacterToFolder(item.id, folderId).catch(() => {});
+    },
+    isAllowed: (item, folderId) => {
+      const move = moveItemOf(item);
+      return move !== null && dropAllowed(folders, move, folderId);
+    },
+    collapsedFolderIds,
+    onHoverExpand: (folderId) => {
+      setFolderCollapsed(folderId, false).catch(() => {});
+    },
+    list: listRef,
+    listArea: listAreaRef,
+  });
 
   // Group characters by folder; drafts are listed with the uncategorized on phones and get their own
   // group in the wide grid.
@@ -582,8 +598,16 @@ deleteCharacter,
         </View>
       </View>
 
-      <View style={styles.listArea}>
-        <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={drag.dragging === null}>
+      <View ref={listAreaRef} style={styles.listArea}>
+        <ScrollView
+          ref={listRef}
+          contentContainerStyle={styles.scrollContent}
+          scrollEnabled={drag.dragging === null}
+          scrollEventThrottle={AUTOSCROLL_TICK_MS}
+          onScroll={drag.onListScroll}
+          onLayout={drag.onListLayout}
+          onContentSizeChange={drag.onListContentSize}
+        >
           {/* Search Bar */}
           {characters.length > 0 && (
             <View style={{ marginBottom: 14 }}>
