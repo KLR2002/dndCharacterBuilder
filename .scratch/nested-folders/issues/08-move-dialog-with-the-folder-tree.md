@@ -1,6 +1,7 @@
 # 08: Move dialog with the folder tree
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 43369745. check:all green; ONLY=folder layout check green at 320 and 1280; subtree and clash mutations red; glossary avoid term 'no folder' restored. moveTargets lists the spec example as five rows (Misc's own Trips is a legitimate free target). Android screenshot of the dialog is part of the batch after ticket 09.
 **Blocked by:** 03
 
 Spec: `.scratch/nested-folders/spec.md`.
@@ -17,8 +18,8 @@ One move dialog for characters and folders, showing Uncategorized first and then
 
 ## Acceptance Criteria
 
-- [ ] AC-18, AC-19, AC-20 as written in the spec.
-- [ ] The "Uncategorized (No Folder)" wording is gone; `GLOSSARY.md`'s Uncategorized entry gets "no folder" back in its `_Avoid_` line and `checks/glossaryConsistency.test.ts` passes.
+- [x] AC-18, AC-19, AC-20 as written in the spec.
+- [x] The "Uncategorized (No Folder)" wording is gone; `GLOSSARY.md`'s Uncategorized entry gets "no folder" back in its `_Avoid_` line and `checks/glossaryConsistency.test.ts` passes.
 
 ## Verification
 
