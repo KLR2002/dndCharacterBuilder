@@ -1,6 +1,7 @@
 # 10: Drag a character onto a folder
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 0759f7b0. check:all green; web drag check green at 320 and 1280, two mutation checks red. Android (main session, emulator-5554, 393 dp, E2E build): a 0.8 s hold plus moves picks Bo up, highlights the header under the pointer and the release moves Bo into Camp; a quick swipe scrolls the list and picks nothing up. Touch settings: Pan with activateAfterLongPress(400), scroll off while dragging; web minDistance(6).
 **Blocked by:** 02
 
 Spec: `.scratch/nested-folders/spec.md` (read "Open Risks" and "Architecture Constraints": no new native dependency).
@@ -16,9 +17,9 @@ The first drag ticket and the riskiest: a character's Home entry can be picked u
 
 ## Acceptance Criteria
 
-- [ ] AC-22 and AC-23 as written in the spec.
-- [ ] The move dialog from the character's folder icon still works unchanged.
-- [ ] The hold-versus-scroll question is answered on the emulator before the rest is built: the report says what was tried and what works.
+- [x] AC-22 and AC-23 as written in the spec.
+- [x] The move dialog from the character's folder icon still works unchanged.
+- [x] The hold-versus-scroll question is answered on the emulator before the rest is built: the report says what was tried and what works.
 
 ## Verification
 
