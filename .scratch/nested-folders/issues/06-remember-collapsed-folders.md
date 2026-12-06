@@ -1,6 +1,7 @@
 # 06: Remember collapsed folders
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 16534e29. check:all green; ONLY=folder layout check green at 320; toggle-call and save mutations red. The storage round-trip test is a characterization (no red witness). Also adds the browser check for the top-level delete message (Uncategorized) that ticket 05 lacked.
 **Blocked by:** 02
 
 Spec: `.scratch/nested-folders/spec.md`.
@@ -16,7 +17,7 @@ A folder's collapsed state is saved with the folder. The provider gains `setFold
 
 ## Acceptance Criteria
 
-- [ ] AC-14 and AC-15 as written in the spec.
+- [x] AC-14 and AC-15 as written in the spec.
 
 ## Verification
 
