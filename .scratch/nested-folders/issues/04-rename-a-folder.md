@@ -1,6 +1,7 @@
 # 04: Rename a folder
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** a19e6c5f. check:all green; ONLY=folder layout check green at 320 and 768; five renameFolder cases red then green; trim and clash mutations red. The FAILED screenshot the implementer saw was a stale file (trash icons, pre-menu UI) in a reused shots folder.
 **Blocked by:** 03
 
 Spec: `.scratch/nested-folders/spec.md`.
@@ -16,7 +17,7 @@ The folder menu gains Rename. It opens the name dialog with the current name fil
 
 ## Acceptance Criteria
 
-- [ ] AC-10 and AC-11 as written in the spec.
+- [x] AC-10 and AC-11 as written in the spec.
 
 ## Verification
 
