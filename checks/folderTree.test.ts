@@ -2,13 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Folder } from "../src/types/character.ts";
 import {
+  canMoveFolder,
   childFolders,
   folderCharacterCount,
   folderIndentLevel,
+  folderMoveProblem,
   folderParentId,
   isSiblingNameTaken,
   effectiveFolderId,
   moveCharactersOutOf,
+  moveTargets,
   planFolderDelete,
   visibleFolders,
 } from "../src/rules/folderTree.ts";
@@ -206,7 +209,7 @@ test("an empty query shows every folder with its saved state", () => {
   );
 });
 
-test("a query that matches no character shows no folder", () => {
+test("a query that matches no character shows nothing", () => {
   const folders: Folder[] = [{ id: "camp", name: "Camp", createdAt: 1 }];
   assert.deepEqual(visibleFolders(folders, [], "zzz"), new Map());
 });
@@ -229,8 +232,109 @@ test("a match three levels deep shows all three ancestors expanded", () => {
   );
 });
 
-test("a match whose folderId names no folder does not show anything", () => {
+test("a match whose folderId names a missing folder does not show anything", () => {
   const folders: Folder[] = [{ id: "camp", name: "Camp", createdAt: 1 }];
   const lost = makeChar({ id: "lost", folderId: "gone" });
   assert.deepEqual(visibleFolders(folders, [lost], "lost"), new Map());
+});
+
+const CHARACTER_ITEM_FOLDER = "trips";
+
+test("the spec example: a folder's move targets list Uncategorized first, leave out its subtree and mark clashes and its current parent", () => {
+  const folders = [
+    folder("roads", "Roads"),
+    folder("trips", "Trips", "roads"),
+    folder("day1", "Day 1", "trips"),
+    folder("camp", "Camp"),
+    folder("misc", "Misc"),
+    folder("misc-trips", "Trips", "misc"),
+  ];
+  assert.deepEqual(moveTargets(folders, { kind: "folder", id: "trips" }), [
+    { id: null, name: "Uncategorized", depth: 0, state: "free" },
+    { id: "roads", name: "Roads", depth: 0, state: "current" },
+    { id: "camp", name: "Camp", depth: 0, state: "free" },
+    { id: "misc", name: "Misc", depth: 0, state: "clash" },
+    { id: "misc-trips", name: "Trips", depth: 1, state: "free" },
+  ]);
+});
+
+test("a folder's move targets leave out every folder below it, at any depth", () => {
+  const folders = [
+    folder("roads", "Roads"),
+    folder("trips", "Trips", "roads"),
+    folder("day1", "Day 1", "trips"),
+    folder("night", "Night", "day1"),
+    folder("camp", "Camp"),
+  ];
+  assert.deepEqual(moveTargets(folders, { kind: "folder", id: "trips" }).map(row => row.id), [null, "roads", "camp"]);
+});
+
+test("a clash ignores letter case and surrounding spaces", () => {
+  const folders = [
+    folder("trips", "Trips"),
+    folder("misc", "Misc"),
+    folder("misc-child", " trips ", "misc"),
+  ];
+  assert.deepEqual(moveTargets(folders, { kind: "folder", id: "trips" }), [
+    { id: null, name: "Uncategorized", depth: 0, state: "current" },
+    { id: "misc", name: "Misc", depth: 0, state: "clash" },
+    { id: "misc-child", name: " trips ", depth: 1, state: "free" },
+  ]);
+});
+
+test("a top-level folder's current place is Uncategorized", () => {
+  const folders = [folder("camp", "Camp"), folder("misc", "Misc")];
+  assert.deepEqual(moveTargets(folders, { kind: "folder", id: "camp" }), [
+    { id: null, name: "Uncategorized", depth: 0, state: "current" },
+    { id: "misc", name: "Misc", depth: 0, state: "free" },
+  ]);
+});
+
+test("a character's move targets list every folder and Uncategorized, marking only its current place", () => {
+  const folders = [folder("roads", "Roads"), folder("trips", "Trips", "roads"), folder("camp", "Camp")];
+  assert.deepEqual(moveTargets(folders, { kind: "character", folderId: CHARACTER_ITEM_FOLDER }), [
+    { id: null, name: "Uncategorized", depth: 0, state: "free" },
+    { id: "roads", name: "Roads", depth: 0, state: "free" },
+    { id: "trips", name: "Trips", depth: 1, state: "current" },
+    { id: "camp", name: "Camp", depth: 0, state: "free" },
+  ]);
+  assert.deepEqual(
+    moveTargets(folders, { kind: "character", folderId: null }).map(row => row.state),
+    ["current", "free", "free", "free"],
+  );
+});
+
+test("canMoveFolder accepts only a free target: never itself, its subtree, its current parent or a clash", () => {
+  const folders = [
+    folder("roads", "Roads"),
+    folder("trips", "Trips", "roads"),
+    folder("day1", "Day 1", "trips"),
+    folder("night", "Night", "day1"),
+    folder("camp", "Camp"),
+    folder("misc", "Misc"),
+    folder("misc-trips", "Trips", "misc"),
+  ];
+  assert.equal(canMoveFolder(folders, "trips", "trips"), false);
+  assert.equal(canMoveFolder(folders, "trips", "day1"), false);
+  assert.equal(canMoveFolder(folders, "trips", "night"), false);
+  assert.equal(canMoveFolder(folders, "trips", "roads"), false);
+  assert.equal(canMoveFolder(folders, "trips", "misc"), false);
+  assert.equal(canMoveFolder(folders, "trips", "missing"), false);
+  assert.equal(canMoveFolder(folders, "trips", "camp"), true);
+  assert.equal(canMoveFolder(folders, "trips", null), true);
+  assert.equal(canMoveFolder(folders, "trips", "misc-trips"), true);
+});
+
+test("canMoveFolder refuses a folder that does not exist", () => {
+  assert.equal(canMoveFolder([folder("camp", "Camp")], "missing", null), false);
+});
+
+test("folderMoveProblem names why a folder cannot go to a place", () => {
+  const folders = [folder("trips", "Trips"), folder("camp", "Camp"), folder("camp-child", "trips", "camp")];
+  assert.equal(folderMoveProblem(folders, "trips", "trips"), "forbidden");
+  assert.equal(folderMoveProblem(folders, "trips", "camp"), "clash");
+  assert.equal(folderMoveProblem(folders, "trips", null), "current");
+  assert.equal(folderMoveProblem(folders, "camp", "trips"), null);
+  assert.equal(folderMoveProblem(folders, "camp-child", null), "clash");
+  assert.equal(folderMoveProblem(folders, "camp-child", "missing"), "missing");
 });

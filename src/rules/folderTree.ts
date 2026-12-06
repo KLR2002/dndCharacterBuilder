@@ -45,7 +45,7 @@ export function isSiblingNameTaken(
   );
 }
 
-/** The folder a character sits in, or null (Uncategorized) when its folderId names no folder. */
+/** The folder a character sits in, or null (Uncategorized) when its folderId names a folder that does not exist. */
 export function effectiveFolderId(folders: readonly Folder[], character: Pick<Character, "folderId">): string | null {
   if (!character.folderId) return null;
   return folders.some(folder => folder.id === character.folderId) ? character.folderId : null;
@@ -132,6 +132,72 @@ export function visibleFolders(
     }
   }
   return shown;
+}
+
+export type MoveItem = { kind: "character"; folderId: string | null } | { kind: "folder"; id: string };
+
+export type MoveTargetState = "free" | "current" | "clash";
+
+export type MoveTarget = { id: string | null; name: string; depth: number; state: MoveTargetState };
+
+export type FolderMoveProblem = "missing" | "forbidden" | "current" | "clash";
+
+/** Why a folder cannot go into `parentId` (null: Uncategorized), or null when it can. */
+export function folderMoveProblem(
+  folders: readonly Folder[],
+  folderId: string,
+  parentId: string | null,
+): FolderMoveProblem | null {
+  const moving = folders.find(folder => folder.id === folderId);
+  if (!moving) return "missing";
+  if (parentId !== null) {
+    if (!folders.some(folder => folder.id === parentId)) return "missing";
+    if (isInSubtree(folders, folderId, parentId)) return "forbidden";
+  }
+  if (parentId === folderParentId(folders, folderId)) return "current";
+  if (isSiblingNameTaken(folders, parentId, moving.name, folderId)) return "clash";
+  return null;
+}
+
+export function canMoveFolder(folders: readonly Folder[], folderId: string, parentId: string | null): boolean {
+  return folderMoveProblem(folders, folderId, parentId) === null;
+}
+
+/**
+ * The rows of the move dialog: Uncategorized first, then every folder in tree order. A folder item leaves out
+ * its own subtree; a character item lists every folder. Each row says whether the item is already there, would
+ * clash with a same-named sibling, or is free.
+ */
+export function moveTargets(folders: readonly Folder[], item: MoveItem): MoveTarget[] {
+  const currentPlace = item.kind === "character" ? effectiveFolderId(folders, item) : folderParentId(folders, item.id);
+  const stateOf = (parentId: string | null): MoveTargetState => {
+    if (item.kind === "character") return parentId === currentPlace ? "current" : "free";
+    const problem = folderMoveProblem(folders, item.id, parentId);
+    if (problem === "current") return "current";
+    if (problem === "clash") return "clash";
+    return "free";
+  };
+  const rows: MoveTarget[] = [{ id: null, name: "Uncategorized", depth: 0, state: stateOf(null) }];
+  const walk = (parentId: string | null, depth: number) => {
+    for (const folder of childFolders(folders, parentId)) {
+      if (item.kind === "folder" && isInSubtree(folders, item.id, folder.id)) continue;
+      rows.push({ id: folder.id, name: folder.name, depth, state: stateOf(folder.id) });
+      walk(folder.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return rows;
+}
+
+/** True when `candidateId` is `rootId` or sits below it at any depth. */
+function isInSubtree(folders: readonly Folder[], rootId: string, candidateId: string): boolean {
+  const byId = byIdMap(folders);
+  let cursor: string | null = candidateId;
+  for (let steps = 0; cursor !== null && steps <= folders.length; steps += 1) {
+    if (cursor === rootId) return true;
+    cursor = parentWithin(byId, cursor);
+  }
+  return false;
 }
 
 /** Depth below the top level, capped at MAX_INDENT_LEVEL. */
