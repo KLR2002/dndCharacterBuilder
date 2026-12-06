@@ -1,6 +1,7 @@
 # 02: Folders can hold subfolders
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 9db4ce0a. check:all green; ONLY=folder layout check green at 320 and 1280; red evidence and two mutation checks reported. Wide grid (768+) keeps subfolders unindented. Full layout suite deferred to the gate (seed gained Trips, Day 1, Bo, Aria).
 **Blocked by:** 01
 
 Spec: `.scratch/nested-folders/spec.md` (read "Decisions", "Architecture Constraints" and the criteria below by ID).
@@ -21,9 +22,9 @@ The data and display of nesting. `Folder` gains `parentId` and `collapsed`. A ne
 
 ## Acceptance Criteria
 
-- [ ] AC-1 to AC-4, AC-5, AC-6, AC-9 as written in the spec.
-- [ ] The seed gains nested folders (a folder holding a subfolder holding a character, plus a character directly in the folder); the existing "Camp" folder and its badge count stay.
-- [ ] The existing "New character draft folder" check still passes.
+- [x] AC-1 to AC-4, AC-5, AC-6, AC-9 as written in the spec.
+- [x] The seed gains nested folders (a folder holding a subfolder holding a character, plus a character directly in the folder); the existing "Camp" folder and its badge count stay.
+- [x] The existing "New character draft folder" check still passes.
 
 ## Verification
 
