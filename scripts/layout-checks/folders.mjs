@@ -583,12 +583,63 @@ async function checkFolderCollapse(ctx, width, meta) {
   return failures;
 }
 
+// A top-level folder deleted from the header dialog: its confirmation names Uncategorized as the place its contents
+// go, and the folder is gone once the delete is accepted. The check leaves no folder behind.
+async function checkTopLevelFolderDelete(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px top-level folder delete]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  const dialogs = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    dialog.accept();
+  });
+  const temp = page.getByRole("button", { name: "Folder actions Temp", exact: true });
+
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  await settle(page);
+  await playStep(page, { tap: { name: "home-header-folder" } });
+  await page.getByPlaceholder("e.g. Curse of Strahd, One-Shots").waitFor({ state: "visible", timeout: 10000 });
+  await settleDialog(page);
+  await page.getByPlaceholder("e.g. Curse of Strahd, One-Shots").fill("Temp");
+  await settleDialog(page);
+  await page.locator('[role="dialog"]').getByText("Create Folder", { exact: true }).click();
+  await settle(page);
+  if (!(await temp.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`no "Temp" folder was listed after it was created`);
+    await closePage(page);
+    return failures;
+  }
+
+  await temp.click();
+  await page.getByRole("button", { name: 'Delete folder Temp', exact: true }).click();
+  await settle(page);
+  const message = 'Delete folder "Temp"? Everything inside moves to Uncategorized.';
+  if (dialogs.length !== 1 || dialogs[0] !== message) {
+    fail(`deleting "Temp" asked "${dialogs[dialogs.length - 1] ?? ""}", expected "${message}"`);
+  }
+  if (await temp.isVisible()) fail(`"Temp" is still listed after its delete`);
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
   { name: "Folder menu and new subfolder", run: checkFolderMenu },
   { name: "Folder menu rename", run: checkFolderRename },
   { name: "Folder delete moves contents up", run: checkFolderDelete },
+  { name: "Top-level folder delete message", run: checkTopLevelFolderDelete },
   { name: "Folder collapse survives a reload", run: checkFolderCollapse },
   { name: "Drag a character onto a folder", run: checkFolderDrag },
 ];
