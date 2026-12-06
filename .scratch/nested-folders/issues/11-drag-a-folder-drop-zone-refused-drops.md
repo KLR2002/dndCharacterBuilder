@@ -1,6 +1,7 @@
 # 11: Drag a folder, the Uncategorized drop zone, refused drops
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 9b114840. check:all green; ONLY=folder layout check green at 320 and 1280; three mutations red (highlight ignores the rule, zone never hides, no moveFolder on drop). dropAllowed uses moveTargets (one rule). Drop zone is an absolute bar pinned at the top of the list area. Android folder drag verified in the final native pass.
 **Blocked by:** 08, 10
 
 Spec: `.scratch/nested-folders/spec.md`.
@@ -18,7 +19,7 @@ A folder header can be picked up like a character and dropped on another folder 
 
 ## Acceptance Criteria
 
-- [ ] AC-24 to AC-27 as written in the spec.
+- [x] AC-24 to AC-27 as written in the spec.
 
 ## Verification
 
