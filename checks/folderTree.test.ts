@@ -8,6 +8,8 @@ import {
   folderParentId,
   isSiblingNameTaken,
   effectiveFolderId,
+  moveCharactersOutOf,
+  planFolderDelete,
 } from "../src/rules/folderTree.ts";
 import { makeChar } from "./testUtils.ts";
 
@@ -97,4 +99,76 @@ test("indent level is the depth, capped at 3", () => {
     ["l1", "l2", "l3", "l4", "l5"].map(id => folderIndentLevel(folders, id)),
     [0, 1, 2, 3, 3],
   );
+});
+
+test("deleting a folder moves its subfolders into its parent, renaming a clash with a ' (2)' suffix", () => {
+  const folders = [
+    folder("roads", "Roads"),
+    folder("trips", "Trips", "roads"),
+    folder("trips-day1", "Day 1", "trips"),
+    folder("roads-day1", "Day 1", "roads"),
+    folder("trips-night", "Night", "trips"),
+  ];
+  const plan = planFolderDelete(folders, "trips");
+  assert.ok(plan);
+  assert.equal(plan.parentId, "roads");
+  assert.deepEqual(plan.folders, [
+    folder("roads", "Roads"),
+    folder("trips-day1", "Day 1 (2)", "roads"),
+    folder("roads-day1", "Day 1", "roads"),
+    folder("trips-night", "Night", "roads"),
+  ]);
+});
+
+test("deleting a top-level folder moves its subfolders to the top level, and nothing else changes", () => {
+  const folders = [
+    folder("camp", "Camp"),
+    folder("camp-night", "Night", "camp"),
+    folder("camp-night-dusk", "Dusk", "camp-night"),
+    folder("misc", "Misc"),
+  ];
+  const plan = planFolderDelete(folders, "camp");
+  assert.ok(plan);
+  assert.equal(plan.parentId, null);
+  assert.deepEqual(plan.folders, [
+    folder("camp-night", "Night", null),
+    folder("camp-night-dusk", "Dusk", "camp-night"),
+    folder("misc", "Misc"),
+  ]);
+});
+
+test("moved subfolders that clash with the parent or with each other get distinct names", () => {
+  const folders = [
+    folder("roads", "Roads"),
+    folder("roads-day1", "Day 1", "roads"),
+    folder("roads-day1-two", "Day 1 (2)", "roads"),
+    folder("trips", "Trips", "roads"),
+    folder("trips-a", "Day 1", "trips"),
+    folder("trips-b", "day 1", "trips"),
+  ];
+  const plan = planFolderDelete(folders, "trips");
+  assert.ok(plan);
+  assert.deepEqual(
+    plan.folders.filter(f => f.id.startsWith("trips-")).map(f => f.name),
+    ["Day 1 (3)", "day 1 (4)"],
+  );
+  assert.equal(new Set(plan.folders.filter(f => f.parentId === "roads").map(f => f.name.toLowerCase())).size, 4);
+});
+
+test("a folder that does not exist plans nothing", () => {
+  assert.equal(planFolderDelete([folder("camp", "Camp")], "missing"), null);
+});
+
+test("characters in the deleted folder move to its parent and no character is lost", () => {
+  const characters = [
+    makeChar({ id: "aria", folderId: "trips" }),
+    makeChar({ id: "bo", folderId: "trips-day1" }),
+    makeChar({ id: "cy", folderId: null }),
+    makeChar({ id: "di", folderId: "gone" }),
+  ];
+  const moved = moveCharactersOutOf(characters, "trips", "roads");
+  assert.deepEqual(moved.map(c => c.id), ["aria", "bo", "cy", "di"]);
+  assert.deepEqual(moved.map(c => c.folderId), ["roads", "trips-day1", null, "gone"]);
+  const top = moveCharactersOutOf(characters, "trips", null);
+  assert.deepEqual(top.map(c => c.folderId), [null, "trips-day1", null, "gone"]);
 });

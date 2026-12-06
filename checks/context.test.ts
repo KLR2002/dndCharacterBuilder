@@ -102,6 +102,8 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
     if (name.includes("folderTree")) return {
       isSiblingNameTaken: folderTreeReal.isSiblingNameTaken,
       folderParentId: folderTreeReal.folderParentId,
+      moveCharactersOutOf: folderTreeReal.moveCharactersOutOf,
+      planFolderDelete: folderTreeReal.planFolderDelete,
     };
     if (name.endsWith("services/compendium")) return {
       integrate: (bundle: any) => { integrated = bundle; },
@@ -196,8 +198,7 @@ test("provider deleteCharacter/createFolder and old partial updates still work a
   assert.equal(h.value.characters[0].notes, "retained");
   const move = h.value.moveCharacterToFolder("char_test", first.id);
   h.render(); await move;
-  const removeFolder = h.value.deleteFolder(first.id);
-  h.render(); await removeFolder;
+  await renderUntil(h, h.value.deleteFolder(first.id));
   assert.equal(h.value.characters[0].folderId, null);
   assert.equal((await storage.loadCharacters())[0].folderId, null);
   const remove = h.value.deleteCharacter("char_test");
@@ -410,6 +411,66 @@ test("no-op collection mutations settle and later edits survive acknowledgement 
   await Promise.all([edit, folder]);
   assert.equal((await storage.loadCharacters())[0].notes, "after cleanup");
   assert.equal((await storage.loadFolders())[0].name, "After cleanup");
+});
+
+// Runs the provider's pending renders until the promise settles, as React does between saves.
+async function renderUntil(h: Awaited<ReturnType<typeof providerHarness>>, promise: Promise<any>): Promise<any> {
+  let done = false;
+  promise.then(() => { done = true; }, () => { done = true; });
+  for (let i = 0; i < 200 && !done; i++) {
+    await new Promise(resolve => setImmediate(resolve));
+    h.render();
+  }
+  return promise;
+}
+
+test("deleteFolder moves the contents one level up and renames a clashing subfolder, read back from storage", { timeout: 3000 }, async () => {
+  const h = await providerHarness([makeChar({ id: "aria" }), makeChar({ id: "bo" })]);
+  const roads = await renderUntil(h, h.value.createFolder("Roads"));
+  const trips = await renderUntil(h, h.value.createFolder("Trips", roads.id));
+  const tripsDay = await renderUntil(h, h.value.createFolder("Day 1", trips.id));
+  await renderUntil(h, h.value.createFolder("Day 1", roads.id));
+  await renderUntil(h, h.value.moveCharacterToFolder("aria", trips.id));
+  await renderUntil(h, h.value.moveCharacterToFolder("bo", tripsDay.id));
+
+  await renderUntil(h, h.value.deleteFolder(trips.id));
+
+  const folders = await storage.loadFolders();
+  assert.deepEqual(
+    folders.map(f => [f.name, f.parentId]),
+    [["Roads", null], ["Day 1 (2)", roads.id], ["Day 1", roads.id]],
+  );
+  assert.equal(folders[1].id, tripsDay.id);
+  const characters = await storage.loadCharacters();
+  assert.deepEqual(characters.map(c => [c.id, c.folderId]), [["aria", roads.id], ["bo", tripsDay.id]]);
+  assert.deepEqual(Array.from(h.value.folders as { name: string }[], f => f.name), ["Roads", "Day 1 (2)", "Day 1"]);
+});
+
+test("deleting a top-level folder moves its contents to Uncategorized", { timeout: 3000 }, async () => {
+  const h = await providerHarness([makeChar({ id: "aria" })]);
+  const camp = await renderUntil(h, h.value.createFolder("Camp"));
+  const night = await renderUntil(h, h.value.createFolder("Night", camp.id));
+  await renderUntil(h, h.value.moveCharacterToFolder("aria", camp.id));
+
+  await renderUntil(h, h.value.deleteFolder(camp.id));
+
+  assert.deepEqual((await storage.loadFolders()).map(f => [f.id, f.parentId]), [[night.id, null]]);
+  assert.deepEqual((await storage.loadCharacters()).map(c => c.folderId), [null]);
+  assert.deepEqual(h.value.characters.map((c: Character) => c.folderId), [null]);
+});
+
+test("a rejected folder save rejects deleteFolder and leaves the characters where they were", { timeout: 3000 }, async () => {
+  const h = await providerHarness([makeChar({ id: "aria" })]);
+  const camp = await renderUntil(h, h.value.createFolder("Camp"));
+  const night = await renderUntil(h, h.value.createFolder("Night", camp.id));
+  await renderUntil(h, h.value.moveCharacterToFolder("aria", night.id));
+
+  const set = h.kv.set.bind(h.kv);
+  h.kv.set = () => { throw new Error("disk full"); };
+  await assert.rejects(renderUntil(h, h.value.deleteFolder(camp.id)), /disk full/);
+  h.kv.set = set;
+
+  assert.deepEqual((await storage.loadCharacters()).map(c => c.folderId), [night.id]);
 });
 
 test("provider mutation rejects failed storage writes and a later edit can retry", async () => {

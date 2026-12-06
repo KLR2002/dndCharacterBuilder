@@ -189,18 +189,17 @@ export default function HomeScreen() {
   };
 
   const confirmDeleteFolder = (folder: Folder) => {
+    const parentId = folderParentId(folders, folder.id);
+    const destination = folders.find((f) => f.id === parentId)?.name ?? "Uncategorized";
+    const message = `Delete folder "${folder.name}"? Everything inside moves to ${destination}.`;
     if (Platform.OS === "web") {
-      if (
-        window.confirm(
-          `Delete folder "${folder.name}"? Characters inside will be moved to Uncategorized.`,
-        )
-      ) {
+      if (window.confirm(message)) {
         deleteFolder(folder.id);
       }
     } else {
       Alert.alert(
         "Delete Folder",
-        `Delete folder "${folder.name}"? Characters inside will be moved to Uncategorized.`,
+        message,
         [
           { text: "Cancel", style: "cancel" },
           {

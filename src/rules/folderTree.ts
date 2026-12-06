@@ -72,6 +72,43 @@ export function folderCharacterCount(
   return characters.filter(character => character.folderId !== null && inside.has(character.folderId)).length;
 }
 
+/**
+ * The folders after `folderId` is deleted: its direct subfolders move to its parent, a subfolder whose name
+ * the parent already has (ignoring case) gets " (2)", " (3)", ... until free, and nothing below it changes.
+ * Null when no such folder exists. Characters are moved separately by moveCharactersOutOf, because the
+ * provider stores folders and characters apart.
+ */
+export function planFolderDelete(
+  folders: readonly Folder[],
+  folderId: string,
+): { folders: Folder[]; parentId: string | null } | null {
+  if (!folders.some(folder => folder.id === folderId)) return null;
+  const parentId = folderParentId(folders, folderId);
+  const movedIds = new Set(childFolders(folders, folderId).map(folder => folder.id));
+  let next: Folder[] = folders
+    .filter(folder => folder.id !== folderId)
+    .map(folder => (movedIds.has(folder.id) ? { ...folder, parentId } : folder));
+  for (const moved of next.filter(folder => movedIds.has(folder.id))) {
+    let name = moved.name;
+    for (let suffix = 2; isSiblingNameTaken(next, parentId, name, moved.id); suffix += 1) {
+      name = `${moved.name} (${suffix})`;
+    }
+    if (name !== moved.name) {
+      next = next.map(folder => (folder.id === moved.id ? { ...folder, name } : folder));
+    }
+  }
+  return { folders: next, parentId };
+}
+
+/** The characters after a folder is deleted: those inside it sit in `parentId` (null for Uncategorized). */
+export function moveCharactersOutOf(
+  characters: readonly Character[],
+  folderId: string,
+  parentId: string | null,
+): Character[] {
+  return characters.map(character => (character.folderId === folderId ? { ...character, folderId: parentId } : character));
+}
+
 /** Depth below the top level, capped at MAX_INDENT_LEVEL. */
 export function folderIndentLevel(folders: readonly Folder[], folderId: string): number {
   const byId = byIdMap(folders);

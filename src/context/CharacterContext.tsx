@@ -12,7 +12,7 @@ import type { Character, CreationProgress, Folder } from "../types/character";
 import { applyCharacterUpdate } from "./characterUpdates";
 import type { DiceAnimation } from "../rules/diceAnimation";
 import { migrateCharacter } from "../rules/migrateCharacter";
-import { folderParentId, isSiblingNameTaken } from "../rules/folderTree";
+import { folderParentId, isSiblingNameTaken, moveCharactersOutOf, planFolderDelete } from "../rules/folderTree";
 import { migrateSavedPicks } from "../rules/savedPicksMigration";
 import { reconcileForActiveBooks } from "../rules/characterReconciler";
 import { checkActiveBooksIntegrity } from "../rules/builderTransitions";
@@ -346,12 +346,21 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  // Folders and characters are saved separately. The folder change goes first and its updater runs against
+  // the latest folders, reporting the parent the contents move to; the character change follows once that
+  // save has landed. A failed folder save therefore leaves every character where it was.
   const deleteFolder = async (id: string) => {
     requireReady();
-    await Promise.all([
-      changeFolders(previous => previous.filter(f => f.id !== id)),
-      changeCharacters(previous => previous.map(c => c.folderId === id ? { ...c, folderId: null } : c)),
-    ]);
+    const removed: { parentId: string | null }[] = [];
+    await changeFolders(previous => {
+      const plan = planFolderDelete(previous, id);
+      if (!plan) return previous;
+      removed.push({ parentId: plan.parentId });
+      return plan.folders;
+    });
+    const [target] = removed;
+    if (!target) return;
+    await changeCharacters(previous => moveCharactersOutOf(previous, id, target.parentId));
   };
 
   const moveCharacterToFolder = async (charId: string, folderId: string | null) => {
