@@ -16,7 +16,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CatalogUpdateModal } from "../components/CatalogUpdateModal";
 import { FirstRunModal } from "../components/FirstRunModal";
 import { STEP_TITLES } from "../components/creationFlow/stepTitles";
+import { DragPreview } from "../components/home/DragPreview";
+import { DraggableEntry } from "../components/home/DraggableEntry";
 import { FolderSection } from "../components/home/FolderSection";
+import { useCharacterDrag } from "../components/home/useCharacterDrag";
 import { childFolders, effectiveFolderId, folderCharacterCount, folderIndentLevel } from "../rules/folderTree";
 import { MoveCharacterDialog } from "../components/home/MoveCharacterDialog";
 import { NewFolderDialog } from "../components/home/NewFolderDialog";
@@ -62,7 +65,14 @@ export default function HomeScreen() {
     deleteCharacter,
     updateCharacter,
     createCharacter,
+    moveCharacterToFolder,
   } = useCharacters();
+
+  const drag = useCharacterDrag((characterId, folderId) => {
+    const char = characters.find(c => c.id === characterId);
+    if (!char || effectiveFolderId(folders, char) === folderId) return;
+    void moveCharacterToFolder(characterId, folderId);
+  });
 
   const [searchQuery, setSearchQuery] = useState("");
   const [newFolderModalVisible, setNewFolderModalVisible] = useState(false);
@@ -291,6 +301,18 @@ export default function HomeScreen() {
       </View>
     );
 
+    const preview = (
+      <View
+        style={[
+          styles.characterCard,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+          draft && styles.cardDraft,
+        ]}>
+        {avatar}
+        {entryText}
+      </View>
+    );
+
     return (
       <View
         key={char.id}
@@ -301,21 +323,26 @@ export default function HomeScreen() {
           draft && styles.cardDraft,
           card && styles.characterCardGrid,
         ]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={cardTitle}
-          onPress={() => router.push((draft ? `/build/${char.id}` : `/character/${char.id}`) as any)}
-          style={[styles.entryMain, card && styles.entryMainCard]}>
-          {card ? (
-            <View style={styles.cardTopRow}>
-              {avatar}
-              <View style={{ flex: 1 }} />
-            </View>
-          ) : (
-            avatar
-          )}
-          {entryText}
-        </Pressable>
+        <DraggableEntry characterId={char.id} preview={preview} drag={drag}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={cardTitle}
+            onPress={() => {
+              if (drag.swallowPress()) return;
+              router.push((draft ? `/build/${char.id}` : `/character/${char.id}`) as any);
+            }}
+            style={[styles.entryMain, card && styles.entryMainCard]}>
+            {card ? (
+              <View style={styles.cardTopRow}>
+                {avatar}
+                <View style={{ flex: 1 }} />
+              </View>
+            ) : (
+              avatar
+            )}
+            {entryText}
+          </Pressable>
+        </DraggableEntry>
         {card ? <View style={styles.cardActionsOverlay}>{rowButtons}</View> : rowButtons}
       </View>
     );
@@ -355,6 +382,8 @@ export default function HomeScreen() {
         onDelete={() => confirmDeleteFolder(folder)}
         gridCards={gridCards}
         listRows={listRows}
+        dropHighlighted={drag.hoveredFolderId === folder.id}
+        registerHeader={drag.registerHeader}
       />
     );
   };
@@ -435,7 +464,7 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={drag.dragging === null}>
         {/* Search Bar */}
         {characters.length > 0 && (
           <View style={{ marginBottom: 14 }}>
@@ -544,6 +573,8 @@ export default function HomeScreen() {
           </View>
         )}
       </ScrollView>
+
+      <DragPreview drag={drag} />
 
       {/* First Run Resource Selection Wizard */}
       <FirstRunModal visible={isFirstRun} onComplete={handleFirstRunComplete} />

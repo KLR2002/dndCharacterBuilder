@@ -24,6 +24,9 @@ type FolderSectionProps = {
   onDelete: () => void;
   gridCards: (characters: Character[]) => ReactNode;
   listRows: (characters: Character[]) => ReactNode;
+  /** A dragged entry is over this header. */
+  dropHighlighted: boolean;
+  registerHeader: (folderId: string, node: View | null) => void;
 };
 
 export function FolderSection({
@@ -38,6 +41,8 @@ export function FolderSection({
   onDelete,
   gridCards,
   listRows,
+  dropHighlighted,
+  registerHeader,
 }: FolderSectionProps) {
   const { theme } = useAppTheme();
 
@@ -46,9 +51,13 @@ export function FolderSection({
       {/* Folder Accordion Header: a pressable main region with the trash button as its sibling, so
           no touchable contains another; the trash is a 48dp target. */}
       <View
+        ref={node => registerHeader(folder.id, node)}
+        testID={`folder-header-${folder.id}`}
         style={[
           styles.folderHeader,
-          { backgroundColor: theme.surface, borderColor: theme.border },
+          dropHighlighted
+            ? { backgroundColor: theme.surfaceHighlight, borderColor: theme.accent }
+            : { backgroundColor: theme.surface, borderColor: theme.border },
         ]}
       >
         <Pressable
