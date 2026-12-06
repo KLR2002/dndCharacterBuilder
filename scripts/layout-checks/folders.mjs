@@ -450,10 +450,90 @@ async function checkFolderRename(ctx, width, meta) {
   return failures;
 }
 
+// The delete of a nested folder: "Camp" (seeded, top-level) gets a subfolder "Inner" holding "Deep", both made
+// through the folder menu. Deleting "Inner" asks for the destination "Camp" and leaves "Deep" one level up; "Deep"
+// is then deleted the same way, so the seeded "Camp" is left as found.
+async function checkFolderDelete(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder delete]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  const dialogs = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    dialog.accept();
+  });
+  const nameInput = page.getByPlaceholder("e.g. Curse of Strahd, One-Shots");
+  const createSubfolder = async (parentName, name) => {
+    await page.getByRole("button", { name: `Folder actions ${parentName}`, exact: true }).click();
+    await page.getByRole("button", { name: "New subfolder", exact: true }).click();
+    await nameInput.waitFor({ state: "visible", timeout: 10000 });
+    await settleDialog(page);
+    await nameInput.fill(name);
+    await settleDialog(page);
+    await page.locator('[role="dialog"]').getByText("Create", { exact: true }).click();
+    await settle(page);
+  };
+  const deleteFolderNamed = async (name) => {
+    await page.getByRole("button", { name: `Folder actions ${name}`, exact: true }).click();
+    await page.getByRole("button", { name: `Delete folder ${name}`, exact: true }).click();
+    await settle(page);
+  };
+  const lastDialog = () => dialogs[dialogs.length - 1];
+
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  const camp = page.getByRole("button", { name: "Folder actions Camp", exact: true });
+  if (!(await camp.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`the home list shows no "Camp" folder`);
+    await closePage(page);
+    return failures;
+  }
+  await settle(page);
+
+  await createSubfolder("Camp", "Inner");
+  await createSubfolder("Inner", "Deep");
+  const inner = page.getByRole("button", { name: "Toggle folder Inner", exact: true });
+  const deep = page.getByRole("button", { name: "Toggle folder Deep", exact: true });
+  if (!(await deep.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`"Deep" is not listed after it was created inside "Inner"`);
+    await closePage(page);
+    return failures;
+  }
+  await maybeShot(page, join(SHOTS, `FolderDeleteBefore-${width}.png`), meta);
+
+  await deleteFolderNamed("Inner");
+  const innerMessage = 'Delete folder "Inner"? Everything inside moves to Camp.';
+  if (dialogs.length !== 1 || lastDialog() !== innerMessage) {
+    fail(`deleting "Inner" asked "${lastDialog() ?? ""}", expected "${innerMessage}"`);
+  }
+  if (await inner.isVisible()) fail(`"Inner" is still listed after its delete`);
+  if (!(await deep.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false))) {
+    fail(`"Deep" is not listed one level up after "Inner" was deleted`);
+  }
+  await maybeShot(page, join(SHOTS, `FolderDeleteAfter-${width}.png`), meta);
+
+  await deleteFolderNamed("Deep");
+  const deepMessage = 'Delete folder "Deep"? Everything inside moves to Camp.';
+  if (lastDialog() !== deepMessage) fail(`deleting "Deep" asked "${lastDialog() ?? ""}", expected "${deepMessage}"`);
+  if (await deep.isVisible()) fail(`"Deep" is still listed after its delete`);
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
   { name: "Folder menu and new subfolder", run: checkFolderMenu },
   { name: "Folder menu rename", run: checkFolderRename },
+  { name: "Folder delete moves contents up", run: checkFolderDelete },
   { name: "Drag a character onto a folder", run: checkFolderDrag },
 ];
