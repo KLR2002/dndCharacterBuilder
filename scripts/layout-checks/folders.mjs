@@ -867,6 +867,169 @@ async function checkFolderMove(ctx, width, meta) {
   return failures;
 }
 
+const ARIA_ID = "char_trip_day1";
+const HOME_ENTRY_ARIA = `home-entry-${ARIA_ID}`;
+const HOME_ENTRY_BO = `home-entry-${BO_ID}`;
+
+// Runs in the browser. The test id of the rendered folder header whose text contains `name`, or null.
+function folderHeaderId(name) {
+  const header = [...document.querySelectorAll('[data-testid^="folder-header-"]')].find(
+    (el) => el.getClientRects().length > 0 && el.innerText.includes(name),
+  );
+  return header ? header.dataset.testid : null;
+}
+
+// Runs in the browser. The number of rendered folder headers on the page.
+function renderedFolderHeaderCount() {
+  return [...document.querySelectorAll('[data-testid^="folder-header-"]')].filter((el) => el.getClientRects().length > 0).length;
+}
+
+// Runs in the browser. True when the rendered node `innerId` sits inside the folder section whose header has `headerId`.
+function sectionHolds({ headerId, innerId }) {
+  const rendered = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((el) => el.getClientRects().length > 0) ?? null;
+  const header = rendered(headerId);
+  const inner = rendered(innerId);
+  return !!header && !!inner && header.parentElement.contains(inner);
+}
+
+// The move dialog's "New folder" row for a character ("Bo") and for a folder ("Day 1"). Tapping the row closes the
+// move dialog and opens the name dialog for a top-level folder. The name dialog starts empty; "Camp" is taken in
+// Uncategorized (confirm stays disabled with the taken line); "Moved here" creates the folder, moves the item into it
+// and closes both dialogs. The character moves back to "Trips" and the folder "Moved here" is deleted (its contents
+// go to Uncategorized). A second run opens the row for "Bo" and cancels: nothing is created. "Day 1" is moved to a
+// new top-level "Hoisted" with Aria inside it, then back to "Trips", and "Hoisted" is deleted.
+async function checkNewFolderFromMove(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px new folder from move]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  const check = (ok, msg) => {
+    if (!ok) fail(msg);
+    return ok;
+  };
+  page.on("dialog", (dialog) => dialog.accept());
+  const moveDialog = page.locator('[role="dialog"]');
+  const nameInput = page.getByPlaceholder("e.g. Curse of Strahd, One-Shots");
+  const shown = (locator) => locator.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false);
+  const hidden = (locator) => locator.waitFor({ state: "hidden", timeout: 10000 }).then(() => true, () => false);
+  const createDisabled = () => page.evaluate(dialogButtonState, "Create").then((state) => state.disabled === true);
+  const campX = async () => (await page.evaluate(renderedRect, CAMP_HEADER))?.x ?? null;
+  const sameEdge = (a, b) => a !== null && b !== null && Math.abs(a - b) < 1;
+
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  const bo = page.getByRole("button", { name: "Move Bo to folder", exact: true });
+  if (!(await shown(bo))) {
+    await page.getByRole("button", { name: "Toggle folder Trips", exact: true }).click();
+    await settle(page);
+  }
+  if (!(await shown(bo))) {
+    fail(`the home list shows no move button for "Bo"`);
+    await closePage(page);
+    return failures;
+  }
+  await settle(page);
+
+  // A character: "New folder" with a clashing name first, then a free one.
+  await bo.click();
+  await settleDialog(page);
+  await moveDialog.getByRole("button", { name: "New folder", exact: true }).click();
+  await settleDialog(page);
+  if (check(await shown(nameInput), `the "New folder" row did not open the name dialog`)) {
+    check((await nameInput.inputValue()) === "", `the new folder name input does not start empty`);
+    check(await createDisabled(), `"Create" is enabled for an empty name`);
+    await nameInput.fill("Camp");
+    await settleDialog(page);
+    check(await shown(page.getByText("A folder with this name is already here.", { exact: true })), `"Camp" is not refused as taken in Uncategorized`);
+    check(await createDisabled(), `"Create" is enabled for the taken name "Camp"`);
+    await nameInput.fill("Moved here");
+    await settleDialog(page);
+    check(!(await createDisabled()), `"Create" is disabled for the free name "Moved here"`);
+    await maybeShot(page, join(SHOTS, `FolderNewFolderName-${width}.png`), meta);
+    await moveDialog.getByText("Create", { exact: true }).click();
+    await settle(page);
+    check(await hidden(nameInput), `the name dialog is still open after "Create"`);
+    check(await hidden(page.getByText("Move Bo to Folder", { exact: true })), `the move dialog is still open after "New folder"`);
+    const movedHeader = await page.evaluate(folderHeaderId, "Moved here");
+    if (check(movedHeader !== null, `no folder "Moved here" is on the page`)) {
+      check(await page.evaluate(sectionHolds, { headerId: movedHeader, innerId: HOME_ENTRY_BO }), `"Bo" is not inside "Moved here"`);
+      check(sameEdge(await page.evaluate(renderedRect, movedHeader).then((r) => r?.x ?? null), await campX()), `"Moved here" is not a top-level folder`);
+    }
+    check(!(await page.evaluate(sectionHolds, { headerId: TRIPS_HEADER, innerId: HOME_ENTRY_BO })), `"Bo" is still inside "Trips"`);
+
+    // Restore: "Bo" back to "Trips", then "Moved here" deleted.
+    await bo.click();
+    await settleDialog(page);
+    await moveDialog.getByRole("button", { name: "Trips", exact: true }).click();
+    await settle(page);
+    check(await page.evaluate(sectionHolds, { headerId: TRIPS_HEADER, innerId: HOME_ENTRY_BO }), `"Bo" is not back inside "Trips"`);
+    await page.getByRole("button", { name: "Folder actions Moved here", exact: true }).click();
+    await page.getByRole("button", { name: "Delete folder Moved here", exact: true }).click();
+    await settle(page);
+    check((await page.evaluate(folderHeaderId, "Moved here")) === null, `"Moved here" was not deleted`);
+  }
+  await settle(page);
+
+  // A folder: "Day 1" through its menu, "New folder" named "Hoisted".
+  await page.getByRole("button", { name: "Folder actions Day 1", exact: true }).click();
+  await page.getByRole("button", { name: "Move to…", exact: true }).click();
+  await settleDialog(page);
+  if (check(await shown(moveDialog.getByText("Move folder Day 1", { exact: true })), `the folder move dialog has no "Move folder Day 1" title`)) {
+    await moveDialog.getByRole("button", { name: "New folder", exact: true }).click();
+    await settleDialog(page);
+    await nameInput.fill("Hoisted");
+    await settleDialog(page);
+    await moveDialog.getByText("Create", { exact: true }).click();
+    await settle(page);
+    const hoisted = await page.evaluate(folderHeaderId, "Hoisted");
+    if (check(hoisted !== null, `no folder "Hoisted" is on the page`)) {
+      check(await page.evaluate(sectionHolds, { headerId: hoisted, innerId: DAY1_HEADER }), `"Day 1" is not inside "Hoisted"`);
+      check(await page.evaluate(sectionHolds, { headerId: hoisted, innerId: HOME_ENTRY_ARIA }), `"Aria" is not inside "Hoisted"`);
+      check(sameEdge(await page.evaluate(renderedRect, hoisted).then((r) => r?.x ?? null), await campX()), `"Hoisted" is not a top-level folder`);
+    }
+    check(!(await page.evaluate(sectionHolds, { headerId: TRIPS_HEADER, innerId: DAY1_HEADER })), `"Day 1" is still inside "Trips"`);
+  }
+  await settle(page);
+
+  // Cancel: "Bo" opens the name dialog from the row and Cancel creates nothing.
+  const beforeCancel = await page.evaluate(renderedFolderHeaderCount);
+  await bo.click();
+  await settleDialog(page);
+  await moveDialog.getByRole("button", { name: "New folder", exact: true }).click();
+  await settleDialog(page);
+  if (check(await shown(nameInput), `the cancel path's name dialog did not open`)) {
+    await moveDialog.getByText("Cancel", { exact: true }).click();
+    await settle(page);
+    check(await hidden(nameInput), `the name dialog did not close on Cancel`);
+    check((await page.evaluate(renderedFolderHeaderCount)) === beforeCancel, `Cancel changed the number of folders`);
+    check(await page.evaluate(sectionHolds, { headerId: TRIPS_HEADER, innerId: HOME_ENTRY_BO }), `"Bo" left "Trips" after Cancel`);
+  }
+  await settle(page);
+
+  // Restore: "Day 1" back to "Trips", then "Hoisted" deleted (it is empty by then).
+  await page.getByRole("button", { name: "Folder actions Day 1", exact: true }).click();
+  await page.getByRole("button", { name: "Move to…", exact: true }).click();
+  await settleDialog(page);
+  await moveDialog.getByRole("button", { name: "Trips", exact: true }).click();
+  await settle(page);
+  check(await page.evaluate(sectionHolds, { headerId: TRIPS_HEADER, innerId: DAY1_HEADER }), `"Day 1" is not back inside "Trips"`);
+  await page.getByRole("button", { name: "Folder actions Hoisted", exact: true }).click();
+  await page.getByRole("button", { name: "Delete folder Hoisted", exact: true }).click();
+  await settle(page);
+  check((await page.evaluate(folderHeaderId, "Hoisted")) === null, `"Hoisted" was not deleted`);
+
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
@@ -878,4 +1041,5 @@ export const checks = [
   { name: "Folder search shows matching folders", run: checkFolderSearch },
   { name: "Drag a character onto a folder", run: checkFolderDrag },
   { name: "Folder move dialog for a character and a folder", run: checkFolderMove },
+  { name: "Folder move dialog new folder row", run: checkNewFolderFromMove },
 ];
