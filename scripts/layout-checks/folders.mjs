@@ -1250,6 +1250,7 @@ async function checkNewFolderFromMove(ctx, width, meta) {
 
 const HOVER_SHORT_MS = 300;
 const AUTOSCROLL_HOLD_MS = 1000;
+const AUTOSCROLL_WAIT_MS = 4000;
 
 // Runs in the browser. Whether the folder section under the header `headerId` shows its content: the header and the
 // content are the section's two children, and the content is not rendered while the folder is collapsed.
@@ -1410,15 +1411,15 @@ async function checkFolderAutoScroll(ctx, width, meta) {
   const column = { x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 };
   const heldBefore = await page.evaluate(holdingHeaderOf, entryId);
 
+  // The pointer stays held at each edge while the offset is polled: the scroll continues only while it is held, and a
+  // loaded machine can delay the first scroll tick past any fixed wait.
   await pressAndMoveTo(page, `home-entry-${entryId}`, { x: column.x, y: viewport.height - 20 });
-  await page.waitForTimeout(AUTOSCROLL_HOLD_MS);
-  const down = await page.evaluate(listScrollTop);
+  const down = await pollProbe(page, listScrollTop, null, (offset) => offset !== null && offset > before, AUTOSCROLL_WAIT_MS);
   await maybeShot(page, join(SHOTS, `FolderAutoScrollDown-${width}.png`), meta);
   if (down === null || down <= before) fail(`the list did not scroll down with the pointer at the bottom edge (offset ${before} to ${down})`);
 
   await page.mouse.move(column.x, 4, { steps: 12 });
-  await page.waitForTimeout(AUTOSCROLL_HOLD_MS);
-  const up = await page.evaluate(listScrollTop);
+  const up = await pollProbe(page, listScrollTop, null, (offset) => offset !== null && down !== null && offset < down, AUTOSCROLL_WAIT_MS);
   if (up === null || down === null || up >= down) fail(`the list did not scroll up with the pointer at the top edge (offset ${down} to ${up})`);
 
   // The release at the top edge is over the header bar only once the list has stopped at its top. A release while
