@@ -8,6 +8,10 @@ A digital character sheet and progression builder strictly adhering to the 2014 
 The persistent state and sheet of an adventurer, including ability scores, classes, background, inventory, and spellcasting progression.
 _Avoid_: Avatar, hero record, player profile
 
+**Alignment**:
+A character's moral and ethical outlook: one of the nine combinations of lawful, neutral or chaotic with good, neutral or evil (the centre one is True Neutral), or none. A character with no alignment simply has none chosen.
+_Avoid_: Unaligned
+
 **Ability Scores**:
 The six core physical and mental attributes (Strength, Dexterity, Constitution, Intelligence, Wisdom, Charisma) calculated as base scores plus racial traits and Ability Score Improvements (ASI). A base score nothing has set (a new character, an empty Standard Array or Rolled Abilities slot, a reset) is 8.
 _Avoid_: Stats, attributes, raw scores
