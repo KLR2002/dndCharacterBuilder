@@ -168,19 +168,19 @@ function headerBorder(headerId) {
 }
 
 // Real mouse: a press on the left of Bo's entry, a hold, a move to `point` in steps, and a wait until the drag has
-// begun. The caller releases the mouse.
+// begun. The caller releases the mouse. False when the drag did not begin.
 async function pressBoAndMoveTo(page, point) {
   const box = await page.evaluate(renderedRect, `home-entry-${BO_ID}`);
   await page.mouse.move(box.x + 36, box.y + box.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(PICKUP_HOLD_MS);
   await page.mouse.move(point.x, point.y, { steps: 12 });
-  await dragBegun(page);
+  return dragBegun(page);
 }
 
-// Waits until a drag is in progress: the Uncategorized zone is mounted for every drag.
+// Waits until a drag is in progress: the Uncategorized zone is mounted for every drag. False when it never mounts.
 async function dragBegun(page) {
-  await pollProbe(page, renderedRect, UNCATEGORIZED_ZONE, (rect) => rect !== null);
+  return (await pollProbe(page, renderedRect, UNCATEGORIZED_ZONE, (rect) => rect !== null)) !== null;
 }
 
 async function centreOf(page, testId) {
@@ -221,7 +221,11 @@ async function checkFolderDrag(ctx, width, meta) {
   }
 
   const restBorder = await page.evaluate(headerBorder, CAMP_HEADER);
-  await pressBoAndMoveTo(page, await centreOf(page, CAMP_HEADER));
+  if (!(await pressBoAndMoveTo(page, await centreOf(page, CAMP_HEADER)))) {
+    fail("the drag did not begin");
+    await closePage(page);
+    return failures;
+  }
   const hoverBorder = await pollProbe(page, headerBorder, CAMP_HEADER, (border) => border !== restBorder);
   if (hoverBorder === restBorder) fail(`the "Camp" header is not highlighted while "Bo" is over it`);
   await maybeShot(page, join(SHOTS, `FolderDragHover-${width}.png`), meta);
@@ -236,14 +240,22 @@ async function checkFolderDrag(ctx, width, meta) {
   if (await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID })) fail(`"Bo" is still listed under "Trips" after the drop`);
 
   // Over her own folder, "Bo" is already inside: the header is not highlighted, and a release there changes nothing.
-  await pressBoAndMoveTo(page, await centreOf(page, CAMP_HEADER));
+  if (!(await pressBoAndMoveTo(page, await centreOf(page, CAMP_HEADER)))) {
+    fail("the drag did not begin");
+    await closePage(page);
+    return failures;
+  }
   await settle(page);
   if ((await page.evaluate(headerBorder, CAMP_HEADER)) !== restBorder) fail(`"Camp" is highlighted while "Bo", already in it, is over it`);
   await page.mouse.up();
   await settle(page);
 
   // The top-left corner of the header bar: no folder header is there, so a release there changes nothing.
-  await pressBoAndMoveTo(page, { x: 4, y: 4 });
+  if (!(await pressBoAndMoveTo(page, { x: 4, y: 4 }))) {
+    fail("the drag did not begin");
+    await closePage(page);
+    return failures;
+  }
   await page.mouse.up();
   await settle(page);
   if (!(await page.evaluate(entryInsideFolder, { headerId: CAMP_HEADER, entryId: BO_ID }))) fail(`a release over a refused target moved "Bo" out of "Camp"`);
@@ -274,19 +286,20 @@ async function headerGrip(page, headerId, name) {
 
 // Real mouse: a press on the grip of the header `headerId`, a short move that starts the drag, then a move in steps to
 // the centre of the rendered node `targetId`. The target is read after the drag has begun, because the Uncategorized
-// zone then shifts the list. The caller releases the mouse. False when the header cannot be picked up.
+// zone then shifts the list. The caller releases the mouse. Returns "ok", or why it stopped: "no grip", "no drag"
+// (the drag did not begin) or "no target".
 async function pressHeaderAndMoveTo(page, headerId, name, targetId) {
   const grip = await headerGrip(page, headerId, name);
-  if (!grip) return false;
+  if (!grip) return "no grip";
   await page.mouse.move(grip.x, grip.y);
   await page.mouse.down();
   await page.waitForTimeout(PICKUP_HOLD_MS);
   await page.mouse.move(grip.x, grip.y + 10, { steps: 4 });
-  await dragBegun(page);
+  if (!(await dragBegun(page))) return "no drag";
   const target = await centreOf(page, targetId);
-  if (!target) return false;
+  if (!target) return "no target";
   await page.mouse.move(target.x, target.y, { steps: 12 });
-  return true;
+  return "ok";
 }
 
 // The ids of the targets whose border is not `rest`: the drop highlight.
@@ -329,7 +342,8 @@ async function checkFolderDragOnto(ctx, width, meta) {
   const restBorder = await page.evaluate(headerBorder, CAMP_HEADER);
 
   // "Trips" onto "Camp". The zone shows during the drag and is gone after it.
-  if (!(await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", CAMP_HEADER))) fail(`"Trips" could not be picked up`);
+  const picked = await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", CAMP_HEADER);
+  if (picked !== "ok") fail(picked === "no drag" ? "the drag did not begin" : `"Trips" could not be picked up`);
   if ((await page.evaluate(renderedRect, UNCATEGORIZED_ZONE)) === null) fail(`the Uncategorized zone does not show during a folder drag`);
   if ((await pollProbe(page, headerBorder, CAMP_HEADER, (border) => border !== restBorder)) === restBorder) fail(`"Camp" is not highlighted while "Trips" is over it`);
   await maybeShot(page, join(SHOTS, `FolderOntoFolderDrag-${width}.png`), meta);
@@ -350,7 +364,8 @@ async function checkFolderDragOnto(ctx, width, meta) {
   if (!(await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID }))) fail(`"Bo" left "Trips" in the drop`);
 
   // "Trips" inside "Camp" dropped on the Uncategorized zone is top-level again.
-  if (!(await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", UNCATEGORIZED_ZONE))) fail(`"Trips" could not be picked up inside "Camp"`);
+  const pickedInCamp = await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", UNCATEGORIZED_ZONE);
+  if (pickedInCamp !== "ok") fail(pickedInCamp === "no drag" ? "the drag did not begin" : `"Trips" could not be picked up inside "Camp"`);
   if ((await pollProbe(page, headerBorder, UNCATEGORIZED_ZONE, (border) => border !== restBorder)) === restBorder) fail(`the Uncategorized zone is not highlighted while "Trips" is over it`);
   await page.mouse.up();
   await settle(page);
@@ -374,8 +389,9 @@ async function checkFolderDragOnto(ctx, width, meta) {
     { label: "Camp, where it would clash", targetId: CAMP_HEADER },
   ];
   for (const { label, targetId } of refused) {
-    if (!(await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", targetId))) {
-      fail(`"Trips" could not be picked up for the drop over ${label}`);
+    const pickedForDrop = await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", targetId);
+    if (pickedForDrop !== "ok") {
+      fail(pickedForDrop === "no drag" ? "the drag did not begin" : `"Trips" could not be picked up for the drop over ${label}`);
       continue;
     }
     await settle(page);
@@ -588,11 +604,13 @@ async function checkFolderRename(ctx, width, meta) {
   if ((await nameInput.inputValue()) !== "Camp") fail(`the rename input does not start with "Camp"`);
 
   // Escape with the name untouched closes the dialog without asking to discard.
-  const discardShown = () => page.getByText("Discard changes?", { exact: true }).first().waitFor({ state: "visible", timeout: 2000 }).then(() => true, () => false);
+  const discardShown = (timeout = 2000) => page.getByText("Discard changes?", { exact: true }).first().waitFor({ state: "visible", timeout }).then(() => true, () => false);
   await page.keyboard.press("Escape");
   await settleDialog(page);
-  if (await discardShown()) fail(`Escape on an untouched rename asked "Discard changes?"`);
-  if (await discardShown()) await page.getByText("Discard", { exact: true }).first().click({ timeout: 5000 }).catch(() => {});
+  if (await discardShown(500)) {
+    fail(`Escape on an untouched rename asked "Discard changes?"`);
+    await page.getByText("Discard", { exact: true }).first().click({ timeout: 5000 }).catch(() => {});
+  }
   if (!(await nameInput.waitFor({ state: "hidden", timeout: 5000 }).then(() => true, () => false))) fail(`Escape did not close the untouched rename dialog`);
 
   // Once the name differs from the saved one, Escape asks; "Discard" closes the dialog.
@@ -1267,8 +1285,8 @@ function listScrollTop() {
   return null;
 }
 
-// Real mouse: a press on the left of the rendered node `testId`, then a move in steps to `point`. The drag starts
-// past the web threshold. The caller holds or releases the mouse.
+// Real mouse: a press on the left of the rendered node `testId`, a hold (a coarse pointer needs one), then a move in
+// steps to `point`. The caller holds or releases the mouse.
 async function pressAndMoveTo(page, testId, point) {
   const box = await page.evaluate(renderedRect, testId);
   if (!box) return false;
@@ -1493,7 +1511,11 @@ async function checkUncategorizedDropAfterAutoScroll(ctx, width, meta) {
   await page.mouse.down();
   await page.waitForTimeout(PICKUP_HOLD_MS);
   await page.mouse.move(box.x + 36, box.y + box.height / 2 + 10, { steps: 4 });
-  await dragBegun(page);
+  if (!(await dragBegun(page))) {
+    fail("the drag did not begin");
+    await closePage(page);
+    return failures;
+  }
   await page.mouse.move(box.x + 36, scrolled.top + 30, { steps: 12 });
   const top = await pollProbe(page, listScrollTop, null, (offset) => offset === 0);
   if (top !== 0) fail(`the list did not scroll to its top with the pointer at the top edge (offset ${top})`);
