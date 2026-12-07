@@ -11,6 +11,7 @@ const WEB_MIN_DISTANCE = 6;
 // Native platforms and touch browsers pick an entry up with the hold; a fine pointer on web picks up on a short move.
 function picksUpAfterHold(): boolean {
   if (Platform.OS !== "web") return true;
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
   return window.matchMedia("(pointer: coarse)").matches;
 }
 
