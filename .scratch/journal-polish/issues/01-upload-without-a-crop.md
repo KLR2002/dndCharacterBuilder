@@ -1,7 +1,7 @@
 # 01: Upload a portrait without a crop
 
-**Status:** ready-for-agent
-**Landed:** 3f6717d2, AC-2 verified: portrait layout check green at 320 and 1280, red with contain/stretch. AC-1 awaits the Android pass.
+**Status:** done
+**Landed:** 3f6717d2, AC-2 verified: portrait layout check green at 320 and 1280, red with contain/stretch. AC-1 verified on the emulator: no crop screen, saved file byte-identical to a wide transparent WebP, fullscreen shows all of it.
 **Blocked by:** None
 
 Spec: `.scratch/journal-polish/spec.md`.
@@ -17,7 +17,7 @@ Picking a portrait with Upload Art keeps the picture as it is: Android shows no 
 
 ## Acceptance Criteria
 
-- [ ] AC-1 and AC-2 as written in the spec.
+- [x] AC-1 and AC-2 as written in the spec.
 
 ## Verification
 

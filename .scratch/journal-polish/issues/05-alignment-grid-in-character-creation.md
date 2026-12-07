@@ -1,7 +1,7 @@
 # 05: Alignment grid in character creation
 
-**Status:** ready-for-agent
-**Landed:** 76310384, AC-10 verified at 320, 393, 768, 1280; red before the change; update-call mutation red. AC-13 awaits the Android pass.
+**Status:** done
+**Landed:** 76310384, AC-10 verified at 320, 393, 768, 1280; red before the change; update-call mutation red. AC-13 verified on the emulator (393 and 320 dp screenshots; tap, tap again and tap beside on Details and Journal).
 **Blocked by:** 04
 
 Spec: `.scratch/journal-polish/spec.md`.
@@ -17,7 +17,7 @@ The Creation Flow's Details step uses the same alignment grid in place of its te
 
 ## Acceptance Criteria
 
-- [ ] AC-10 and AC-13 as written in the spec.
+- [x] AC-10 and AC-13 as written in the spec.
 
 ## Verification
 
