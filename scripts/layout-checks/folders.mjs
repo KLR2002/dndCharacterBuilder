@@ -167,15 +167,20 @@ function headerBorder(headerId) {
   return header ? getComputedStyle(header).borderTopColor : null;
 }
 
-// Real mouse: a press on the left of Bo's entry, a move to `point` in steps (the drag starts past the web
-// threshold), and a pause so the list reads the pointer's last position. The caller releases the mouse.
+// Real mouse: a press on the left of Bo's entry, a hold, a move to `point` in steps, and a wait until the drag has
+// begun. The caller releases the mouse.
 async function pressBoAndMoveTo(page, point) {
   const box = await page.evaluate(renderedRect, `home-entry-${BO_ID}`);
   await page.mouse.move(box.x + 36, box.y + box.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(PICKUP_HOLD_MS);
   await page.mouse.move(point.x, point.y, { steps: 12 });
-  await page.waitForTimeout(150);
+  await dragBegun(page);
+}
+
+// Waits until a drag is in progress: the Uncategorized zone is mounted for every drag.
+async function dragBegun(page) {
+  await pollProbe(page, renderedRect, UNCATEGORIZED_ZONE, (rect) => rect !== null);
 }
 
 async function centreOf(page, testId) {
@@ -217,7 +222,7 @@ async function checkFolderDrag(ctx, width, meta) {
 
   const restBorder = await page.evaluate(headerBorder, CAMP_HEADER);
   await pressBoAndMoveTo(page, await centreOf(page, CAMP_HEADER));
-  const hoverBorder = await page.evaluate(headerBorder, CAMP_HEADER);
+  const hoverBorder = await pollProbe(page, headerBorder, CAMP_HEADER, (border) => border !== restBorder);
   if (hoverBorder === restBorder) fail(`the "Camp" header is not highlighted while "Bo" is over it`);
   await maybeShot(page, join(SHOTS, `FolderDragHover-${width}.png`), meta);
   await page.mouse.up();
@@ -230,11 +235,14 @@ async function checkFolderDrag(ctx, width, meta) {
   if (campCount !== 1) fail(`"Camp" badge shows ${campCount}, expected 1 after the drop`);
   if (await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID })) fail(`"Bo" is still listed under "Trips" after the drop`);
 
-  // A release over her own folder, then over the search bar: nothing changes.
+  // Over her own folder, "Bo" is already inside: the header is not highlighted, and a release there changes nothing.
   await pressBoAndMoveTo(page, await centreOf(page, CAMP_HEADER));
+  await settle(page);
+  if ((await page.evaluate(headerBorder, CAMP_HEADER)) !== restBorder) fail(`"Camp" is highlighted while "Bo", already in it, is over it`);
   await page.mouse.up();
   await settle(page);
-  // The top-left corner of the header bar: no folder header is there.
+
+  // The top-left corner of the header bar: no folder header is there, so a release there changes nothing.
   await pressBoAndMoveTo(page, { x: 4, y: 4 });
   await page.mouse.up();
   await settle(page);
@@ -274,11 +282,10 @@ async function pressHeaderAndMoveTo(page, headerId, name, targetId) {
   await page.mouse.down();
   await page.waitForTimeout(PICKUP_HOLD_MS);
   await page.mouse.move(grip.x, grip.y + 10, { steps: 4 });
-  await page.waitForTimeout(150);
+  await dragBegun(page);
   const target = await centreOf(page, targetId);
   if (!target) return false;
   await page.mouse.move(target.x, target.y, { steps: 12 });
-  await page.waitForTimeout(150);
   return true;
 }
 
@@ -324,7 +331,7 @@ async function checkFolderDragOnto(ctx, width, meta) {
   // "Trips" onto "Camp". The zone shows during the drag and is gone after it.
   if (!(await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", CAMP_HEADER))) fail(`"Trips" could not be picked up`);
   if ((await page.evaluate(renderedRect, UNCATEGORIZED_ZONE)) === null) fail(`the Uncategorized zone does not show during a folder drag`);
-  if ((await page.evaluate(headerBorder, CAMP_HEADER)) === restBorder) fail(`"Camp" is not highlighted while "Trips" is over it`);
+  if ((await pollProbe(page, headerBorder, CAMP_HEADER, (border) => border !== restBorder)) === restBorder) fail(`"Camp" is not highlighted while "Trips" is over it`);
   await maybeShot(page, join(SHOTS, `FolderOntoFolderDrag-${width}.png`), meta);
   await page.mouse.up();
   await settle(page);
@@ -344,7 +351,7 @@ async function checkFolderDragOnto(ctx, width, meta) {
 
   // "Trips" inside "Camp" dropped on the Uncategorized zone is top-level again.
   if (!(await pressHeaderAndMoveTo(page, TRIPS_HEADER, "Trips", UNCATEGORIZED_ZONE))) fail(`"Trips" could not be picked up inside "Camp"`);
-  if ((await page.evaluate(headerBorder, UNCATEGORIZED_ZONE)) === restBorder) fail(`the Uncategorized zone is not highlighted while "Trips" is over it`);
+  if ((await pollProbe(page, headerBorder, UNCATEGORIZED_ZONE, (border) => border !== restBorder)) === restBorder) fail(`the Uncategorized zone is not highlighted while "Trips" is over it`);
   await page.mouse.up();
   await settle(page);
   if ((await page.evaluate(renderedRect, UNCATEGORIZED_ZONE)) !== null) fail(`the Uncategorized zone is still shown after the drop onto it`);
@@ -371,6 +378,7 @@ async function checkFolderDragOnto(ctx, width, meta) {
       fail(`"Trips" could not be picked up for the drop over ${label}`);
       continue;
     }
+    await settle(page);
     const lit = await highlightedAmong(page, [TRIPS_HEADER, DAY1_HEADER, CAMP_HEADER, UNCATEGORIZED_ZONE], restBorder);
     if (lit.length > 0) fail(`dragging "Trips" over ${label} highlights ${lit.join(", ")}`);
     await page.mouse.up();
@@ -1222,7 +1230,6 @@ async function checkNewFolderFromMove(ctx, width, meta) {
   return failures;
 }
 
-const HOVER_HOLD_MS = 900;
 const HOVER_SHORT_MS = 300;
 const AUTOSCROLL_HOLD_MS = 1000;
 
@@ -1272,7 +1279,7 @@ async function pressAndMoveTo(page, testId, point) {
   return true;
 }
 
-// The first uncategorized character is held over "Trips" (collapsed first) for HOVER_HOLD_MS: "Trips" expands, and
+// The first uncategorized character is held over "Trips" (collapsed first) until "Trips" expands, and
 // it stays expanded after a release away from the headers. A second collapsed folder, "Camp", is passed over for
 // HOVER_SHORT_MS only: it stays collapsed. Both collapsed states are restored at the end.
 async function checkFolderHoverExpand(ctx, width, meta) {
@@ -1308,8 +1315,8 @@ async function checkFolderHoverExpand(ctx, width, meta) {
     fail(`no uncategorized character is on the list to drag`);
   } else {
     if (!(await pressAndMoveTo(page, `home-entry-${uncategorizedId}`, await centreOf(page, TRIPS_HEADER)))) fail(`the uncategorized character cannot be picked up`);
-    await page.waitForTimeout(HOVER_HOLD_MS);
-    if (!(await page.evaluate(folderShowsContent, TRIPS_HEADER))) fail(`"Trips" did not expand after ${HOVER_HOLD_MS} ms with the pointer on its header`);
+    // The header expands once the pointer has rested on it for HOVER_EXPAND_MS (700 ms): poll for it rather than wait a fixed time.
+    if (!(await pollProbe(page, folderShowsContent, TRIPS_HEADER, (shown) => shown))) fail(`"Trips" did not expand with the pointer resting on its header`);
     if (!(await page.evaluate(folderShowsContent, DAY1_HEADER))) fail(`"Day 1" is not visible inside "Trips" while the drag is held`);
     await maybeShot(page, join(SHOTS, `FolderHoverExpanded-${width}.png`), meta);
     await page.mouse.move(4, 4, { steps: 4 });
@@ -1486,7 +1493,7 @@ async function checkUncategorizedDropAfterAutoScroll(ctx, width, meta) {
   await page.mouse.down();
   await page.waitForTimeout(PICKUP_HOLD_MS);
   await page.mouse.move(box.x + 36, box.y + box.height / 2 + 10, { steps: 4 });
-  await page.waitForTimeout(150);
+  await dragBegun(page);
   await page.mouse.move(box.x + 36, scrolled.top + 30, { steps: 12 });
   const top = await pollProbe(page, listScrollTop, null, (offset) => offset === 0);
   if (top !== 0) fail(`the list did not scroll to its top with the pointer at the top edge (offset ${top})`);
@@ -1497,7 +1504,7 @@ async function checkUncategorizedDropAfterAutoScroll(ctx, width, meta) {
     fail(`the Uncategorized zone does not show during the drag`);
   } else {
     await page.mouse.move(zone.x, zone.y, { steps: 12 });
-    await page.waitForTimeout(150);
+    await settle(page);
   }
   await page.mouse.up();
   await settle(page);

@@ -241,7 +241,7 @@ test("a match whose folderId names a missing folder does not show anything", () 
 
 const CHARACTER_ITEM_FOLDER = "trips";
 
-test("the spec example: a folder's move targets list Uncategorized first, leave out its subtree and mark clashes and its current parent", () => {
+test("a folder's move targets list Uncategorized first, leave out its subtree and mark clashes and its current parent", () => {
   const folders = [
     folder("roads", "Roads"),
     folder("trips", "Trips", "roads"),

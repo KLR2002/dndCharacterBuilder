@@ -472,8 +472,6 @@ deleteCharacter,
     <View style={{ gap: 8 }}>{chars.map((char) => renderCharacterCard(char, false))}</View>
   );
 
-  // A folder and, inside it, its subfolders (indented on phones only: the wide grid measures one width
-  // for every card, so a subfolder stays a full-width row) before its characters.
   const folderActionEntries = (folder: Folder): FolderActionEntry[] => [
     { key: "new-subfolder", label: "New subfolder", icon: "folder-outline", onPress: () => openSubfolderDialog(folder) },
     { key: "rename", label: "Rename", icon: "create-outline", onPress: () => openRenameDialog(folder) },
@@ -495,6 +493,8 @@ deleteCharacter,
   const shownChildren = (parentId: string | null) =>
     childFolders(folders, parentId).filter((child) => shownFolders.has(child.id));
 
+  // A folder and, inside it, its subfolders (indented on phones only: the wide grid measures one width
+  // for every card, so a subfolder stays a full-width row) before its characters.
   const renderFolder = (folder: Folder, parent: Folder | null): ReactNode => {
     const shown = shownFolders.get(folder.id);
     if (!shown) return null;

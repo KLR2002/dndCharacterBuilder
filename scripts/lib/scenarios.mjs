@@ -1434,7 +1434,6 @@ function editBuildCharacter() {
   });
 }
 
-// The seed the app starts from: the characters, folders, settings, and (integrated mode) the catalog.
 // The nested folders the home list shows: "Trips" holds a character and the subfolder "Day 1", which holds one.
 const FOLDER_TRIPS_ID = "folder_trips";
 const FOLDER_DAY1_ID = "folder_day1";
@@ -1458,6 +1457,7 @@ function folderCharacter({ id, name, folderId, createdAt }) {
   });
 }
 
+// The seed the app starts from: the characters, folders, settings, and (integrated mode) the catalog.
 export function buildSeed({ root, integrated }) {
   ROOT = root;
   INTEGRATED = integrated;
@@ -1541,7 +1541,7 @@ export function buildSeed({ root, integrated }) {
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
       folderCharacter({ id: TRIP_DAY1_ID, name: "Aria", folderId: FOLDER_DAY1_ID, createdAt: 91 }),
     ],
-    // "Camp" stays as the draft-folder check expects: "New character" leaves its draft in the root, and
+    // "Camp" stays as the draft-folder check expects: "New character" leaves its draft in Uncategorized, and
     // Camp's count badge does not change. "Trips" holds "Day 1", which holds a character.
     folders: [
       { id: "folder_camp", name: "Camp", createdAt: 1 },

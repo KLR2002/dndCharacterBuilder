@@ -50,6 +50,16 @@ test("leaving the header cancels the timer, and re-entering restarts it", () => 
   assert.equal(hoverStep(back.timer, "trips", collapsed, 1400 + HOVER_EXPAND_MS, null).expandId, "trips");
 });
 
+test("moving straight from one collapsed header to another starts the second header's timer at the switch", () => {
+  const both = new Set(["trips", "camp"]);
+  const onTrips: HoverTimer = { folderId: "trips", startedAt: 1000, fired: false };
+  const switched = hoverStep(onTrips, "camp", both, 1600, null);
+  assert.equal(switched.expandId, null);
+  assert.deepEqual(switched.timer, { folderId: "camp", startedAt: 1600, fired: false });
+  assert.equal(hoverStep(switched.timer, "camp", both, 1600 + HOVER_EXPAND_MS - 1, null).expandId, null);
+  assert.equal(hoverStep(switched.timer, "camp", both, 1600 + HOVER_EXPAND_MS, null).expandId, "camp");
+});
+
 test("a folder that already fired expands only once while it stays under the pointer", () => {
   const fired: HoverTimer = { folderId: "trips", startedAt: 1000, fired: true };
   assert.equal(hoverStep(fired, "trips", collapsed, 2000, null).expandId, null);
