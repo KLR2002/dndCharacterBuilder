@@ -1457,6 +1457,16 @@ function folderCharacter({ id, name, folderId, createdAt }) {
   });
 }
 
+// A 3:1 portrait with a red left third, a green middle third and a blue right third. A square thumbnail filled from
+// the centre shows only green; a stretched or contained one shows red or blue or empty space at its edges.
+export const PORTRAIT_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 300 100">' +
+    '<rect x="0" y="0" width="100" height="100" fill="#ff0000"/>' +
+    '<rect x="100" y="0" width="100" height="100" fill="#00ff00"/>' +
+    '<rect x="200" y="0" width="100" height="100" fill="#0000ff"/>' +
+    "</svg>",
+)}`;
+
 // The seed the app starts from: the characters, folders, settings, and (integrated mode) the catalog.
 export function buildSeed({ root, integrated }) {
   ROOT = root;
@@ -1482,6 +1492,7 @@ export function buildSeed({ root, integrated }) {
         // Added Proficiencies: a known tool and a known and a long custom language, so the Stats tab shows the "added" rows.
         addedTools: ["Smith's Tools"],
         addedLanguages: ["Elvish", "Dusty Hollow Cant of Vennmoor"],
+        avatarUri: PORTRAIT_URI,
       }),
       makeChar({
         id: DRUID_ID,
