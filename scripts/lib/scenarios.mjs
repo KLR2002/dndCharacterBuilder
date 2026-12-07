@@ -1758,6 +1758,7 @@ export function buildScreens({ integrated }) {
       // The Creation Flow's Spells step (Edit Build on the finished wizard reaches it as well).
       // The Wizard 3 knows 3 cantrips of 3 due and 5 spellbook spells of 10 due (6, then 2 per level): the spellbook counter is red.
       { shot: true, name: "Builder Spells step", route: buildRoute(WIZARD_ID, "spells"), ready: /add spells/i, expect: { texts: ["Cantrips 3/3", "Spellbook 5/10"], fitsWidth: true } },
+      { shot: true, name: "Creation Flow Details step", route: buildRoute(REVIEW_DRAFT_ID, "details"), ready: "Gender", expect: { fitsWidth: true } },
       // The SRD Baseline has one Cleric domain, which the app applies at once, so a Cleric without a domain exists in integrated mode only.
       ...(INTEGRATED
         ? [{ name: "Builder Class equipment cleric", route: buildRoute(CLERIC_ID, "equipment"), ready: "Starting Equipment & Gold:", scrollTo: "Starting Equipment & Gold:", expect: { texts: ["Scale Mail"], absent: ["Warhammer", "Chain Mail"], fitsWidth: true } }]

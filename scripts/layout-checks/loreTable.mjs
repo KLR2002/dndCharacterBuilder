@@ -4,7 +4,7 @@
 import { join } from "node:path";
 import { playStep } from "../lib/web-steps.mjs";
 import { makeCatalogReader } from "../lib/app-driver.mjs";
-import { BASE, INTEGRATED, ROOT, SHOTS, closePage, gotoApp, readStoredCharacter, shotFailed } from "../lib/layout-support.mjs";
+import { BASE, INTEGRATED, ROOT, SHOTS, closePage, findLayoutViolations, gotoApp, readStoredCharacter, settle, shotFailed } from "../lib/layout-support.mjs";
 import { WIZARD_ID } from "../lib/scenarios.mjs";
 
 const catalogDir = INTEGRATED ? join(ROOT, "dnd5eToolsScrap", "data") : join(ROOT, "src", "data");
@@ -92,7 +92,10 @@ async function checkLoreTable(ctx, width, meta) {
       await playStep(page, { tap: { text: "Journal", exact: true } });
       await page.getByText(/Dragonborn Lore & Biology/).first().waitFor({ state: "visible", timeout: 10000 }).catch(() => fail("the Journal tab shows no Dragonborn Lore & Biology card"));
 
+      await settle(page, '[data-testid="race-lore-card"]');
       const lore = await page.evaluate(readLoreTable, TABLE_HEADER);
+      const loreCard = await page.locator('[data-testid="race-lore-card"]').elementHandle();
+      for (const violation of await page.evaluate(findLayoutViolations, loreCard)) fail(`the lore card: ${violation}`);
       if (lore.error) {
         fail(lore.error);
       } else {

@@ -232,9 +232,9 @@ export const JournalTab: React.FC = () => {
       {loreSections.length > 0 && (
         <Card testID="race-lore-card" style={{ marginBottom: 16, borderColor: theme.borderLight, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
               <Ionicons name="book-outline" size={18} color={theme.accentHover} />
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              <Text style={[styles.sectionTitle, { color: theme.text, flexShrink: 1 }]}>
                 {currentCharacter.race?.name} Lore & Biology
               </Text>
             </View>

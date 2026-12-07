@@ -46,6 +46,9 @@ async function checkRaceLoreCard(ctx, width, meta) {
     }
     if (lore.text.includes("#")) fail('the lore card shows a "#"');
     if (lore.text.includes("Overview")) fail('the lore card shows an "Overview" section');
+    // The card shows its first three sections and an "Expand All" control for more, so a duplicate section would hide
+    // behind the control. The Human has three sections and no control.
+    if (lore.text.includes("Expand All")) fail('the lore card shows an "Expand All" control, so sections are hidden behind it');
     await page.locator('[data-testid="race-lore-card"]').screenshot({ path: join(SHOTS, `RaceLore-${width}.png`) });
   }
 

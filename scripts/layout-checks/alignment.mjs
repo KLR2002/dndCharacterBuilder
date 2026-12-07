@@ -1,11 +1,13 @@
-// The alignment grid on the Journal tab and the stored alignment outside the nine. The grid is the 3x3 of
-// `testID="alignment-grid"`: nine buttons named by their full alignment, in row/column order, at least 44 px, with
-// the selected one marked by aria-pressed and its full name shown to the right. The shared helpers are in
+// The alignment grid on the Journal tab and in the Creation Flow's Details step, and the stored alignment outside the
+// nine. The grid is the 3x3 of `testID="alignment-grid"`: nine buttons named by their full alignment, in row/column
+// order, at least 44 px, with the selected one marked by aria-pressed and its full name shown to the right. The
+// Journal check covers the selection, the tap beside the grid and the reload; the creation-flow check covers the
+// same grid on `/build/<draft>?step=details`, including the choice Review shows. The shared helpers are in
 // scripts/lib/layout-support.mjs.
 
 import { join } from "node:path";
 import { playStep } from "../lib/web-steps.mjs";
-import { BASE, SHOTS, closePage, gotoApp, maybeShot, readStoredCharacter, restoreSeededCharacter, shotFailed, waitForVisibleText } from "../lib/layout-support.mjs";
+import { BASE, SHOTS, closePage, findLayoutViolations, gotoApp, maybeShot, readStoredCharacter, restoreSeededCharacter, shotFailed, waitForVisibleText } from "../lib/layout-support.mjs";
 import { CHARACTER_ID, REVIEW_DRAFT_ID } from "../lib/scenarios.mjs";
 
 const NAMES = [
@@ -47,17 +49,13 @@ function readAlignmentDom(names) {
         .map((el) => el.textContent.trim())
     : [];
   const genderInput = document.querySelector('input[placeholder="e.g. Female / Male / Non-binary"]');
-  const alignmentLabel = [...document.querySelectorAll("*")].find(
-    (el) => el.children.length === 0 && visible(el) && el.textContent.trim() === "Alignment",
-  );
-  const span =
-    genderInput && alignmentLabel
-      ? {
-          input: box(genderInput),
-          wrapper: box(genderInput.parentElement),
-          alignmentWrapper: box(alignmentLabel.parentElement),
-        }
-      : null;
+  const genderCard = genderInput?.parentElement?.parentElement;
+  let span = null;
+  if (genderInput && genderCard) {
+    const style = getComputedStyle(genderCard);
+    const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    span = { input: box(genderInput), card: { ...box(genderCard), contentWidth: genderCard.clientWidth - padding } };
+  }
   return {
     cells,
     leaves,
@@ -77,6 +75,13 @@ async function readDom(page) {
 function textViolations(dom, selected) {
   const allowed = new Set([...CODES, ...(selected ? [selected] : [])]);
   return [...new Set(dom.gridTexts.filter((text) => !allowed.has(text)))];
+}
+
+// Each cell is a button of at least 44 px. Returns one message per cell that is smaller.
+function smallCellMessages(cells, label) {
+  return cells
+    .filter((cell) => cell.width < 43.5 || cell.height < 43.5)
+    .map((cell) => `${label}: the "${cell.label}" cell is ${Math.round(cell.width)} x ${Math.round(cell.height)}, expected at least 44`);
 }
 
 // Writes the character's alignment into storage and loads the route with it. A check uses this, not
@@ -138,8 +143,8 @@ async function checkAlignmentGrid(ctx, width, meta) {
   if (empty.cells.length !== 9) fail(`the grid has ${empty.cells.length} cells, expected 9`);
   if (JSON.stringify(labels) !== JSON.stringify(NAMES)) fail(`the grid cells are named ${labels.join(", ")}, expected row/column order`);
   if (JSON.stringify(codes) !== JSON.stringify(CODES)) fail(`the grid codes are ${codes.join(" ")}, expected ${CODES.join(" ")}`);
+  for (const message of smallCellMessages(empty.cells, "nothing selected")) fail(message);
   for (const cell of empty.cells) {
-    if (cell.width < 43.5 || cell.height < 43.5) fail(`the "${cell.label}" cell is ${Math.round(cell.width)} x ${Math.round(cell.height)}, expected at least 44`);
     if (cell.pressed !== "false") fail(`the "${cell.label}" cell has aria-pressed="${cell.pressed}" with nothing selected`);
   }
   for (let row = 0; row < 3; row++) {
@@ -153,12 +158,14 @@ async function checkAlignmentGrid(ctx, width, meta) {
   }
 
   if (empty.span) {
-    const { input, wrapper, alignmentWrapper } = empty.span;
-    if (Math.abs(wrapper.width - alignmentWrapper.width) > 1 || Math.abs(input.width - wrapper.width) > 1) {
-      fail(`the Gender field is ${Math.round(input.width)} px wide in a ${Math.round(wrapper.width)} px column, expected the card width (${Math.round(alignmentWrapper.width)} px)`);
+    const { input, card } = empty.span;
+    const gridTop = Math.min(...empty.cells.map((c) => c.top));
+    if (Math.abs(input.width - card.contentWidth) > 1) {
+      fail(`the Gender field is ${Math.round(input.width)} px wide, expected the card's content width (${Math.round(card.contentWidth)} px)`);
     }
+    if (input.bottom > gridTop + 1) fail(`the Gender field ends ${Math.round(input.bottom - gridTop)} px below the top of the grid, expected it above the grid`);
   } else {
-    fail("the Journal tab has no Gender field next to an Alignment label");
+    fail("the Journal tab has no Gender field in the identity card");
   }
   await shot("empty");
 
@@ -188,18 +195,26 @@ async function checkAlignmentGrid(ctx, width, meta) {
     fail('after tapping "Chaotic Neutral" the grid does not show it alone');
   }
   for (const text of textViolations(changed, "Chaotic Neutral")) fail(`the grid shows "${text}" beside the codes`);
+  for (const message of smallCellMessages(changed.cells, 'with "Chaotic Neutral" selected')) fail(message);
+  const identityCard = await page.locator('[data-testid="alignment-grid"]').evaluateHandle((el) => el.parentElement.parentElement);
+  for (const violation of await page.evaluate(findLayoutViolations, identityCard)) {
+    fail(`with "Chaotic Neutral" selected, the identity card: ${violation}`);
+  }
   await shot("longest");
+
+  // A tap in the gap just right of the cells, inside the grid's row, changes nothing.
+  const cellsRight = Math.max(...changed.cells.map((c) => c.right));
+  const cellsTop = Math.min(...changed.cells.map((c) => c.top));
+  const cellsBottom = Math.max(...changed.cells.map((c) => c.bottom));
+  await page.mouse.click(cellsRight + 6, (cellsTop + cellsBottom) / 2);
+  await page.waitForTimeout(150);
+  if ((await stored()) !== "Chaotic Neutral") fail(`tapping beside the grid stored "${await stored()}", expected "Chaotic Neutral" kept`);
 
   await tapCell(page, "Chaotic Neutral");
   if ((await stored()) !== "") fail(`tapping the selected cell again stored "${await stored()}", expected nothing`);
   const cleared = await readDom(page);
   for (const text of textViolations(cleared, undefined)) fail(`the grid shows "${text}" after clearing`);
   if (cleared.leaves.length > 0 || cleared.cells.some((c) => c.pressed === "true")) fail("tapping the selected cell again did not clear the selection");
-
-  const gridBox = cleared.gridBox;
-  await page.mouse.click(gridBox.right + 24, (gridBox.top + gridBox.bottom) / 2);
-  await page.waitForTimeout(150);
-  if ((await stored()) !== "") fail(`tapping beside the grid stored "${await stored()}"`);
 
   await restoreSeededCharacter(page, CHARACTER_ID);
   await gotoApp(page, `${BASE}${JOURNAL_ROUTE}`);
@@ -267,10 +282,6 @@ async function checkCreationAlignment(ctx, width, meta) {
     }
   };
   const stored = async () => (await readStoredCharacter(page, REVIEW_DRAFT_ID))?.alignment ?? "";
-  const tapName = async (name) => {
-    await page.getByRole("button", { name, exact: true }).click();
-    await page.waitForTimeout(150);
-  };
   const shownNames = () =>
     page.evaluate(
       (names) =>
@@ -298,21 +309,26 @@ async function checkCreationAlignment(ctx, width, meta) {
     return failures;
   }
 
-  await tapName("Lawful Good");
+  await tapCell(page, "Lawful Good");
   if ((await stored()) !== "Lawful Good") fail(`tapping "Lawful Good" on Details stored "${await stored()}"`);
   await maybeShot(page, join(SHOTS, `CreationAlignment-${width}.png`), meta);
   if (JSON.stringify(await shownNames()) !== JSON.stringify(["Lawful Good"])) fail(`after "Lawful Good" the grid shows ${(await shownNames()).join(", ") || "nothing"}`);
 
-  await tapName("Chaotic Neutral");
+  await tapCell(page, "Chaotic Neutral");
   if ((await stored()) !== "Chaotic Neutral") fail(`changing to "Chaotic Neutral" stored "${await stored()}"`);
   if (JSON.stringify(await shownNames()) !== JSON.stringify(["Chaotic Neutral"])) fail(`after the change the grid shows ${(await shownNames()).join(", ") || "nothing"}`);
+  const details = await page.evaluate(readAlignmentDom, NAMES);
+  for (const message of smallCellMessages(details.cells, 'Details with "Chaotic Neutral" selected')) fail(message);
+  for (const violation of await page.evaluate(findLayoutViolations, null)) {
+    fail(`Details with "Chaotic Neutral" selected: ${violation}`);
+  }
 
   await tapFlowButton("Continue");
   if (!(await waitForVisibleText(page, "Create character"))) fail("Continue did not move to Review");
   if (!(await waitForVisibleText(page, "Chaotic Neutral"))) fail('Review does not show the picked "Chaotic Neutral"');
 
   await gotoApp(page, `${BASE}${DETAILS_ROUTE}`);
-  await tapName("Chaotic Neutral");
+  await tapCell(page, "Chaotic Neutral");
   if ((await stored()) !== "") fail(`tapping the selected cell on Details stored "${await stored()}", expected nothing`);
   if ((await shownNames()).length > 0) fail("the grid still shows a name after the selected cell was tapped again");
   await tapFlowButton("Continue");
@@ -320,7 +336,7 @@ async function checkCreationAlignment(ctx, width, meta) {
   if ((await shownNames()).length > 0) fail("Review shows an alignment name after the choice was cleared");
 
   await gotoApp(page, `${BASE}${DETAILS_ROUTE}`);
-  await tapName("Lawful Good");
+  await tapCell(page, "Lawful Good");
   await tapFlowButton("Continue");
   await tapFlowButton("Create character");
   await page.waitForURL(/\/character\//, { timeout: 10000 }).catch(() => fail("Create character did not open the finished sheet"));
