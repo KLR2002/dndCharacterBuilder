@@ -128,6 +128,15 @@ const RACE_CHECKS = (races: RaceData[]) => {
   }
 };
 
+test("the SRD Human's lore is its three sections, each once", () => {
+  const human = loadSrdCatalog<RaceData[]>("races").find((race) => race.name === "Human");
+  assert.ok(human, "the SRD Baseline has a Human");
+  assert.deepEqual(
+    raceLoreSections(human).map((s) => s.title),
+    ["Age", "Size", "Languages"],
+  );
+});
+
 test("every race of the SRD Baseline gives clean lore sections", () => {
   RACE_CHECKS(loadSrdCatalog<RaceData[]>("races"));
 });
