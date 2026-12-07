@@ -1,6 +1,7 @@
 # 05: Alignment grid in character creation
 
 **Status:** ready-for-agent
+**Landed:** 76310384, AC-10 verified at 320, 393, 768, 1280; red before the change; update-call mutation red. AC-13 awaits the Android pass.
 **Blocked by:** 04
 
 Spec: `.scratch/journal-polish/spec.md`.
