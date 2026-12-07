@@ -1,6 +1,7 @@
 # 01: Upload a portrait without a crop
 
 **Status:** ready-for-agent
+**Landed:** 3f6717d2, AC-2 verified: portrait layout check green at 320 and 1280, red with contain/stretch. AC-1 awaits the Android pass.
 **Blocked by:** None
 
 Spec: `.scratch/journal-polish/spec.md`.
