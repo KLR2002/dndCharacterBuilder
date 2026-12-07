@@ -118,6 +118,7 @@ Spec checkpoint ("1 - yes, 2 - we should work on them so user sees nice table an
 - One grid component, used by both `JournalTab.tsx` and `DetailsStep.tsx`.
 - Lore section bodies are drawn by the shared description component (`src/components/ui/FormattedDescription.tsx`); no second table renderer. A change to its tables also applies to the detail and Wild Shape dialogs.
 - Lore sections and their icon names move to a pure module `src/rules/raceLore.ts` that takes a race's description and traits and reads no catalog. The description is the primary text; a trait is appended only when the description has no section of that title.
+- The picker runs at quality 1, so Android copies the picked file unchanged.
 - `Character.alignment` stays a string. No migration, no storage version change.
 - No scraper or catalog data change. No new dependency (F-Droid).
 - No new on-screen help text.

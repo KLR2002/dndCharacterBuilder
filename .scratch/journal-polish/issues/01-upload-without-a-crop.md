@@ -28,5 +28,5 @@ Picking a portrait with Upload Art keeps the picture as it is: Android shows no 
 
 ## Constraints
 
-- The picker's `quality` setting stays. No editing, rotating or storage change for the file.
+- The picker runs at quality 1, so Android copies the picked file unchanged (below 1 it re-encodes it and drops WebP transparency). No editing, rotating or storage change for the file.
 - No new dependency.
