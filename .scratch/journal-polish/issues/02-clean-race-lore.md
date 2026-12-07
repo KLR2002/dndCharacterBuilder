@@ -1,6 +1,7 @@
 # 02: Clean race lore
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** e54de74c, check:all and check:live green; race lore layout check green at 320, 393, 768, 1280, red on the old parser; trait-filter mutation red.
 **Blocked by:** None
 
 Spec: `.scratch/journal-polish/spec.md`.
@@ -19,7 +20,7 @@ The Journal tab's Lore & Biology card shows each of the race's sections once, wi
 
 ## Acceptance Criteria
 
-- [ ] AC-3 to AC-7 as written in the spec.
+- [x] AC-3 to AC-7 as written in the spec.
 
 ## Verification
 
