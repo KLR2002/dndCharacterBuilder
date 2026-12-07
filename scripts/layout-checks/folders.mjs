@@ -1538,6 +1538,96 @@ async function checkUncategorizedDropAfterAutoScroll(ctx, width, meta) {
   return failures;
 }
 
+// Runs in the browser. The first Home entry whose rectangle lies inside the list viewport `view`, or null.
+function rowInsideList(view) {
+  const entry = [...document.querySelectorAll('[data-testid^="home-entry-"]')].find((e) => {
+    if (e.getClientRects().length === 0) return false;
+    const r = e.getBoundingClientRect();
+    return r.top >= view.top + 8 && r.bottom <= view.bottom - 8;
+  });
+  if (!entry) return null;
+  const r = entry.getBoundingClientRect();
+  return { id: entry.dataset.testid.slice("home-entry-".length), x: r.x, y: r.y, width: r.width, height: r.height };
+}
+
+// The touch pointer of the run's contexts: a swipe up on a character row scrolls the Home list and picks nothing up,
+// and a hold of TOUCH_HOLD_MS on a row without a move picks it up (the Uncategorized zone mounts). Touches go over
+// CDP; the release of the hold is a release without a move, so the character stays where it was.
+const TOUCH_SWIPE_PX = 200;
+const TOUCH_HOLD_MS = 600;
+
+async function checkFolderTouchScroll(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder touch]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  await restoreSeededCharacter(page, BO_ID);
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  const shown = await page.locator(`[data-testid="${TRIPS_HEADER}"]:visible`).waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false);
+  if (!shown) {
+    fail(`the home list shows no "Trips" header`);
+    await closePage(page);
+    return failures;
+  }
+  await settle(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+
+  const view = await page.evaluate(listViewport);
+  const row = view ? await page.evaluate(rowInsideList, view) : null;
+  const before = await page.evaluate(listScrollTop);
+  if (!row || before === null) {
+    fail("the home list has no character row to swipe on, or no scrollable list");
+    await closePage(page);
+    return failures;
+  }
+  const holderBefore = await page.evaluate(holdingHeaderOf, row.id);
+
+  // A swipe up from the row: the list scrolls, and the row's character stays in its folder.
+  const from = { x: row.x + row.width / 2, y: row.y + row.height / 2 };
+  await touch("touchStart", [from]);
+  for (let i = 1; i <= 12; i++) {
+    await touch("touchMove", [{ x: from.x, y: from.y - (TOUCH_SWIPE_PX * i) / 12 }]);
+    await page.waitForTimeout(16);
+  }
+  await touch("touchEnd", []);
+  const after = await pollProbe(page, listScrollTop, null, (offset) => offset !== null && before !== null && offset > before);
+  if (after === null || after <= before) fail(`the home list did not scroll under a touch swipe (offset ${before} to ${after})`);
+  if ((await page.evaluate(renderedRect, UNCATEGORIZED_ZONE)) !== null) fail("a touch swipe picked a character up: the Uncategorized zone shows");
+  if ((await page.evaluate(holdingHeaderOf, row.id)) !== holderBefore) fail(`a touch swipe moved "${row.id}" to another folder`);
+  await maybeShot(page, join(SHOTS, `FolderTouchSwipe-${width}.png`), meta);
+
+  // A hold on a row that is still inside the list: the drag begins, and a release without a move changes nothing.
+  const held = await page.evaluate(rowInsideList, view);
+  if (!held) {
+    fail("no character row is inside the list to hold after the swipe");
+  } else {
+    const heldBefore = await page.evaluate(holdingHeaderOf, held.id);
+    const at = { x: held.x + held.width / 2, y: held.y + held.height / 2 };
+    await touch("touchStart", [at]);
+    await page.waitForTimeout(TOUCH_HOLD_MS);
+    if (!(await dragBegun(page))) fail(`a hold of ${TOUCH_HOLD_MS} ms on a character row did not begin a drag`);
+    await maybeShot(page, join(SHOTS, `FolderTouchHold-${width}.png`), meta);
+    await touch("touchEnd", []);
+    await settle(page);
+    if ((await page.evaluate(holdingHeaderOf, held.id)) !== heldBefore) fail(`a release without a move changed the folder of "${held.id}"`);
+  }
+
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
@@ -1554,4 +1644,5 @@ export const checks = [
   { name: "Drag hover expands a collapsed folder", run: checkFolderHoverExpand },
   { name: "Drag near the list edge autoscrolls the folder list", run: checkFolderAutoScroll },
   { name: "Folder drop on the pinned Uncategorized zone after autoscroll", run: checkUncategorizedDropAfterAutoScroll },
+  { name: "Folder list touch swipe scrolls and a touch hold picks up", run: checkFolderTouchScroll },
 ];
