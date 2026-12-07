@@ -460,9 +460,11 @@ test("moveFolder rejects a folder into itself or into its subtree at any depth, 
 test("moveFolder into a clashing place names the clash", { timeout: 3000 }, async () => {
   const h = await providerHarness();
   const { trips, misc } = await seedMovableFolders(h);
+  const before = h.kv.get("@dnd5e_folders");
   const rejected = assert.rejects(h.value.moveFolder(trips.id, misc.id), { message: "A folder with this name is already here." });
   h.render();
   await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
 });
 
 test("renameFolder on a missing folder rejects with Folder not found. and leaves storage unchanged", { timeout: 3000 }, async () => {
@@ -641,6 +643,7 @@ test("a failed folder save rejects deleteFolder and leaves the character and the
   await renderUntil(h, h.value.moveCharacterToFolder("aria", camp.id));
   const foldersBefore = h.kv.get("@dnd5e_folders");
 
+  // The in-memory folders are not asserted here: the provider keeps the unsaved change and retries it on the next save.
   const set = h.kv.set.bind(h.kv);
   h.kv.set = (key: string, value: string) => {
     if (key === "@dnd5e_folders") throw new Error("disk full");
