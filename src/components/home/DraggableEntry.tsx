@@ -23,7 +23,11 @@ export function DraggableEntry({ item, preview, drag, children }: DraggableEntry
   pan
     .onStart(e => drag.start(item, preview, e.absoluteX, e.absoluteY))
     .onUpdate(e => drag.move(e.absoluteX, e.absoluteY))
-    .onEnd(e => drag.finish(e.absoluteX, e.absoluteY))
+    // `success` is false when the gesture failed or was cancelled while active: that is not a release over a target.
+    .onEnd((e, success) => {
+      if (success) drag.finish(e.absoluteX, e.absoluteY);
+      else drag.cancel();
+    })
     .onFinalize(() => drag.cancel());
 
   return (
