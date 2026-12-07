@@ -3,9 +3,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "../../context/ThemeContext";
 import { ALIGNMENT_GRID, alignmentAfterTap, selectedAlignment } from "../../rules/alignment";
 
-const COLUMN_TITLES = ["Lawful", "Neutral", "Chaotic"];
-const ROW_TITLES = ["Good", "Neutral", "Evil"];
-
 export function AlignmentGrid({ value, onChange }: { value: string | undefined; onChange: (next: string) => void }) {
   const { theme } = useAppTheme();
   const selected = selectedAlignment(value);
@@ -13,17 +10,8 @@ export function AlignmentGrid({ value, onChange }: { value: string | undefined; 
   return (
     <View testID="alignment-grid" style={styles.root}>
       <View style={styles.grid}>
-        <View style={styles.axisRow}>
-          <View style={styles.rowTitleSlot} />
-          {COLUMN_TITLES.map((title) => (
-            <Text key={title} style={[styles.axisText, { color: theme.textMuted }]}>
-              {title}
-            </Text>
-          ))}
-        </View>
-        {ALIGNMENT_GRID.map((row, r) => (
-          <View key={ROW_TITLES[r]} style={styles.cellRow}>
-            <Text style={[styles.rowTitle, { color: theme.textMuted }]}>{ROW_TITLES[r]}</Text>
+        {ALIGNMENT_GRID.map((row) => (
+          <View key={row[0].name} style={styles.cellRow}>
             {row.map((cell) => {
               const isSelected = selected === cell.name;
               return (
@@ -42,11 +30,7 @@ export function AlignmentGrid({ value, onChange }: { value: string | undefined; 
                     },
                   ]}
                 >
-                  <Text
-                    style={[styles.code, { color: isSelected ? theme.text : theme.textSecondary }]}
-                  >
-                    {cell.code}
-                  </Text>
+                  <Text style={[styles.code, { color: isSelected ? theme.text : theme.textSecondary }]}>{cell.code}</Text>
                 </Pressable>
               );
             })}
@@ -67,36 +51,11 @@ const styles = StyleSheet.create({
   grid: {
     gap: 4,
   },
-  axisRow: {
-    flexDirection: "row",
-    gap: 4,
-  },
-  rowTitleSlot: {
-    minWidth: 44,
-  },
-  axisText: {
-    flex: 1,
-    minWidth: 44,
-    fontSize: 11,
-    fontWeight: "600",
-    textAlign: "center",
-    includeFontPadding: false,
-  },
   cellRow: {
     flexDirection: "row",
-    alignItems: "center",
     gap: 4,
   },
-  rowTitle: {
-    minWidth: 44,
-    fontSize: 11,
-    fontWeight: "600",
-    textAlign: "right",
-    paddingRight: 2,
-    includeFontPadding: false,
-  },
   cell: {
-    flex: 1,
     minWidth: 44,
     minHeight: 44,
     borderRadius: 8,

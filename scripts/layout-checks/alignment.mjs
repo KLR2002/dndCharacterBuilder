@@ -40,6 +40,11 @@ function readAlignmentDom(names) {
   const gridBox = grid && visible(grid) ? box(grid) : null;
   const hasOtherText = (needle) =>
     [...document.querySelectorAll("*")].some((el) => el.children.length === 0 && visible(el) && el.textContent.trim() === needle);
+  const gridTexts = grid
+    ? [...grid.querySelectorAll("*")]
+        .filter((el) => el.children.length === 0 && visible(el) && el.textContent.trim() !== "")
+        .map((el) => el.textContent.trim())
+    : [];
   const genderInput = document.querySelector('input[placeholder="e.g. Female / Male / Non-binary"]');
   const alignmentLabel = [...document.querySelectorAll("*")].find(
     (el) => el.children.length === 0 && visible(el) && el.textContent.trim() === "Alignment",
@@ -56,6 +61,7 @@ function readAlignmentDom(names) {
     cells,
     leaves,
     gridBox,
+    gridTexts,
     span,
     oldTextField: document.querySelectorAll('input[placeholder="e.g. Chaotic Good"]').length,
     unalignedText: hasOtherText("Unaligned"),
@@ -64,6 +70,12 @@ function readAlignmentDom(names) {
 
 async function readDom(page) {
   return page.evaluate(readAlignmentDom, NAMES);
+}
+
+// The grid shows the nine codes and, with a selection, its full name; any other text (a heading) is a violation.
+function textViolations(dom, selected) {
+  const allowed = new Set([...CODES, ...(selected ? [selected] : [])]);
+  return [...new Set(dom.gridTexts.filter((text) => !allowed.has(text)))];
 }
 
 // Writes the character's alignment into storage and loads the route with it. A check uses this, not
@@ -111,6 +123,7 @@ async function checkAlignmentGrid(ctx, width, meta) {
 
   const empty = await readDom(page);
   if (empty.oldTextField > 0) fail("the Journal tab still has the alignment text field");
+  for (const text of textViolations(empty, undefined)) fail(`the grid shows "${text}", expected only the nine codes`);
   if (empty.unalignedText) fail('the Journal tab shows "Unaligned"');
   if (empty.leaves.length > 0) fail(`the Journal tab shows alignment text with nothing selected: ${empty.leaves.map((l) => l.text).join(", ")}`);
   if (!empty.gridBox) {
@@ -151,6 +164,7 @@ async function checkAlignmentGrid(ctx, width, meta) {
   await tapCell(page, "Lawful Good");
   if ((await stored()) !== "Lawful Good") fail(`tapping "Lawful Good" stored "${await stored()}"`);
   const picked = await readDom(page);
+  for (const text of textViolations(picked, "Lawful Good")) fail(`the grid shows "${text}" beside the codes`);
   const pressed = picked.cells.filter((c) => c.pressed === "true").map((c) => c.label);
   if (JSON.stringify(pressed) !== JSON.stringify(["Lawful Good"])) fail(`aria-pressed is true on ${pressed.join(", ") || "no cell"}, expected "Lawful Good"`);
   const rightOfGrid = picked.leaves.find((l) => l.text === "Lawful Good");
@@ -166,16 +180,19 @@ async function checkAlignmentGrid(ctx, width, meta) {
     fail("the selected alignment is not shown after a reload");
   }
 
-  await tapCell(page, "Chaotic Evil");
-  if ((await stored()) !== "Chaotic Evil") fail(`changing to "Chaotic Evil" stored "${await stored()}"`);
+  await tapCell(page, "Chaotic Neutral");
+  if ((await stored()) !== "Chaotic Neutral") fail(`changing to "Chaotic Neutral" stored "${await stored()}"`);
   const changed = await readDom(page);
-  if (changed.leaves.some((l) => l.text === "Lawful Good") || !changed.leaves.some((l) => l.text === "Chaotic Evil")) {
-    fail('after tapping "Chaotic Evil" the grid does not show it alone');
+  if (changed.leaves.some((l) => l.text === "Lawful Good") || !changed.leaves.some((l) => l.text === "Chaotic Neutral")) {
+    fail('after tapping "Chaotic Neutral" the grid does not show it alone');
   }
+  for (const text of textViolations(changed, "Chaotic Neutral")) fail(`the grid shows "${text}" beside the codes`);
+  await shot("longest");
 
-  await tapCell(page, "Chaotic Evil");
+  await tapCell(page, "Chaotic Neutral");
   if ((await stored()) !== "") fail(`tapping the selected cell again stored "${await stored()}", expected nothing`);
   const cleared = await readDom(page);
+  for (const text of textViolations(cleared, undefined)) fail(`the grid shows "${text}" after clearing`);
   if (cleared.leaves.length > 0 || cleared.cells.some((c) => c.pressed === "true")) fail("tapping the selected cell again did not clear the selection");
 
   const gridBox = cleared.gridBox;
