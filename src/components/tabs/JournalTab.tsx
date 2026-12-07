@@ -18,6 +18,7 @@ import { loreIconName, raceLoreSections } from "../../rules/raceLore";
 import { AlignmentGrid } from "../ui/AlignmentGrid";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { FormattedDescription } from "../ui/FormattedDescription";
 import { Modal } from "../ui/Modal";
 
 export const JournalTab: React.FC = () => {
@@ -267,9 +268,7 @@ export const JournalTab: React.FC = () => {
                   {sec.title}
                 </Text>
               </View>
-              <Text style={{ color: theme.textSecondary, fontSize: 12, lineHeight: 18 }}>
-                {sec.content.replace(/\*\*/g, "").replace(/^#+\s+/gm, "")}
-              </Text>
+              <FormattedDescription content={sec.content} compact />
             </View>
           ))}
           {!loreExpanded && loreSections.length > 3 && (

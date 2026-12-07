@@ -4,12 +4,31 @@ import { useAppTheme } from "../../context/ThemeContext";
 
 interface FormattedDescriptionProps {
   content: string;
+  /** Lore-card size: 12 / 18 text in the secondary colour instead of 13 / 20. */
+  compact?: boolean;
 }
 
 type Block =
-  | { type: "table"; headers: string[]; rows: string[][] }
+  | { type: "table"; headers: string[]; rows: string[][]; widths: number[] }
   | { type: "heading"; level: number; text: string }
   | { type: "paragraph"; text: string };
+
+// Column widths come from the text alone, so web and Android draw the same table. Table text is 12 px; a character
+// averages about 6.5 px, and a cell adds 12 px of padding on each side.
+const CELL_CHAR_WIDTH = 6.5;
+const CELL_PADDING = 24;
+const COLUMN_MIN_WIDTH = 72;
+const COLUMN_MAX_WIDTH = 180;
+
+/** One width per column, shared by the header and every row; a longer cell wraps inside its column. */
+function columnWidths(headers: string[], rows: string[][]): number[] {
+  const count = Math.max(headers.length, ...rows.map((row) => row.length));
+  return Array.from({ length: count }, (_, column) => {
+    const longest = Math.max(headers[column]?.length ?? 0, ...rows.map((row) => row[column]?.length ?? 0));
+    const width = Math.ceil(longest * CELL_CHAR_WIDTH + CELL_PADDING);
+    return Math.min(COLUMN_MAX_WIDTH, Math.max(COLUMN_MIN_WIDTH, width));
+  });
+}
 
 function parseMarkdownBlocks(rawText: string): Block[] {
   if (!rawText) return [];
@@ -32,6 +51,7 @@ function parseMarkdownBlocks(rawText: string): Block[] {
         type: "table",
         headers: currentTable.headers,
         rows: currentTable.rows,
+        widths: columnWidths(currentTable.headers, currentTable.rows),
       });
       currentTable = null;
     }
@@ -105,8 +125,11 @@ function parseMarkdownBlocks(rawText: string): Block[] {
   return blocks;
 }
 
-/** Renders bold segments (**text**) within paragraph */
-function renderInlineFormattedText(text: string, baseColor: string, accentColor: string) {
+/**
+ * Renders bold segments (**text**) within a paragraph. Without a base colour the plain segments are bare strings,
+ * so they inherit the paragraph's own colour and no nested text element is laid out.
+ */
+function renderInlineFormattedText(text: string, baseColor: string | undefined, accentColor: string) {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) {
@@ -117,6 +140,7 @@ function renderInlineFormattedText(text: string, baseColor: string, accentColor:
         </Text>
       );
     }
+    if (baseColor === undefined) return part;
     return (
       <Text key={index} style={{ color: baseColor }}>
         {part}
@@ -125,7 +149,7 @@ function renderInlineFormattedText(text: string, baseColor: string, accentColor:
   });
 }
 
-export const FormattedDescription: React.FC<FormattedDescriptionProps> = ({ content }) => {
+export const FormattedDescription: React.FC<FormattedDescriptionProps> = ({ content, compact = false }) => {
   const { theme } = useAppTheme();
   const blocks = React.useMemo(() => parseMarkdownBlocks(content), [content]);
 
@@ -153,8 +177,8 @@ export const FormattedDescription: React.FC<FormattedDescriptionProps> = ({ cont
 
         if (block.type === "paragraph") {
           return (
-            <Text key={idx} style={[styles.paragraph, { color: theme.textSecondary }]}>
-              {renderInlineFormattedText(block.text, theme.text, theme.accentHover)}
+            <Text key={idx} style={[compact ? styles.paragraphCompact : styles.paragraph, { color: theme.textSecondary }]}>
+              {renderInlineFormattedText(block.text, compact ? undefined : theme.text, theme.accentHover)}
             </Text>
           );
         }
@@ -185,7 +209,7 @@ export const FormattedDescription: React.FC<FormattedDescriptionProps> = ({ cont
                       ]}
                     >
                       {block.headers.map((h, hIdx) => (
-                        <View key={hIdx} style={[styles.tableCell, { borderRightColor: theme.borderLight }]}>
+                        <View key={hIdx} style={[styles.tableCell, { width: block.widths[hIdx], borderRightColor: theme.borderLight }]}>
                           <Text style={[styles.tableHeaderText, { color: theme.accentHover }]}>{h}</Text>
                         </View>
                       ))}
@@ -207,7 +231,7 @@ export const FormattedDescription: React.FC<FormattedDescriptionProps> = ({ cont
                         ]}
                       >
                         {row.map((cell, cIdx) => (
-                          <View key={cIdx} style={[styles.tableCell, { borderRightColor: theme.borderLight }]}>
+                          <View key={cIdx} style={[styles.tableCell, { width: block.widths[cIdx], borderRightColor: theme.borderLight }]}>
                             <Text style={[styles.tableCellText, { color: theme.text }]}>{cell}</Text>
                           </View>
                         ))}
@@ -239,6 +263,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 20,
   },
+  paragraphCompact: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
   tableWrapper: {
     marginVertical: 6,
   },
@@ -257,7 +285,6 @@ const styles = StyleSheet.create({
   tableCell: {
     paddingVertical: 8,
     paddingHorizontal: 12,
-    minWidth: 80,
     justifyContent: "center",
     borderRightWidth: StyleSheet.hairlineWidth,
   },
