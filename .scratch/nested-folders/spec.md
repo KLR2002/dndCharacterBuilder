@@ -253,3 +253,6 @@ Reordering by drag, haptics, folder colours or icons, multi-select, undo, deleti
 
 - The native drag (hold versus scroll inside a `ScrollView`, drop-target hit testing, auto-scroll) is the riskiest piece and is only provable on the emulator. The drag tickets run early and each proves its path on Android before the next builds on it. Owner: ticket slicing.
 - A hidden dependency between the new folder check and the shared seed shows only in the full layout suite at the gate.
+- Touch browsers (a phone or tablet web build): a coarse pointer uses the hold gesture with `touch-action: pan-y`, so a vertical swipe on a row scrolls the list; after a hold the browser takes over a VERTICAL move (the drag is cancelled with no drop), so only a horizontal touch drag works there. The Move dialog is the route on touch browsers; the Android app is unaffected. Accepted over an unscrollable list.
+- Creating a subfolder while a search is active expands its parent and so writes the parent's saved collapsed state; "New subfolder expands the parent" wins over "search leaves saved state alone" for that one case.
+- `deleteFolder` saves the folders first and the characters second; if the second save fails, the moved characters still name the deleted folder and read as Uncategorized (nothing is lost, they are not filed in the parent).
