@@ -393,10 +393,17 @@ async function checkHomeLayout(ctx, width, meta) {
     if (entry.isDraft && entry.hasLvl) fail(`home entry ${i} is a draft but carries a Lvl badge`);
   }
   if (width < 768) {
-    const first = layout.entries[0];
+    // The list ends with the uncategorized rows, which set the reference column. Entries inside folders
+    // are indented to its right by at most MAX_FOLDER_INDENT, and an indented entry is narrower by its indent.
+    const MAX_FOLDER_INDENT = 48;
+    const reference = layout.entries.at(-1)?.left ?? 0;
+    const inColumn = (entry) => Math.abs(entry.left - reference) <= 2;
+    const columnCount = layout.entries.filter(inColumn).length;
+    if (columnCount < 10) fail(`only ${columnCount} home entries share the list's left column, expected at least 10 uncategorized rows`);
     for (const [i, entry] of layout.entries.entries()) {
-      if (Math.abs(entry.left - first.left) > 2) fail(`home entry ${i} is not in the single list column (left ${Math.round(entry.left)} vs ${Math.round(first.left)})`);
-      if (entry.width < (layout.vw - 32) * 0.75) fail(`home entry ${i} is only ${Math.round(entry.width)}px wide, not a full-width list row`);
+      const indent = entry.left - reference;
+      if (indent < -2 || indent > MAX_FOLDER_INDENT) fail(`home entry ${i} is not in the single list column (left ${Math.round(entry.left)} vs ${Math.round(reference)})`);
+      if (inColumn(entry) && entry.width < (layout.vw - 32) * 0.75) fail(`home entry ${i} is only ${Math.round(entry.width)}px wide, not a full-width list row`);
     }
   } else {
     const gridPair = layout.entries.some((a, i) =>
