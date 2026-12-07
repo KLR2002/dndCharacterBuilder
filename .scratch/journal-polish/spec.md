@@ -80,7 +80,7 @@ Spec checkpoint ("1 - yes, 2 - we should work on them so user sees nice table an
 ### AC-9: Grid on the Journal tab
 **Given** a finished character on the Journal tab
 **When** the player uses the alignment grid
-**Then** rows read Good, Neutral, Evil and columns Lawful, Neutral, Chaotic; the tapped cell is highlighted with its full name to the right and survives a reload; tapping it again clears both; tapping beside the grid changes nothing. Gender is full width above; there is no alignment text field and no pills.
+**Then** the cells are ordered in rows Good, Neutral, Evil and columns Lawful, Neutral, Chaotic, with no row or column headings; the tapped cell is highlighted with its full name to the right and survives a reload; tapping it again clears both; tapping beside the grid changes nothing. Gender is full width above; there is no alignment text field and no pills.
 
 ### AC-10: Grid in character creation
 **Given** a draft character on the Details step
