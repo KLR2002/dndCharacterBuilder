@@ -1,6 +1,7 @@
 # 04: Alignment grid on the Journal tab
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** a78c20e6, check:all green; alignment checks green at 320, 393, 768, 1280; unit tests red first; store-call and selected-state mutations red. Axis headings removed before merge (variant C has none).
 **Blocked by:** None
 
 Spec: `.scratch/journal-polish/spec.md`.
@@ -18,7 +19,7 @@ On the Journal tab, Gender is a full-width field and under it a compact 3x3 alig
 
 ## Acceptance Criteria
 
-- [ ] AC-8, 9, 11, 12 as written in the spec.
+- [x] AC-8, 9, 11, 12 as written in the spec.
 
 ## Verification
 
