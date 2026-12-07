@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dropTargetAt, type HeaderRect } from "../src/components/home/dropTarget.ts";
+import { dropTargetAt, type HeaderRect, shiftRects } from "../src/components/home/dropTarget.ts";
 
 const rect = (id: string, x: number, y: number, width: number, height: number): HeaderRect => ({ id, x, y, width, height });
 
@@ -33,4 +33,14 @@ test("with overlapping rectangles the one listed last wins, the header drawn on 
 
 test("no rectangles returns null", () => {
   assert.equal(dropTargetAt({ x: 0, y: 0 }, []), null);
+});
+
+test("shifting by a scroll delta moves the scrolled headers and leaves a pinned zone where it is", () => {
+  const rects = [rect("camp", 10, 100, 300, 40), rect("trips", 10, 160, 300, 40), rect("__uncategorized__", 10, 20, 300, 50)];
+  const shifted = shiftRects(rects, 30, ["__uncategorized__"]);
+  assert.deepEqual(shifted, [
+    rect("camp", 10, 70, 300, 40),
+    rect("trips", 10, 130, 300, 40),
+    rect("__uncategorized__", 10, 20, 300, 50),
+  ]);
 });

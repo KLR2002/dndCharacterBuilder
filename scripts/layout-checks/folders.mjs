@@ -1370,6 +1370,107 @@ async function checkFolderAutoScroll(ctx, width, meta) {
   return failures;
 }
 
+// Runs in the browser. The viewport of the Home list (the nearest scrollable ancestor of the search bar) with its
+// window edges and offset, or null.
+function listViewport() {
+  const bar = [...document.querySelectorAll('[data-testid="home-search-bar"]')].find((e) => e.getClientRects().length > 0);
+  for (let el = bar?.parentElement ?? null; el; el = el.parentElement) {
+    if (el.scrollHeight > el.clientHeight + 1 && /(auto|scroll|hidden)/.test(getComputedStyle(el).overflowY)) {
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, scrollTop: el.scrollTop };
+    }
+  }
+  return null;
+}
+
+// Polls a browser probe until `done` accepts its value, up to `timeout` ms. Returns the last value read.
+async function pollProbe(page, probe, arg, done, timeout = 3000) {
+  const end = Date.now() + timeout;
+  let value = await page.evaluate(probe, arg);
+  while (!done(value) && Date.now() < end) {
+    await page.waitForTimeout(100);
+    value = await page.evaluate(probe, arg);
+  }
+  return value;
+}
+
+// The Uncategorized zone is pinned over the list while a drag autoscrolls. "Bo" is held in a list scrolled down, the
+// pointer moves to the top edge until the list reaches its top, then it moves onto the zone and releases: "Bo" must
+// end in Uncategorized. Each scroll tick moves the list, so the zone's target rectangle must stay where it is drawn.
+async function checkUncategorizedDropAfterAutoScroll(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder uncategorized after scroll]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  await restoreSeededCharacter(page, BO_ID);
+  await gotoApp(page, `${BASE}/`);
+  await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+  await page.locator(`[data-testid="${TRIPS_HEADER}"]:visible`).waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
+  await settle(page);
+  if (!(await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID }))) {
+    fail(`"Bo" is not in "Trips" before the drag`);
+    await closePage(page);
+    return failures;
+  }
+
+  // Wheel the list down until the list is scrolled and "Bo" is on screen inside it.
+  const view = await page.evaluate(listViewport);
+  if (!view) {
+    fail(`the home list is not scrollable`);
+    await closePage(page);
+    return failures;
+  }
+  await page.mouse.move((view.left + view.right) / 2, (view.top + view.bottom) / 2);
+  let box = null;
+  let scrolled = null;
+  for (let i = 0; i < 8; i++) {
+    await page.mouse.wheel(0, 120);
+    await page.waitForTimeout(150);
+    box = await page.evaluate(renderedRect, `home-entry-${BO_ID}`);
+    scrolled = await page.evaluate(listViewport);
+    if (scrolled && scrolled.scrollTop > 0 && box && box.y >= scrolled.top && box.y + box.height <= scrolled.bottom) break;
+  }
+  if (!scrolled || scrolled.scrollTop <= 0 || !box || box.y < scrolled.top || box.y + box.height > scrolled.bottom) {
+    fail(`"Bo" cannot be held on screen with the list scrolled down (offset ${scrolled?.scrollTop ?? null})`);
+    await closePage(page);
+    return failures;
+  }
+
+  // Press "Bo" and move it past the drag threshold, then to the top edge of the list.
+  await page.mouse.move(box.x + 36, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 36, box.y + box.height / 2 + 10, { steps: 4 });
+  await page.waitForTimeout(150);
+  await page.mouse.move(box.x + 36, scrolled.top + 30, { steps: 12 });
+  const top = await pollProbe(page, listScrollTop, null, (offset) => offset === 0);
+  if (top !== 0) fail(`the list did not scroll to its top with the pointer at the top edge (offset ${top})`);
+
+  // The zone is pinned over the top of the list: the pointer moves onto it, then releases.
+  const zone = await centreOf(page, UNCATEGORIZED_ZONE);
+  if (!zone) {
+    fail(`the Uncategorized zone does not show during the drag`);
+  } else {
+    await page.mouse.move(zone.x, zone.y, { steps: 12 });
+    await page.waitForTimeout(150);
+  }
+  await page.mouse.up();
+  await settle(page);
+  if (!(await page.evaluate(renderedRect, `home-entry-${BO_ID}`))) fail(`"Bo" is not listed after the release`);
+  else if ((await page.evaluate(holdingHeaderOf, BO_ID)) !== null) fail(`"Bo" did not move to Uncategorized after the release on the zone`);
+
+  await gotoApp(page, `${BASE}/`);
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
@@ -1385,4 +1486,5 @@ export const checks = [
   { name: "Folder move dialog new folder row", run: checkNewFolderFromMove },
   { name: "Drag hover expands a collapsed folder", run: checkFolderHoverExpand },
   { name: "Drag near the list edge autoscrolls the folder list", run: checkFolderAutoScroll },
+  { name: "Folder drop on the pinned Uncategorized zone after autoscroll", run: checkUncategorizedDropAfterAutoScroll },
 ];

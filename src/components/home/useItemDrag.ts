@@ -2,7 +2,7 @@ import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useStat
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollView, View } from "react-native";
 import { useWindowDimensions } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
-import { dropTargetAt, type HeaderRect, UNCATEGORIZED_DROP_ID } from "./dropTarget";
+import { dropTargetAt, type HeaderRect, shiftRects, UNCATEGORIZED_DROP_ID } from "./dropTarget";
 import { AUTOSCROLL_EDGE_PX, AUTOSCROLL_STEP_PX, AUTOSCROLL_TICK_MS, autoScrollDirection, type HoverTimer, hoverStep } from "./dragMotion";
 
 const DROP_PRESS_WINDOW_MS = 300;
@@ -42,7 +42,8 @@ const clamp = (value: number, low: number, high: number) => Math.min(Math.max(va
 // Home's drag state. Pointers are window coordinates.
 //
 // Target rectangles (folder headers and the Uncategorized zone) are measured once the drag has rendered. They are then
-// kept in step with the list: each scroll event shifts them by the scroll delta, and a content size change (a folder
+// kept in step with the list: each scroll event shifts the scrolled headers by the scroll delta (the Uncategorized zone
+// is pinned over the list and does not move), and a content size change (a folder
 // expanded during the drag) measures them again. The pointer is held still while the list scrolls, so every tick
 // re-reads the target under the last pointer position.
 export function useItemDrag({ onDrop, isAllowed, collapsedFolderIds, onHoverExpand, list, listArea }: DragOptions) {
@@ -235,7 +236,7 @@ export function useItemDrag({ onDrop, isAllowed, collapsedFolderIds, onHoverExpa
       max: Math.max(0, contentSize.height - layoutMeasurement.height),
     };
     if (delta !== 0 && active.current) {
-      rects.current = rects.current.map(r => ({ ...r, y: r.y - delta }));
+      rects.current = shiftRects(rects.current, delta, [UNCATEGORIZED_DROP_ID]);
     }
   };
 
