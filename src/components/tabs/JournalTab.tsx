@@ -15,22 +15,10 @@ import { useCharacters } from "../../context/CharacterContext";
 import { useAppTheme } from "../../context/ThemeContext";
 import { currentCompendium } from "../../services/compendium";
 import { loreIconName, raceLoreSections } from "../../rules/raceLore";
+import { AlignmentGrid } from "../ui/AlignmentGrid";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Modal } from "../ui/Modal";
-
-const ALIGNMENT_OPTIONS = [
-  "Lawful Good",
-  "Neutral Good",
-  "Chaotic Good",
-  "Lawful Neutral",
-  "True Neutral",
-  "Chaotic Neutral",
-  "Lawful Evil",
-  "Neutral Evil",
-  "Chaotic Evil",
-  "Unaligned",
-];
 
 export const JournalTab: React.FC = () => {
   const sheetScrollPad = useSheetScrollContentPadding();
@@ -145,49 +133,24 @@ export const JournalTab: React.FC = () => {
           </View>
         </View>
 
-        {/* Identity Inputs (Gender & Alignment) */}
-        <View style={styles.identityInputsRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.fieldLabel}>Gender</Text>
-            <TextInput
-              style={[styles.input, { color: theme.text, backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}
-              value={currentCharacter.gender}
-              onChangeText={(t) => updateCharacter(currentCharacter.id, { gender: t })}
-              placeholder="e.g. Female / Male / Non-binary"
-              placeholderTextColor={theme.textMuted}
-            />
-          </View>
-
-          <View style={{ flex: 1 }}>
-            <Text style={styles.fieldLabel}>Alignment</Text>
-            <TextInput
-              style={[styles.input, { color: theme.text, backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}
-              value={currentCharacter.alignment}
-              onChangeText={(t) => updateCharacter(currentCharacter.id, { alignment: t })}
-              placeholder="e.g. Chaotic Good"
-              placeholderTextColor={theme.textMuted}
-            />
-          </View>
+        <View style={{ marginTop: 14 }}>
+          <Text style={styles.fieldLabel}>Gender</Text>
+          <TextInput
+            style={[styles.input, { color: theme.text, backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}
+            value={currentCharacter.gender}
+            onChangeText={(t) => updateCharacter(currentCharacter.id, { gender: t })}
+            placeholder="e.g. Female / Male / Non-binary"
+            placeholderTextColor={theme.textMuted}
+          />
         </View>
 
-        {/* Alignment Quick Pick Pills */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
-          {ALIGNMENT_OPTIONS.map((al) => (
-            <TouchableOpacity
-              key={al}
-              onPress={() => updateCharacter(currentCharacter.id, { alignment: al })}
-              style={[
-                styles.alignmentPill,
-                {
-                  backgroundColor: currentCharacter.alignment === al ? theme.accentGlow : theme.surfaceHighlight,
-                  borderColor: currentCharacter.alignment === al ? theme.accentHover : theme.border,
-                  borderWidth: 1,
-                },
-              ]}>
-              <Text style={{ color: currentCharacter.alignment === al ? theme.text : theme.textSecondary, fontSize: 11, fontWeight: "600" }}>{al}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <View style={{ marginTop: 14 }}>
+          <Text style={styles.fieldLabel}>Alignment</Text>
+          <AlignmentGrid
+            value={currentCharacter.alignment}
+            onChange={(next) => updateCharacter(currentCharacter.id, { alignment: next })}
+          />
+        </View>
       </Card>
 
       {/* Faction Card */}
@@ -503,11 +466,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginBottom: 10,
   },
-  identityInputsRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 14,
-  },
   sectionTitle: {
     fontSize: 14,
     fontWeight: "700",
@@ -531,11 +489,5 @@ const styles = StyleSheet.create({
     padding: 10,
     fontSize: 13,
     minHeight: 50,
-  },
-  alignmentPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    marginRight: 6,
   },
 });

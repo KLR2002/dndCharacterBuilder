@@ -1349,7 +1349,7 @@ function rolledCharacter(id, name, picks) {
 // A draft on the Review step with every step valid: Fighter 1 with its class skills and Fighting Style picked,
 // Human (Variant in integrated mode), Acolyte, a full standard array, starting gold, and a name. Confirming
 // Review finishes the character and opens its sheet.
-const REVIEW_DRAFT_ID = "char_reviewdraft";
+export const REVIEW_DRAFT_ID = "char_reviewdraft";
 function reviewDraftCharacter() {
   const standardArray = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
   const base = makeChar({
