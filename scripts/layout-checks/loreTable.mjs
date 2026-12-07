@@ -13,7 +13,8 @@ const TABLE_HEADER = "Dragon";
 const TABLE_COLUMNS = 3;
 const TABLE_ROWS = 11; // the header row and ten dragon types
 
-// Runs in the browser. Finds the table by its header cell, then reads each row's cells and where they start.
+// Runs in the browser. Finds the table by its header cell, then reads each row's cells and where they start, whether
+// the table fits its scroll container, and which words are drawn on more than one line.
 // The row element is the header cell's grandparent; its siblings are the other rows.
 function readLoreTable(header) {
   const card = document.querySelector('[data-testid="race-lore-card"]');
@@ -31,20 +32,27 @@ function readLoreTable(header) {
     scroller = scroller.parentElement;
   }
   const rows = [...table.children].map((row) => [...row.children].map((cell) => cell.getBoundingClientRect().left));
-  const cardRect = card.getBoundingClientRect();
-  const tableWidth = table.getBoundingClientRect().width;
-  let scrollable = null;
-  if (scroller && scroller !== card) {
-    const before = scroller.scrollLeft;
-    scroller.scrollLeft = before + 40;
-    scrollable = { scrollWidth: scroller.scrollWidth, clientWidth: scroller.clientWidth, moved: scroller.scrollLeft > before };
-    scroller.scrollLeft = before;
+
+  const brokenWords = [];
+  for (const row of table.children) {
+    for (const cell of row.children) {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (const match of node.textContent.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          if (range.getClientRects().length > 1) brokenWords.push(match[0]);
+        }
+      }
+    }
   }
+
+  const scrollable = scroller && scroller !== card ? { scrollWidth: scroller.scrollWidth, clientWidth: scroller.clientWidth } : null;
   return {
     cardText,
-    cardWidth: cardRect.width,
-    tableWidth,
     rows,
+    brokenWords,
     scrollable,
     pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   };
@@ -91,7 +99,7 @@ async function checkLoreTable(ctx, width, meta) {
         for (const bad of ["|", "---", "**"]) {
           if (lore.cardText.includes(bad)) fail(`the lore card shows "${bad}" as text`);
         }
-        if (lore.rows.length !== TABLE_ROWS) fail(`the table has ${lore.rows.length} rows, expected ${TABLE_ROWS} (header and nine)`);
+        if (lore.rows.length !== TABLE_ROWS) fail(`the table has ${lore.rows.length} rows, expected ${TABLE_ROWS} (header and ten)`);
         const header = lore.rows[0] ?? [];
         if (header.length !== TABLE_COLUMNS) fail(`the header row has ${header.length} cells, expected ${TABLE_COLUMNS}`);
         lore.rows.forEach((cells, r) => {
@@ -100,10 +108,9 @@ async function checkLoreTable(ctx, width, meta) {
             if (Math.abs(left - header[c]) > 1) fail(`table row ${r} column ${c + 1} starts at ${left.toFixed(1)}px, the header column at ${header[c].toFixed(1)}px`);
           });
         });
-        if (lore.tableWidth > lore.cardWidth) {
-          if (!lore.scrollable) fail("the table is wider than the card and has no horizontal scroll container");
-          else if (!lore.scrollable.moved || lore.scrollable.scrollWidth <= lore.scrollable.clientWidth) fail("the table is wider than the card but does not scroll sideways");
-        }
+        if (!lore.scrollable) fail("the table has no horizontal scroll container");
+        else if (lore.scrollable.scrollWidth > lore.scrollable.clientWidth) fail(`the table is ${lore.scrollable.scrollWidth - lore.scrollable.clientWidth}px wider than its card and scrolls sideways`);
+        for (const word of new Set(lore.brokenWords)) fail(`the word "${word}" is broken across lines`);
         if (lore.pageOverflow > 0) fail(`the page scrolls sideways by ${lore.pageOverflow}px`);
         await page.locator('[data-testid="race-lore-card"]').screenshot({ path: join(SHOTS, `RaceLoreTable-${width}.png`) });
       }

@@ -1,6 +1,7 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useAppTheme } from "../../context/ThemeContext";
+import { tableColumnWidths } from "../../rules/tableColumns";
 
 interface FormattedDescriptionProps {
   content: string;
@@ -9,26 +10,12 @@ interface FormattedDescriptionProps {
 }
 
 type Block =
-  | { type: "table"; headers: string[]; rows: string[][]; widths: number[] }
+  | { type: "table"; headers: string[]; rows: string[][] }
   | { type: "heading"; level: number; text: string }
   | { type: "paragraph"; text: string };
 
-// Column widths come from the text alone, so web and Android draw the same table. Table text is 12 px; a character
-// averages about 6.5 px, and a cell adds 12 px of padding on each side.
-const CELL_CHAR_WIDTH = 6.5;
-const CELL_PADDING = 24;
-const COLUMN_MIN_WIDTH = 72;
-const COLUMN_MAX_WIDTH = 180;
-
-/** One width per column, shared by the header and every row; a longer cell wraps inside its column. */
-function columnWidths(headers: string[], rows: string[][]): number[] {
-  const count = Math.max(headers.length, ...rows.map((row) => row.length));
-  return Array.from({ length: count }, (_, column) => {
-    const longest = Math.max(headers[column]?.length ?? 0, ...rows.map((row) => row[column]?.length ?? 0));
-    const width = Math.ceil(longest * CELL_CHAR_WIDTH + CELL_PADDING);
-    return Math.min(COLUMN_MAX_WIDTH, Math.max(COLUMN_MIN_WIDTH, width));
-  });
-}
+// The table's border is 1 px on each side, inside the width the cells share.
+const TABLE_BORDER_WIDTH = 2;
 
 function parseMarkdownBlocks(rawText: string): Block[] {
   if (!rawText) return [];
@@ -51,7 +38,6 @@ function parseMarkdownBlocks(rawText: string): Block[] {
         type: "table",
         headers: currentTable.headers,
         rows: currentTable.rows,
-        widths: columnWidths(currentTable.headers, currentTable.rows),
       });
       currentTable = null;
     }
@@ -129,7 +115,7 @@ function parseMarkdownBlocks(rawText: string): Block[] {
  * Renders bold segments (**text**) within a paragraph. Without a base colour the plain segments are bare strings,
  * so they inherit the paragraph's own colour and no nested text element is laid out.
  */
-function renderInlineFormattedText(text: string, baseColor: string | undefined, accentColor: string) {
+function renderInlineFormattedText(text: string, baseColor: string | undefined) {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) {
@@ -148,6 +134,79 @@ function renderInlineFormattedText(text: string, baseColor: string | undefined, 
     );
   });
 }
+
+/**
+ * A table whose columns take the width the card gives it: they wrap their text, and the table scrolls sideways only
+ * when even the longest words of its columns do not fit.
+ */
+const DescriptionTable: React.FC<{ headers: string[]; rows: string[][] }> = ({ headers, rows }) => {
+  const { theme } = useAppTheme();
+  const [available, setAvailable] = React.useState<number | undefined>(undefined);
+  const onLayout = (event: LayoutChangeEvent) => setAvailable(event.nativeEvent.layout.width);
+  const widths = React.useMemo(
+    () => tableColumnWidths(headers, rows, available === undefined ? undefined : available - TABLE_BORDER_WIDTH),
+    [headers, rows, available],
+  );
+
+  return (
+    <View style={styles.tableWrapper} onLayout={onLayout}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View
+          style={[
+            styles.tableContainer,
+            {
+              borderColor: theme.border,
+              backgroundColor: theme.surface,
+            },
+          ]}
+        >
+          {/* Table Header */}
+          {headers.length > 0 && (
+            <View
+              style={[
+                styles.tableRow,
+                styles.tableHeaderRow,
+                {
+                  backgroundColor: theme.surfaceHighlight,
+                  borderBottomColor: theme.border,
+                },
+              ]}
+            >
+              {headers.map((h, hIdx) => (
+                <View key={hIdx} style={[styles.tableCell, { width: widths[hIdx], borderRightColor: theme.borderLight }]}>
+                  <Text style={[styles.tableHeaderText, { color: theme.accentHover }]}>{h}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {/* Table Rows */}
+          {rows.map((row, rIdx) => {
+            const isEven = rIdx % 2 === 0;
+            return (
+              <View
+                key={rIdx}
+                style={[
+                  styles.tableRow,
+                  {
+                    backgroundColor: isEven ? theme.surface : theme.surfaceHighlight,
+                    borderBottomColor: rIdx === rows.length - 1 ? "transparent" : theme.borderLight,
+                  },
+                ]}
+              >
+                {row.map((cell, cIdx) => (
+                  <View key={cIdx} style={[styles.tableCell, { width: widths[cIdx], borderRightColor: theme.borderLight }]}>
+                    <Text style={[styles.tableCellText, { color: theme.text }]}>{cell}</Text>
+                  </View>
+                ))}
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
+    </View>
+  );
+};
 
 export const FormattedDescription: React.FC<FormattedDescriptionProps> = ({ content, compact = false }) => {
   const { theme } = useAppTheme();
@@ -178,70 +237,13 @@ export const FormattedDescription: React.FC<FormattedDescriptionProps> = ({ cont
         if (block.type === "paragraph") {
           return (
             <Text key={idx} style={[compact ? styles.paragraphCompact : styles.paragraph, { color: theme.textSecondary }]}>
-              {renderInlineFormattedText(block.text, compact ? undefined : theme.text, theme.accentHover)}
+              {renderInlineFormattedText(block.text, compact ? undefined : theme.text)}
             </Text>
           );
         }
 
         if (block.type === "table") {
-          return (
-            <View key={idx} style={styles.tableWrapper}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View
-                  style={[
-                    styles.tableContainer,
-                    {
-                      borderColor: theme.border,
-                      backgroundColor: theme.surface,
-                    },
-                  ]}
-                >
-                  {/* Table Header */}
-                  {block.headers.length > 0 && (
-                    <View
-                      style={[
-                        styles.tableRow,
-                        styles.tableHeaderRow,
-                        {
-                          backgroundColor: theme.surfaceHighlight,
-                          borderBottomColor: theme.border,
-                        },
-                      ]}
-                    >
-                      {block.headers.map((h, hIdx) => (
-                        <View key={hIdx} style={[styles.tableCell, { width: block.widths[hIdx], borderRightColor: theme.borderLight }]}>
-                          <Text style={[styles.tableHeaderText, { color: theme.accentHover }]}>{h}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
-
-                  {/* Table Rows */}
-                  {block.rows.map((row, rIdx) => {
-                    const isEven = rIdx % 2 === 0;
-                    return (
-                      <View
-                        key={rIdx}
-                        style={[
-                          styles.tableRow,
-                          {
-                            backgroundColor: isEven ? theme.surface : theme.surfaceHighlight,
-                            borderBottomColor: rIdx === block.rows.length - 1 ? "transparent" : theme.borderLight,
-                          },
-                        ]}
-                      >
-                        {row.map((cell, cIdx) => (
-                          <View key={cIdx} style={[styles.tableCell, { width: block.widths[cIdx], borderRightColor: theme.borderLight }]}>
-                            <Text style={[styles.tableCellText, { color: theme.text }]}>{cell}</Text>
-                          </View>
-                        ))}
-                      </View>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-            </View>
-          );
+          return <DescriptionTable key={idx} headers={block.headers} rows={block.rows} />;
         }
 
         return null;
@@ -284,7 +286,7 @@ const styles = StyleSheet.create({
   },
   tableCell: {
     paddingVertical: 8,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     justifyContent: "center",
     borderRightWidth: StyleSheet.hairlineWidth,
   },
