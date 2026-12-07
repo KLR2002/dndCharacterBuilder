@@ -4,6 +4,7 @@
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { seedBrowser } from "./app-driver.mjs";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const BASE = process.env.BASE ?? "http://localhost:8099";
@@ -188,6 +189,15 @@ export async function assertAbsentFor(shown, ms = 400) {
     if (Date.now() >= end) return true;
     await new Promise((done) => setTimeout(done, 100));
   }
+}
+
+// A browser context at `width` without touch, seeded as the runner seeds its per-width contexts (the same viewport,
+// device scale and seed). A check that needs a fine pointer (a mouse) on the page uses it, since the runner's contexts
+// are touch-emulated. The caller closes it.
+export async function newFinePointerContext(browser, width) {
+  const ctx = await browser.newContext({ viewport: { width, height: 851 }, deviceScaleFactor: DSF, hasTouch: false, isMobile: false });
+  await ctx.addInitScript(seedBrowser, ACTIVE_SEED);
+  return ctx;
 }
 
 // The stored Character by id, read from the browser's localStorage.

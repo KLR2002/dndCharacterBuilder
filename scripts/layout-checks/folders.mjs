@@ -3,7 +3,7 @@
 
 import { join } from "node:path";
 import { playStep } from "../lib/web-steps.mjs";
-import { BASE, SHOTS, buttonDisabled, closePage, gotoApp, maybeShot, restoreSeededCharacter, settle, settleDialog, shotFailed } from "../lib/layout-support.mjs";
+import { BASE, SHOTS, buttonDisabled, closePage, gotoApp, maybeShot, newFinePointerContext, restoreSeededCharacter, settle, settleDialog, shotFailed } from "../lib/layout-support.mjs";
 import { BREAKPOINTS } from "../../src/hooks/responsiveLayout.ts";
 
 // Runs in the browser. The count badge of the home folder section named `folder` (the digit beside the
@@ -1628,6 +1628,66 @@ async function checkFolderTouchScroll(ctx, width, meta) {
   return failures;
 }
 
+// A mouse press and a move with no hold: the fine pointer of a desktop browser picks a character up on a short move,
+// and a release on a folder header moves it there. The check runs in its own context without touch, so the page
+// reports a fine pointer; that context is closed at the end, and the run's touch contexts are not used.
+async function checkFolderDragWithMouse(ctx, width, meta) {
+  const fineCtx = await newFinePointerContext(ctx.browser(), width);
+  const page = await fineCtx.newPage();
+  const prefix = `[${width}px folder mouse drag]`;
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  try {
+    await gotoApp(page, `${BASE}/`);
+    await page.getByText(/5e Character Builder/).first().waitFor({ state: "visible", timeout: 10000 });
+    const fine = await page.evaluate(() => matchMedia("(pointer: fine)").matches);
+    if (!fine) {
+      fail(`this context does not report a fine pointer, so the mouse branch would not run`);
+      return failures;
+    }
+    const shown = await page.locator(`[data-testid="${CAMP_HEADER}"]:visible`).waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false);
+    if (!shown) {
+      fail(`the home list shows no "Camp" header`);
+      return failures;
+    }
+    await settle(page);
+    if (!(await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID }))) {
+      fail(`"Bo" is not in "Trips" before the drag`);
+      return failures;
+    }
+
+    const restBorder = await page.evaluate(headerBorder, CAMP_HEADER);
+    const box = await page.evaluate(renderedRect, `home-entry-${BO_ID}`);
+    const target = await centreOf(page, CAMP_HEADER);
+    await page.mouse.move(box.x + 36, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 12 });
+    if (!(await dragBegun(page))) {
+      fail("the drag did not begin");
+      return failures;
+    }
+    const hoverBorder = await pollProbe(page, headerBorder, CAMP_HEADER, (border) => border !== restBorder);
+    if (hoverBorder === restBorder) fail(`the "Camp" header is not highlighted while "Bo" is over it`);
+    await maybeShot(page, join(SHOTS, `FolderMouseDragHover-${width}.png`), meta);
+    await page.mouse.up();
+    await settle(page);
+    if (!(await page.evaluate(entryInsideFolder, { headerId: CAMP_HEADER, entryId: BO_ID }))) fail(`"Bo" is not listed under "Camp" after the mouse drop`);
+    if (await page.evaluate(entryInsideFolder, { headerId: TRIPS_HEADER, entryId: BO_ID })) fail(`"Bo" is still listed under "Trips" after the mouse drop`);
+    return failures;
+  } finally {
+    await closePage(page);
+    await fineCtx.close();
+  }
+}
+
 export const checks = [
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
@@ -1645,4 +1705,5 @@ export const checks = [
   { name: "Drag near the list edge autoscrolls the folder list", run: checkFolderAutoScroll },
   { name: "Folder drop on the pinned Uncategorized zone after autoscroll", run: checkUncategorizedDropAfterAutoScroll },
   { name: "Folder list touch swipe scrolls and a touch hold picks up", run: checkFolderTouchScroll },
+  { name: "Folder drag with a mouse press and move, no hold", run: checkFolderDragWithMouse },
 ];
