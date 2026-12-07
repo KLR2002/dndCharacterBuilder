@@ -38,5 +38,19 @@ test("a natural width is capped, but a single word longer than the cap keeps its
   const longWord = "w".repeat(40);
   assert.deepEqual(tableColumnWidths(["H"], [[longWord]], 1000), [40 * 8 + 16]);
   const longPhrase = Array.from({ length: 30 }, () => "word").join(" ");
-  assert.deepEqual(tableColumnWidths(["H"], [[longPhrase]], 1000), [180]);
+  assert.deepEqual(tableColumnWidths(["H"], [[longPhrase]], undefined), [180]);
+});
+
+test("a long-text column above the cap takes the spare width of a card, but never past its uncapped width", () => {
+  // "d10" column stays at its 40 px. The text column is capped at 180 px but its uncapped width is 1928 px.
+  const text = Array.from({ length: 40 }, () => "alpha").join(" ");
+  assert.deepEqual(tableColumnWidths(["d10", "Behavior"], [["1-5", text]], 700), [40, 660]);
+  assert.deepEqual(tableColumnWidths(["Aa", "Bb"], [["ab", "word ".repeat(29) + "word"]], 2000), [32, 1208]);
+});
+
+test("the font scale multiplies the character width and the cap but not the padding", () => {
+  assert.deepEqual(tableColumnWidths(["Aa"], [["xxxxxxxxxx"]], 1000, 1), [96]);
+  assert.deepEqual(tableColumnWidths(["Aa"], [["xxxxxxxxxx"]], 1000, 1.5), [136]);
+  const longPhrase = Array.from({ length: 30 }, () => "word").join(" ");
+  assert.deepEqual(tableColumnWidths(["H"], [[longPhrase]], undefined, 1.5), [270]);
 });

@@ -1,7 +1,7 @@
 import React from "react";
-import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { useAppTheme } from "../../context/ThemeContext";
-import { tableColumnWidths } from "../../rules/tableColumns";
+import { TABLE_CELL_PADDING, tableColumnWidths } from "../../rules/tableColumns";
 
 interface FormattedDescriptionProps {
   content: string;
@@ -141,11 +141,13 @@ function renderInlineFormattedText(text: string, baseColor: string | undefined) 
  */
 const DescriptionTable: React.FC<{ headers: string[]; rows: string[][] }> = ({ headers, rows }) => {
   const { theme } = useAppTheme();
+  const { fontScale } = useWindowDimensions();
   const [available, setAvailable] = React.useState<number | undefined>(undefined);
   const onLayout = (event: LayoutChangeEvent) => setAvailable(event.nativeEvent.layout.width);
   const widths = React.useMemo(
-    () => tableColumnWidths(headers, rows, available === undefined ? undefined : available - TABLE_BORDER_WIDTH),
-    [headers, rows, available],
+    () =>
+      tableColumnWidths(headers, rows, available === undefined ? undefined : available - TABLE_BORDER_WIDTH, fontScale),
+    [headers, rows, available, fontScale],
   );
 
   return (
@@ -225,7 +227,7 @@ export const FormattedDescription: React.FC<FormattedDescriptionProps> = ({ cont
                 styles.heading,
                 {
                   color: theme.text,
-                  fontSize: block.level === 1 ? 16 : block.level === 2 ? 15 : 14,
+                  fontSize: compact ? 12 : block.level === 1 ? 16 : block.level === 2 ? 15 : 14,
                 },
               ]}
             >
@@ -286,7 +288,7 @@ const styles = StyleSheet.create({
   },
   tableCell: {
     paddingVertical: 8,
-    paddingHorizontal: 8,
+    paddingHorizontal: TABLE_CELL_PADDING / 2,
     justifyContent: "center",
     borderRightWidth: StyleSheet.hairlineWidth,
   },
