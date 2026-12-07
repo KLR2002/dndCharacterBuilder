@@ -5,7 +5,7 @@
 
 import { join } from "node:path";
 import { playStep } from "../lib/web-steps.mjs";
-import { BASE, SHOTS, closePage, gotoApp, readStoredCharacter, restoreSeededCharacter, shotFailed, waitForVisibleText } from "../lib/layout-support.mjs";
+import { BASE, SHOTS, closePage, gotoApp, maybeShot, readStoredCharacter, restoreSeededCharacter, shotFailed, waitForVisibleText } from "../lib/layout-support.mjs";
 import { CHARACTER_ID, REVIEW_DRAFT_ID } from "../lib/scenarios.mjs";
 
 const NAMES = [
@@ -16,6 +16,7 @@ const NAMES = [
 const CODES = ["LG", "NG", "CG", "LN", "N", "CN", "LE", "NE", "CE"];
 const JOURNAL_ROUTE = `/character/${CHARACTER_ID}`;
 const REVIEW_ROUTE = `/build/${REVIEW_DRAFT_ID}?step=review`;
+const DETAILS_ROUTE = `/build/${REVIEW_DRAFT_ID}?step=details`;
 
 // Runs in the browser. The visible grid cells in document order, and every visible leaf whose whole text is one of the
 // nine full names (the selected name to the right of the grid, or a stray pill).
@@ -240,7 +241,99 @@ async function checkUnalignedText(ctx, width, meta) {
   return failures;
 }
 
+// Puts the seeded draft back in storage through a page of its own, so the check's page keeps no restore init script
+// (which would reset its draft on every reload). Earlier scenarios at this width may have finished the draft.
+async function reseedDraft(ctx) {
+  const page = await ctx.newPage();
+  await restoreSeededCharacter(page, REVIEW_DRAFT_ID);
+  await gotoApp(page, `${BASE}/`);
+  await closePage(page);
+}
+
+// The Details step of the Creation Flow: the grid replaces the Alignment text field, a pick and a change show in the
+// grid, a tap on the selected cell clears it, Continue moves to Review with the choice (or none), and a finished
+// character shows its choice on Home.
+async function checkCreationAlignment(ctx, width, meta) {
+  const prefix = `[${width}px creation alignment]`;
+  const page = await ctx.newPage();
+  let failures = 0;
+  let failedShotTaken = false;
+  const fail = (msg) => {
+    failures++;
+    console.log(`${prefix} ${msg}`);
+    if (!failedShotTaken) {
+      failedShotTaken = true;
+      shotFailed(page, meta, width);
+    }
+  };
+  const stored = async () => (await readStoredCharacter(page, REVIEW_DRAFT_ID))?.alignment ?? "";
+  const tapName = async (name) => {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.waitForTimeout(150);
+  };
+  const shownNames = () =>
+    page.evaluate(
+      (names) =>
+        [...document.querySelectorAll("*")]
+          .filter((el) => el.children.length === 0 && el.getClientRects().length > 0 && names.includes(el.textContent.trim()))
+          .map((el) => el.textContent.trim()),
+      NAMES,
+    );
+  const tapFlowButton = async (text) => {
+    await page.getByText(text, { exact: true }).first().click();
+    await page.waitForTimeout(300);
+  };
+
+  await reseedDraft(ctx);
+  await openWithAlignment(page, { id: REVIEW_DRAFT_ID, route: DETAILS_ROUTE, alignment: "" });
+  if (!(await waitForVisibleText(page, "Gender"))) {
+    fail("the Details step is not shown");
+    await closePage(page);
+    return failures;
+  }
+  if ((await page.getByRole("textbox", { name: "Alignment", exact: true }).count()) > 0) fail("the Details step still has an Alignment text field");
+  if ((await page.locator('[data-testid="alignment-grid"]').count()) === 0) {
+    fail("the Details step has no alignment grid (testID alignment-grid)");
+    await closePage(page);
+    return failures;
+  }
+
+  await tapName("Lawful Good");
+  if ((await stored()) !== "Lawful Good") fail(`tapping "Lawful Good" on Details stored "${await stored()}"`);
+  await maybeShot(page, join(SHOTS, `CreationAlignment-${width}.png`), meta);
+  if (JSON.stringify(await shownNames()) !== JSON.stringify(["Lawful Good"])) fail(`after "Lawful Good" the grid shows ${(await shownNames()).join(", ") || "nothing"}`);
+
+  await tapName("Chaotic Neutral");
+  if ((await stored()) !== "Chaotic Neutral") fail(`changing to "Chaotic Neutral" stored "${await stored()}"`);
+  if (JSON.stringify(await shownNames()) !== JSON.stringify(["Chaotic Neutral"])) fail(`after the change the grid shows ${(await shownNames()).join(", ") || "nothing"}`);
+
+  await tapFlowButton("Continue");
+  if (!(await waitForVisibleText(page, "Create character"))) fail("Continue did not move to Review");
+  if (!(await waitForVisibleText(page, "Chaotic Neutral"))) fail('Review does not show the picked "Chaotic Neutral"');
+
+  await gotoApp(page, `${BASE}${DETAILS_ROUTE}`);
+  await tapName("Chaotic Neutral");
+  if ((await stored()) !== "") fail(`tapping the selected cell on Details stored "${await stored()}", expected nothing`);
+  if ((await shownNames()).length > 0) fail("the grid still shows a name after the selected cell was tapped again");
+  await tapFlowButton("Continue");
+  if (!(await waitForVisibleText(page, "Create character"))) fail("Continue with no alignment did not move to Review");
+  if ((await shownNames()).length > 0) fail("Review shows an alignment name after the choice was cleared");
+
+  await gotoApp(page, `${BASE}${DETAILS_ROUTE}`);
+  await tapName("Lawful Good");
+  await tapFlowButton("Continue");
+  await tapFlowButton("Create character");
+  await page.waitForURL(/\/character\//, { timeout: 10000 }).catch(() => fail("Create character did not open the finished sheet"));
+  await gotoApp(page, `${BASE}/`);
+  if (!(await waitForVisibleText(page, "Lawful Good"))) fail('Home does not show the finished character\'s "Lawful Good"');
+
+  await reseedDraft(ctx);
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
   { name: "Alignment grid", run: checkAlignmentGrid },
   { name: "Alignment outside the nine", run: checkUnalignedText },
+  { name: "Alignment grid in creation", run: checkCreationAlignment },
 ];
