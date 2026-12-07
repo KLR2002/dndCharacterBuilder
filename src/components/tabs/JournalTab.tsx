@@ -14,6 +14,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useCharacters } from "../../context/CharacterContext";
 import { useAppTheme } from "../../context/ThemeContext";
 import { currentCompendium } from "../../services/compendium";
+import { loreIconName, raceLoreSections } from "../../rules/raceLore";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Modal } from "../ui/Modal";
@@ -31,31 +32,6 @@ const ALIGNMENT_OPTIONS = [
   "Unaligned",
 ];
 
-interface LoreSection {
-  title: string;
-  content: string;
-}
-
-function parseLoreSections(text: string): LoreSection[] {
-  const parts = text.split(/(?=###?\s+)/);
-  const sections: LoreSection[] = [];
-  for (const part of parts) {
-    const trimmed = part.trim();
-    if (!trimmed) continue;
-    const match = trimmed.match(/^###?\s+([^\n]+)\n*([\s\S]*)$/);
-    if (match) {
-      const title = match[1].trim();
-      const content = match[2].trim();
-      if (content) {
-        sections.push({ title, content });
-      }
-    } else {
-      sections.push({ title: "Overview", content: trimmed });
-    }
-  }
-  return sections;
-}
-
 export const JournalTab: React.FC = () => {
   const sheetScrollPad = useSheetScrollContentPadding();
   const { currentCharacter, updateCharacter, activeBooks } = useCharacters();
@@ -69,12 +45,7 @@ export const JournalTab: React.FC = () => {
   // Find auto-populated race info
   const raceData = currentCharacter?.race ? currentCompendium().findRace(currentCharacter.race, activeBooks) : null;
 
-  const raceLore = useMemo(() => {
-    if (!raceData) return null;
-    return `${raceData.description || ""}\n\n${(raceData.traits || []).map((t) => `### ${t.name}\n\n${t.description}`).join("\n\n")}`.trim();
-  }, [raceData]);
-
-  const loreSections: LoreSection[] = useMemo(() => (raceLore ? parseLoreSections(raceLore) : []), [raceLore]);
+  const loreSections = useMemo(() => (raceData ? raceLoreSections(raceData) : []), [raceData]);
 
   if (!currentCharacter) return null;
 
@@ -294,8 +265,8 @@ export const JournalTab: React.FC = () => {
       </Card>
 
       {/* Auto-Populated Race Lore & Biology */}
-      {raceLore && (
-        <Card style={{ marginBottom: 16, borderColor: theme.borderLight, gap: 10 }}>
+      {loreSections.length > 0 && (
+        <Card testID="race-lore-card" style={{ marginBottom: 16, borderColor: theme.borderLight, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <Ionicons name="book-outline" size={18} color={theme.accentHover} />
@@ -325,17 +296,7 @@ export const JournalTab: React.FC = () => {
               }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Ionicons
-                  name={
-                    sec.title.toLowerCase().includes("age")
-                      ? "hourglass-outline"
-                      : sec.title.toLowerCase().includes("size")
-                        ? "body-outline"
-                        : sec.title.toLowerCase().includes("align")
-                          ? "compass-outline"
-                          : sec.title.toLowerCase().includes("lang")
-                            ? "chatbubble-ellipses-outline"
-                            : "information-circle-outline"
-                  }
+                  name={loreIconName(sec.title)}
                   size={14}
                   color={theme.accentHover}
                 />
@@ -344,7 +305,7 @@ export const JournalTab: React.FC = () => {
                 </Text>
               </View>
               <Text style={{ color: theme.textSecondary, fontSize: 12, lineHeight: 18 }}>
-                {sec.content.replace(/\*\*/g, "").replace(/###?\s+/g, "")}
+                {sec.content.replace(/\*\*/g, "").replace(/^#+\s+/gm, "")}
               </Text>
             </View>
           ))}
