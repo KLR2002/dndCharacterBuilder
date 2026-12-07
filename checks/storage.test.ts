@@ -173,6 +173,17 @@ test("settings patches and legacy slice saves preserve unrelated updates", async
   assert.equal((await loadCharacters())[0].name, "B");
 });
 
+test("a saved folder keeps its collapsed flag and a legacy folder loads without one", async () => {
+  __setKvForTests(new Map());
+  await saveAll(state());
+  const trips = { id: "t", name: "Trips", createdAt: 1, collapsed: true };
+  const camp = { id: "c", name: "Camp", createdAt: 2 };
+  await saveFolders([trips, camp]);
+  const loaded = await loadFolders();
+  assert.deepEqual(loaded, [trips, camp]);
+  assert.equal("collapsed" in loaded[1], false);
+});
+
 test("requireLoaded blocks unresolved initialization", async () => {
   const kv = new Map<string, string>();
   __setKvForTests(kv);

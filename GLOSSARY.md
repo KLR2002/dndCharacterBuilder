@@ -359,3 +359,17 @@ _Avoid_: 3D dice, real throw, dice physics
 **Roll Log**:
 The list of Rolls made since the app was opened. It is not saved with the Character.
 _Avoid_: Roll history, dice journal
+
+## Organizing characters
+
+**Folder**:
+A named group on Home that holds Characters and other Folders. A Folder sits in at most one parent Folder; none sits inside itself or its own Subfolders, and no two Folders with the same parent share a name, ignoring case. Deleting a Folder moves everything it holds up into its parent; nothing inside is deleted.
+_Avoid_: Group, category, campaign, directory
+
+**Subfolder**:
+A Folder whose parent is another Folder. It is a relationship, not a different kind of Folder; nesting has no depth limit.
+_Avoid_: Child folder, nested group
+
+**Uncategorized**:
+The top level of Home, outside every Folder. A Character or Folder there has no parent.
+_Avoid_: Root, no folder, unsorted

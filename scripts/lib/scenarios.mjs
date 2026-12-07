@@ -1434,6 +1434,29 @@ function editBuildCharacter() {
   });
 }
 
+// The nested folders the home list shows: "Trips" holds a character and the subfolder "Day 1", which holds one.
+const FOLDER_TRIPS_ID = "folder_trips";
+const FOLDER_DAY1_ID = "folder_day1";
+const TRIP_DIRECT_ID = "char_trip_direct";
+const TRIP_DAY1_ID = "char_trip_day1";
+
+function folderCharacter({ id, name, folderId, createdAt }) {
+  return makeChar({
+    id,
+    name,
+    folderId,
+    createdAt,
+    updatedAt: createdAt,
+    race: { name: "Half-Orc", source: "PHB" },
+    background: { name: "Acolyte", source: "PHB" },
+    startingOption: "equipment",
+    classes: [{ className: "Fighter", source: "PHB", level: 1 }],
+    currentHp: 12,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+  });
+}
+
 // The seed the app starts from: the characters, folders, settings, and (integrated mode) the catalog.
 export function buildSeed({ root, integrated }) {
   ROOT = root;
@@ -1515,10 +1538,16 @@ export function buildSeed({ root, integrated }) {
       levelUpSorcererCharacter(),
       actionsCharacter(),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
+      folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
+      folderCharacter({ id: TRIP_DAY1_ID, name: "Aria", folderId: FOLDER_DAY1_ID, createdAt: 91 }),
     ],
-    // The one folder the home list shows. The draft-folder check expects "New character" to leave its
-    // draft in the root, so this folder's count badge stays unchanged.
-    folders: [{ id: "folder_camp", name: "Camp", createdAt: 1 }],
+    // "Camp" stays as the draft-folder check expects: "New character" leaves its draft in Uncategorized, and
+    // Camp's count badge does not change. "Trips" holds "Day 1", which holds a character.
+    folders: [
+      { id: "folder_camp", name: "Camp", createdAt: 1 },
+      { id: FOLDER_TRIPS_ID, name: "Trips", createdAt: 2, parentId: null },
+      { id: FOLDER_DAY1_ID, name: "Day 1", createdAt: 3, parentId: FOLDER_TRIPS_ID },
+    ],
     settings: {
       ...defaults,
       hasCompletedFirstRun: true,

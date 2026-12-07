@@ -17,6 +17,8 @@ import { featSpellRuleChoices } from "../src/rules/choices/featSpells.ts";
 import { pickRuleChoice } from "../src/rules/ruleChoices.ts";
 import { grantedSpellClasses, grantedSpellFeats, grantedSpellSpells } from "./grantedSpellsFixture.ts";
 import { reconcileForActiveBooks } from "../src/rules/characterReconciler.ts";
+import * as folderTreeReal from "../src/rules/folderTree.ts";
+import { effectiveFolderId } from "../src/rules/folderTree.ts";
 import { applyCharacterUpdate } from "../src/context/characterUpdates.ts";
 import { __setKvForTests, loadCharacters, saveCharacters } from "../src/services/storage.ts";
 import * as compendiumStorage from "../src/services/compendiumStorage.ts";
@@ -98,6 +100,13 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
     if (name.includes("migrateCharacter")) return { migrateCharacter };
     if (name.includes("savedPicksMigration")) return { migrateSavedPicks };
     if (name.includes("characterReconciler")) return { reconcileForActiveBooks };
+    if (name.includes("folderTree")) return {
+      isSiblingNameTaken: folderTreeReal.isSiblingNameTaken,
+      folderParentId: folderTreeReal.folderParentId,
+      folderMoveProblem: folderTreeReal.folderMoveProblem,
+      moveCharactersOutOf: folderTreeReal.moveCharactersOutOf,
+      planFolderDelete: folderTreeReal.planFolderDelete,
+    };
     if (name.endsWith("services/compendium")) return {
       integrate: (bundle: any) => { integrated = bundle; },
       revertToSrd: () => { integrated = null; },
@@ -191,8 +200,7 @@ test("provider deleteCharacter/createFolder and old partial updates still work a
   assert.equal(h.value.characters[0].notes, "retained");
   const move = h.value.moveCharacterToFolder("char_test", first.id);
   h.render(); await move;
-  const removeFolder = h.value.deleteFolder(first.id);
-  h.render(); await removeFolder;
+  await renderUntil(h, h.value.deleteFolder(first.id));
   assert.equal(h.value.characters[0].folderId, null);
   assert.equal((await storage.loadCharacters())[0].folderId, null);
   const remove = h.value.deleteCharacter("char_test");
@@ -251,6 +259,322 @@ test("a failed folder snapshot does not reject an uncommitted folder mutation", 
   assert.deepEqual((await storage.loadFolders()).map(folder => folder.name), ["First", "Second"]);
 });
 
+test("createFolder files a trimmed folder under its parent and saves it", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const trip = await trips;
+  const day = h.value.createFolder(" Day 1 ", trip.id);
+  h.render();
+  const created = await day;
+  assert.equal(created.name, "Day 1");
+  assert.equal(created.parentId, trip.id);
+  assert.deepEqual(
+    (await storage.loadFolders()).map(f => [f.name, f.parentId ?? null]),
+    [["Trips", null], ["Day 1", trip.id]],
+  );
+});
+
+test("createFolder rejects an empty name and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const first = h.value.createFolder("Camp");
+  h.render();
+  await first;
+  const before = h.kv.get("@dnd5e_folders");
+  const empty = h.value.createFolder("   ");
+  const rejected = assert.rejects(empty, /name/i);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+  assert.equal((await storage.loadFolders()).length, 1);
+});
+
+test("createFolder rejects a name a sibling already has, ignoring case, and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  await camp;
+  const before = h.kv.get("@dnd5e_folders");
+  const taken = h.value.createFolder(" camp ");
+  const rejected = assert.rejects(taken, /already/);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+  const underCamp = h.value.createFolder("camp", (await storage.loadFolders())[0].id);
+  h.render();
+  assert.equal((await underCamp).name, "camp");
+});
+
+test("two concurrent creates of one name under one parent accept one and reject the other", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const trip = await trips;
+  const a = h.value.createFolder("Day 1", trip.id);
+  const b = h.value.createFolder("day 1", trip.id);
+  const results = [a, b].map(p => p.then(() => "accepted", () => "rejected"));
+  h.render();
+  assert.deepEqual(await Promise.all(results), ["accepted", "rejected"]);
+  assert.deepEqual(
+    (await storage.loadFolders()).filter(f => f.parentId === trip.id).map(f => f.name),
+    ["Day 1"],
+  );
+});
+
+test("createFolder under a parent deleted before the create runs is refused and the folder is not saved", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = await renderUntil(h, h.value.createFolder("Camp"));
+  const removed = h.value.deleteFolder(camp.id);
+  const created = h.value.createFolder("Late", camp.id);
+  const rejected = assert.rejects(created, { message: "Folder not found." });
+  await renderUntil(h, removed);
+  await rejected;
+  assert.deepEqual(await storage.loadFolders(), []);
+});
+
+test("renameFolder trims the name, saves it, and leaves id, parent and contents alone", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const trip = await trips;
+  const day = h.value.createFolder("Day 1", trip.id);
+  h.render();
+  const day1 = await day;
+  const charId = (await storage.loadCharacters())[0].id;
+  const moved = h.value.moveCharacterToFolder(charId, trip.id);
+  h.render();
+  await moved;
+  const renamed = h.value.renameFolder(trip.id, "  Journeys ");
+  h.render();
+  await renamed;
+  assert.deepEqual(
+    (await storage.loadFolders()).map(f => [f.id, f.name, f.parentId ?? null]),
+    [[trip.id, "Journeys", null], [day1.id, "Day 1", trip.id]],
+  );
+  assert.equal((await storage.loadCharacters())[0].folderId, trip.id);
+});
+
+test("renameFolder rejects a name a sibling already has, ignoring case, and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  await camp;
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const trip = await trips;
+  const before = h.kv.get("@dnd5e_folders");
+  const taken = h.value.renameFolder(trip.id, "camp");
+  const rejected = assert.rejects(taken, /already/);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+  assert.deepEqual((await storage.loadFolders()).map(f => f.name), ["Camp", "Trips"]);
+});
+
+test("renameFolder rejects an empty name and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  const folder = await camp;
+  const before = h.kv.get("@dnd5e_folders");
+  const empty = h.value.renameFolder(folder.id, "   ");
+  const rejected = assert.rejects(empty, /required/);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("renameFolder accepts a folder's own name in another case", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  const folder = await camp;
+  const renamed = h.value.renameFolder(folder.id, "camp");
+  h.render();
+  await renamed;
+  assert.deepEqual((await storage.loadFolders()).map(f => [f.id, f.name]), [[folder.id, "camp"]]);
+});
+
+test("two concurrent renames to one sibling name accept one and reject the other", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  const campFolder = await camp;
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const tripFolder = await trips;
+  const a = h.value.renameFolder(campFolder.id, "Lodge");
+  const b = h.value.renameFolder(tripFolder.id, "lodge");
+  const results = [a, b].map(p => p.then(() => "accepted", () => "rejected"));
+  h.render();
+  assert.deepEqual(await Promise.all(results), ["accepted", "rejected"]);
+  assert.deepEqual((await storage.loadFolders()).map(f => f.name), ["Lodge", "Trips"]);
+});
+
+async function seedMovableFolders(h: Awaited<ReturnType<typeof providerHarness>>) {
+  const make = async (name: string, parentId: string | null = null) => {
+    const created = h.value.createFolder(name, parentId);
+    h.render();
+    return created;
+  };
+  const roads = await make("Roads");
+  const trips = await make("Trips", roads.id);
+  const day = await make("Day 1", trips.id);
+  const night = await make("Night", day.id);
+  const camp = await make("Camp");
+  const misc = await make("Misc");
+  const miscTrips = await make("Trips", misc.id);
+  return { roads, trips, day, night, camp, misc, miscTrips };
+}
+
+test("moveFolder re-parents a folder into a free place and saves only that change", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { trips, camp } = await seedMovableFolders(h);
+  const before = (await storage.loadFolders()).map(f => [f.id, f.name, f.parentId ?? null]);
+  const moved = h.value.moveFolder(trips.id, camp.id);
+  h.render();
+  await moved;
+  assert.deepEqual(
+    (await storage.loadFolders()).map(f => [f.id, f.name, f.parentId ?? null]),
+    before.map(([id, name, parentId]) => [id, name, id === trips.id ? camp.id : parentId]),
+  );
+});
+
+test("moveFolder rejects a folder into itself or into its subtree at any depth, leaving data unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { trips, day, night } = await seedMovableFolders(h);
+  const before = h.kv.get("@dnd5e_folders");
+  const attempts = [
+    [trips.id, trips.id],
+    [trips.id, day.id],
+    [trips.id, night.id],
+  ] as const;
+  for (const [id, parentId] of attempts) {
+    const rejected = assert.rejects(h.value.moveFolder(id, parentId), { message: "Folder can't go there." });
+    h.render();
+    await rejected;
+  }
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("moveFolder into a clashing place names the clash", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { trips, misc } = await seedMovableFolders(h);
+  const before = h.kv.get("@dnd5e_folders");
+  const rejected = assert.rejects(h.value.moveFolder(trips.id, misc.id), { message: "A folder with this name is already here." });
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("renameFolder on a missing folder rejects with Folder not found. and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  await camp;
+  const before = h.kv.get("@dnd5e_folders");
+  const rejected = assert.rejects(h.value.renameFolder("missing", "Other"), { message: "Folder not found." });
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("a nested folder may take a name held only under another parent, and is refused for a sibling's name", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { trips, day, night } = await seedMovableFolders(h);
+  const dusk = h.value.createFolder("Dusk", trips.id);
+  h.render();
+  await dusk;
+
+  // "Trips" is held by Roads and by Misc, not by Day 1's children.
+  const renamed = h.value.renameFolder(night.id, "Trips");
+  h.render();
+  await renamed;
+  assert.equal((await storage.loadFolders()).find(f => f.id === night.id)?.name, "Trips");
+
+  // "Dusk" is a sibling of Day 1 under Trips: the rename is refused and nothing is saved.
+  const before = h.kv.get("@dnd5e_folders");
+  const taken = h.value.renameFolder(day.id, "dusk");
+  const rejected = assert.rejects(taken, { message: "A folder with this name is already here." });
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("moveFolder to Uncategorized sets the parent to none", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { day } = await seedMovableFolders(h);
+  const moved = h.value.moveFolder(day.id, null);
+  h.render();
+  await moved;
+  assert.equal((await storage.loadFolders()).find(f => f.id === day.id)?.parentId, null);
+});
+
+test("moveFolder on a missing folder rejects and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  await seedMovableFolders(h);
+  const before = h.kv.get("@dnd5e_folders");
+  const rejected = assert.rejects(h.value.moveFolder("missing", null), /can't go there/);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("two concurrent moves that would give one parent a clash accept one and reject the other", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const { roads, camp, misc } = await seedMovableFolders(h);
+  const roadsNight = h.value.createFolder("Night", roads.id);
+  h.render();
+  const miscNight = h.value.createFolder("Night", misc.id);
+  h.render();
+  const [roadsNightFolder, miscNightFolder] = await Promise.all([roadsNight, miscNight]);
+  const a = h.value.moveFolder(roadsNightFolder.id, camp.id);
+  const b = h.value.moveFolder(miscNightFolder.id, camp.id);
+  const results = [a, b].map(p => p.then(() => "accepted", () => "rejected"));
+  h.render();
+  assert.deepEqual(await Promise.all(results), ["accepted", "rejected"]);
+  assert.deepEqual(
+    (await storage.loadFolders()).filter(f => f.parentId === camp.id).map(f => f.name),
+    ["Night"],
+  );
+});
+
+test("setFolderCollapsed saves the flag on that folder only and leaves characters and updatedAt alone", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const trips = h.value.createFolder("Trips");
+  h.render();
+  const trip = await trips;
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  const campFolder = await camp;
+  const before = (await storage.loadCharacters())[0];
+  const collapsed = h.value.setFolderCollapsed(trip.id, true);
+  h.render();
+  await collapsed;
+  const saved = await storage.loadFolders();
+  assert.equal(saved.find(f => f.id === trip.id)?.collapsed, true);
+  assert.equal(saved.find(f => f.id === campFolder.id)?.collapsed, undefined);
+  assert.deepEqual((await storage.loadCharacters())[0], before);
+  const expanded = h.value.setFolderCollapsed(trip.id, false);
+  h.render();
+  await expanded;
+  assert.equal((await storage.loadFolders()).find(f => f.id === trip.id)?.collapsed, false);
+  assert.deepEqual((await storage.loadCharacters())[0], before);
+});
+
+test("setFolderCollapsed on a missing folder rejects like renameFolder and leaves storage unchanged", { timeout: 3000 }, async () => {
+  const h = await providerHarness();
+  const camp = h.value.createFolder("Camp");
+  h.render();
+  await camp;
+  const before = h.kv.get("@dnd5e_folders");
+  const missing = h.value.setFolderCollapsed("missing", true);
+  const rejected = assert.rejects(missing, /not found/);
+  h.render();
+  await rejected;
+  assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
 test("no-op collection mutations settle and later edits survive acknowledgement cleanup", { timeout: 3000 }, async () => {
   const h = await providerHarness();
   const noop = h.value.updateCharacter("missing", (c: Character) => c);
@@ -264,6 +588,101 @@ test("no-op collection mutations settle and later edits survive acknowledgement 
   await Promise.all([edit, folder]);
   assert.equal((await storage.loadCharacters())[0].notes, "after cleanup");
   assert.equal((await storage.loadFolders())[0].name, "After cleanup");
+});
+
+// Runs the provider's pending renders until the promise settles, as React does between saves.
+async function renderUntil(h: Awaited<ReturnType<typeof providerHarness>>, promise: Promise<any>): Promise<any> {
+  let done = false;
+  promise.then(() => { done = true; }, () => { done = true; });
+  for (let i = 0; i < 200 && !done; i++) {
+    await new Promise(resolve => setImmediate(resolve));
+    h.render();
+  }
+  return promise;
+}
+
+test("deleteFolder moves the contents one level up and renames a clashing subfolder, read back from storage", { timeout: 3000 }, async () => {
+  const h = await providerHarness([makeChar({ id: "aria" }), makeChar({ id: "bo" })]);
+  const roads = await renderUntil(h, h.value.createFolder("Roads"));
+  const trips = await renderUntil(h, h.value.createFolder("Trips", roads.id));
+  const tripsDay = await renderUntil(h, h.value.createFolder("Day 1", trips.id));
+  await renderUntil(h, h.value.createFolder("Day 1", roads.id));
+  await renderUntil(h, h.value.moveCharacterToFolder("aria", trips.id));
+  await renderUntil(h, h.value.moveCharacterToFolder("bo", tripsDay.id));
+
+  await renderUntil(h, h.value.deleteFolder(trips.id));
+
+  const folders = await storage.loadFolders();
+  assert.deepEqual(
+    folders.map(f => [f.name, f.parentId]),
+    [["Roads", null], ["Day 1 (2)", roads.id], ["Day 1", roads.id]],
+  );
+  assert.equal(folders[1].id, tripsDay.id);
+  const characters = await storage.loadCharacters();
+  assert.deepEqual(characters.map(c => [c.id, c.folderId]), [["aria", roads.id], ["bo", tripsDay.id]]);
+  assert.deepEqual(Array.from(h.value.folders as { name: string }[], f => f.name), ["Roads", "Day 1 (2)", "Day 1"]);
+});
+
+test("deleting a top-level folder moves its contents to Uncategorized", { timeout: 3000 }, async () => {
+  const h = await providerHarness([makeChar({ id: "aria" })]);
+  const camp = await renderUntil(h, h.value.createFolder("Camp"));
+  const night = await renderUntil(h, h.value.createFolder("Night", camp.id));
+  await renderUntil(h, h.value.moveCharacterToFolder("aria", camp.id));
+
+  await renderUntil(h, h.value.deleteFolder(camp.id));
+
+  assert.deepEqual((await storage.loadFolders()).map(f => [f.id, f.parentId]), [[night.id, null]]);
+  assert.deepEqual((await storage.loadCharacters()).map(c => c.folderId), [null]);
+  assert.deepEqual(h.value.characters.map((c: Character) => c.folderId), [null]);
+});
+
+test("a failed folder save rejects deleteFolder and leaves the character and the saved folders where they were", { timeout: 3000 }, async () => {
+  const h = await providerHarness([makeChar({ id: "aria" })]);
+  const camp = await renderUntil(h, h.value.createFolder("Camp"));
+  const night = await renderUntil(h, h.value.createFolder("Night", camp.id));
+  await renderUntil(h, h.value.moveCharacterToFolder("aria", camp.id));
+  const foldersBefore = h.kv.get("@dnd5e_folders");
+
+  // The in-memory folders are not asserted here: the provider keeps the unsaved change and retries it on the next save.
+  const set = h.kv.set.bind(h.kv);
+  h.kv.set = (key: string, value: string) => {
+    if (key === "@dnd5e_folders") throw new Error("disk full");
+    return set(key, value);
+  };
+  await assert.rejects(renderUntil(h, h.value.deleteFolder(camp.id)), /disk full/);
+  h.kv.set = set;
+
+  assert.equal(h.kv.get("@dnd5e_folders"), foldersBefore);
+  assert.deepEqual((await storage.loadFolders()).map(f => [f.id, f.parentId ?? null]), [[camp.id, null], [night.id, camp.id]]);
+  assert.deepEqual(h.value.characters.map((c: Character) => c.folderId), [camp.id]);
+  assert.deepEqual((await storage.loadCharacters()).map(c => c.folderId), [camp.id]);
+});
+
+test("a failed character save after the folder save leaves the subfolders re-parented and the character on the deleted id", { timeout: 3000 }, async () => {
+  const h = await providerHarness([makeChar({ id: "aria" })]);
+  const camp = await renderUntil(h, h.value.createFolder("Camp"));
+  const night = await renderUntil(h, h.value.createFolder("Night", camp.id));
+  await renderUntil(h, h.value.moveCharacterToFolder("aria", camp.id));
+
+  // Each save writes the characters key before the folders key, so the characters write fails only once a folder
+  // save has landed: the folder save is the first write after this point.
+  const set = h.kv.set.bind(h.kv);
+  let foldersWritten = false;
+  h.kv.set = (key: string, value: string) => {
+    if (key === "@dnd5e_characters" && foldersWritten) throw new Error("disk full");
+    if (key === "@dnd5e_folders") foldersWritten = true;
+    return set(key, value);
+  };
+  await assert.rejects(renderUntil(h, h.value.deleteFolder(camp.id)), /disk full/);
+  h.kv.set = set;
+
+  // Known failure window: the folder save has landed, so the subfolder is top-level, while the character still names
+  // the deleted id. effectiveFolderId reads that id as Uncategorized.
+  const folders = await storage.loadFolders();
+  assert.deepEqual(folders.map(f => [f.id, f.parentId ?? null]), [[night.id, null]]);
+  const [aria] = await storage.loadCharacters();
+  assert.equal(aria.folderId, camp.id);
+  assert.equal(effectiveFolderId(folders, aria), null);
 });
 
 test("provider mutation rejects failed storage writes and a later edit can retry", async () => {
