@@ -1359,6 +1359,9 @@ async function checkFolderAutoScroll(ctx, width, meta) {
   const up = await page.evaluate(listScrollTop);
   if (up === null || down === null || up >= down) fail(`the list did not scroll up with the pointer at the top edge (offset ${down} to ${up})`);
 
+  // The release at the top edge is over the header bar only once the list has stopped at its top. A release while
+  // the list is still partway down can land on a header the list has scrolled under the edge, so wait for it.
+  for (let i = 0; i < 20 && (await page.evaluate(listScrollTop)) > 0; i++) await page.waitForTimeout(100);
   await page.mouse.up();
   await settle(page);
   const heldAfter = await page.evaluate(holdingHeaderOf, entryId);
