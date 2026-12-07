@@ -203,7 +203,9 @@ deleteCharacter,
     );
   };
 
+  // A search forces its matching folders open; a header tap during it writes nothing to the saved state.
   const toggleFolderCollapse = (folder: Folder) => {
+    if (searchQuery.trim() !== "") return;
     void setFolderCollapsed(folder.id, !folder.collapsed).catch(() => {});
   };
 

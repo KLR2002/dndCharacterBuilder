@@ -49,7 +49,7 @@ export function FolderNameDialog({
       visible={visible}
       onClose={onClose}
       title={title}
-      hasUnsavedChanges={trimmed.length > 0}
+      hasUnsavedChanges={trimmed !== initialName.trim()}
       footer={
         <View
           style={{

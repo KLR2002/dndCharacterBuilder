@@ -573,6 +573,31 @@ async function checkFolderRename(ctx, width, meta) {
   await settleDialog(page);
   if ((await nameInput.inputValue()) !== "Camp") fail(`the rename input does not start with "Camp"`);
 
+  // Escape with the name untouched closes the dialog without asking to discard.
+  const discardShown = () => page.getByText("Discard changes?", { exact: true }).first().waitFor({ state: "visible", timeout: 2000 }).then(() => true, () => false);
+  await page.keyboard.press("Escape");
+  await settleDialog(page);
+  if (await discardShown()) fail(`Escape on an untouched rename asked "Discard changes?"`);
+  if (await discardShown()) await page.getByText("Discard", { exact: true }).first().click({ timeout: 5000 }).catch(() => {});
+  if (!(await nameInput.waitFor({ state: "hidden", timeout: 5000 }).then(() => true, () => false))) fail(`Escape did not close the untouched rename dialog`);
+
+  // Once the name differs from the saved one, Escape asks; "Discard" closes the dialog.
+  await camp.click();
+  await rename.click();
+  await nameInput.waitFor({ state: "visible", timeout: 10000 });
+  await settleDialog(page);
+  await nameInput.fill("Camp Three");
+  await settleDialog(page);
+  await page.keyboard.press("Escape");
+  await settleDialog(page);
+  if (!(await discardShown())) fail(`Escape after typing a new name did not ask "Discard changes?"`);
+  await page.getByText("Discard", { exact: true }).first().click({ timeout: 5000 }).catch(() => fail(`no "Discard" button to close the edited rename`));
+  if (!(await nameInput.waitFor({ state: "hidden", timeout: 5000 }).then(() => true, () => false))) fail(`"Discard" did not close the edited rename dialog`);
+
+  await camp.click();
+  await rename.click();
+  await nameInput.waitFor({ state: "visible", timeout: 10000 });
+  await settleDialog(page);
   await nameInput.fill("");
   await settleDialog(page);
   if ((await confirmButton()).disabled !== true) fail(`"Rename" is enabled for an empty name`);
@@ -780,6 +805,11 @@ async function checkFolderSearch(ctx, width, meta) {
   if (!(await day1.isVisible())) fail(`"Day 1" is hidden while "aria" is searched, but it holds "Aria"`);
   if (!(await aria.isVisible())) fail(`"Aria" is hidden while "aria" is searched`);
   if (await camp.isVisible()) fail(`"Camp" is listed while "aria" is searched, but it holds no match`);
+
+  // A header tap during a search writes nothing: "Trips" stays open for the search and keeps its saved state.
+  await trips.click();
+  await settle(page);
+  if (!(await day1.isVisible())) fail(`tapping "Trips" during a search closed it`);
 
   await search.fill("zzzz");
   await settle(page);
