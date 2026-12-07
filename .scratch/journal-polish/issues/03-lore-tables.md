@@ -1,6 +1,7 @@
 # 03: Lore tables drawn as tables
 
 **Status:** ready-for-agent
+**Landed:** f1127976, AC-14 verified at 320, 393, 768, 1280: columns aligned, table fits the card; unit tests and mutations red. AC-15 awaits the Android pass.
 **Blocked by:** 02
 
 Spec: `.scratch/journal-polish/spec.md`.
