@@ -329,6 +329,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
     };
     await changeFolders(previous => {
       if (!trimmed) throw new Error("Folder name is required.");
+      if (parentId !== null && !previous.some(f => f.id === parentId)) throw new Error("Folder not found.");
       if (isSiblingNameTaken(previous, parentId, trimmed)) throw new Error("A folder with this name is already here.");
       return [...previous, newFolder];
     });
