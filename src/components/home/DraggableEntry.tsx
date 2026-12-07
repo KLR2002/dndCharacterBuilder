@@ -5,8 +5,14 @@ import type { DragItem, ItemDrag } from "./useItemDrag";
 
 // Touch: a hold of this many milliseconds picks the entry up; a quick swipe fails the gesture and scrolls.
 const TOUCH_HOLD_MS = 400;
-// Web: a mouse cannot scroll by dragging, so a press that moves this far picks the entry up without a hold.
+// Web with a mouse: a mouse cannot scroll by dragging, so a press that moves this far picks the entry up without a hold.
 const WEB_MIN_DISTANCE = 6;
+
+// Native platforms and touch browsers pick an entry up with the hold; a fine pointer on web picks up on a short move.
+function picksUpAfterHold(): boolean {
+  if (Platform.OS !== "web") return true;
+  return window.matchMedia("(pointer: coarse)").matches;
+}
 
 type DraggableEntryProps = {
   item: DragItem;
@@ -16,9 +22,10 @@ type DraggableEntryProps = {
 };
 
 export function DraggableEntry({ item, preview, drag, children }: DraggableEntryProps) {
+  const holds = picksUpAfterHold();
   const pan = Gesture.Pan().runOnJS(true);
-  if (Platform.OS === "web") pan.minDistance(WEB_MIN_DISTANCE);
-  else pan.activateAfterLongPress(TOUCH_HOLD_MS);
+  if (holds) pan.activateAfterLongPress(TOUCH_HOLD_MS);
+  else pan.minDistance(WEB_MIN_DISTANCE);
 
   pan
     .onStart(e => drag.start(item, preview, e.absoluteX, e.absoluteY))
@@ -31,7 +38,8 @@ export function DraggableEntry({ item, preview, drag, children }: DraggableEntry
     .onFinalize(() => drag.cancel());
 
   return (
-    <GestureDetector gesture={pan}>
+    // A touch pans vertically, so a swipe on a row scrolls the list; the hold still picks the entry up.
+    <GestureDetector gesture={pan} touchAction={holds ? "pan-y" : "none"}>
       <View
         ref={node => drag.registerEntry(item, node)}
         collapsable={false}

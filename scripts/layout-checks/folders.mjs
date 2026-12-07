@@ -135,6 +135,10 @@ async function checkNestedFolders(ctx, width, meta) {
   return failures;
 }
 
+// A pick-up on a touch pointer needs a hold first (the browser's touch pointer is coarse, so the gesture waits for a
+// long press before it picks an entry up). The mouse helpers below hold this long after the press, then move.
+const PICKUP_HOLD_MS = 500;
+
 // The character "Bo" of the seed (in "Trips"). Its id is the seed's TRIP_DIRECT_ID in scripts/lib/scenarios.mjs.
 const BO_ID = "char_trip_direct";
 const TRIPS_HEADER = "folder-header-folder_trips";
@@ -169,6 +173,7 @@ async function pressBoAndMoveTo(page, point) {
   const box = await page.evaluate(renderedRect, `home-entry-${BO_ID}`);
   await page.mouse.move(box.x + 36, box.y + box.height / 2);
   await page.mouse.down();
+  await page.waitForTimeout(PICKUP_HOLD_MS);
   await page.mouse.move(point.x, point.y, { steps: 12 });
   await page.waitForTimeout(150);
 }
@@ -267,6 +272,7 @@ async function pressHeaderAndMoveTo(page, headerId, name, targetId) {
   if (!grip) return false;
   await page.mouse.move(grip.x, grip.y);
   await page.mouse.down();
+  await page.waitForTimeout(PICKUP_HOLD_MS);
   await page.mouse.move(grip.x, grip.y + 10, { steps: 4 });
   await page.waitForTimeout(150);
   const target = await centreOf(page, targetId);
@@ -1261,6 +1267,7 @@ async function pressAndMoveTo(page, testId, point) {
   if (!box) return false;
   await page.mouse.move(box.x + 36, box.y + box.height / 2);
   await page.mouse.down();
+  await page.waitForTimeout(PICKUP_HOLD_MS);
   await page.mouse.move(point.x, point.y, { steps: 12 });
   return true;
 }
@@ -1477,6 +1484,7 @@ async function checkUncategorizedDropAfterAutoScroll(ctx, width, meta) {
   // Press "Bo" and move it past the drag threshold, then to the top edge of the list.
   await page.mouse.move(box.x + 36, box.y + box.height / 2);
   await page.mouse.down();
+  await page.waitForTimeout(PICKUP_HOLD_MS);
   await page.mouse.move(box.x + 36, box.y + box.height / 2 + 10, { steps: 4 });
   await page.waitForTimeout(150);
   await page.mouse.move(box.x + 36, scrolled.top + 30, { steps: 12 });
