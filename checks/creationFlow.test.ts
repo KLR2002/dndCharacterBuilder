@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { ALL_BOOKS } from "../src/constants/books.ts";
-import { makeChar, loadTestCatalog, startingSkillPickOf } from "./testUtils.ts";
+import { makeChar, loadTestCatalog, loadTestCatalogs, inMemoryCompendium, startingSkillPickOf } from "./testUtils.ts";
 import { migrateCharacter } from "../src/rules/migrateCharacter.ts";
 import { allCatalogRaces } from "../src/rules/catalogs.ts";
 import { currentCompendium } from "../src/services/compendium.ts";
@@ -414,5 +414,35 @@ describe("A step is done when finished, and a pick step also has no open pick", 
     };
     assert.equal(doneOf(makeChar(withSkillExpert), "classChoices"), false, "the Expertise pick is open");
     assert.equal(doneOf(makeChar({ ...withSkillExpert, chosenExpertise: ["Stealth"] }), "classChoices"), true);
+  });
+});
+
+describe("The Subrace step is valid for a race that offers a plain form", () => {
+  const testCollections = loadTestCatalogs();
+  const opts = { compendium: inMemoryCompendium(testCollections), activeBooks: ALL_BOOKS };
+  const races = testCollections.races as RaceData[];
+  const heldRace = (name: string, subraceName?: string) =>
+    makeChar({
+      classes: [cl("Wizard", 1)],
+      race: { name, source: "PHB", ...(subraceName ? { subraceName } : {}) },
+      creationProgress: { currentStep: "subrace" },
+    });
+
+  for (const name of ["Half-Elf", "Dragonborn", "Tiefling"]) {
+    test(`a plain ${name} with no subrace has a valid Subrace step, and finishing it advances to Background`, () => {
+      const draft = heldRace(name);
+      assert.equal(isCreationStepValid(draft, "subrace", opts), true);
+      const next = finishCreationStep(draft, "subrace", opts);
+      assert.equal(currentCreationStep(next, opts), "background");
+    });
+  }
+
+  test("Elf with no subrace keeps an invalid Subrace step, since its plain form is not offered", () => {
+    assert.equal(isCreationStepValid(heldRace("Elf"), "subrace", opts), false);
+  });
+
+  test("Half-Elf with a named subrace stays valid", () => {
+    const named = races.find((r) => r.name === "Half-Elf" && r.source === "PHB")!.subraces!.find((s) => s.name.trim().length > 0)!;
+    assert.equal(isCreationStepValid(heldRace("Half-Elf", named.name), "subrace", opts), true);
   });
 });
