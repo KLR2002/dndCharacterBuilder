@@ -14,47 +14,12 @@ import * as ImagePicker from "expo-image-picker";
 import { useCharacters } from "../../context/CharacterContext";
 import { useAppTheme } from "../../context/ThemeContext";
 import { currentCompendium } from "../../services/compendium";
+import { loreIconName, raceLoreSections } from "../../rules/raceLore";
+import { AlignmentGrid } from "../ui/AlignmentGrid";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { FormattedDescription } from "../ui/FormattedDescription";
 import { Modal } from "../ui/Modal";
-
-const ALIGNMENT_OPTIONS = [
-  "Lawful Good",
-  "Neutral Good",
-  "Chaotic Good",
-  "Lawful Neutral",
-  "True Neutral",
-  "Chaotic Neutral",
-  "Lawful Evil",
-  "Neutral Evil",
-  "Chaotic Evil",
-  "Unaligned",
-];
-
-interface LoreSection {
-  title: string;
-  content: string;
-}
-
-function parseLoreSections(text: string): LoreSection[] {
-  const parts = text.split(/(?=###?\s+)/);
-  const sections: LoreSection[] = [];
-  for (const part of parts) {
-    const trimmed = part.trim();
-    if (!trimmed) continue;
-    const match = trimmed.match(/^###?\s+([^\n]+)\n*([\s\S]*)$/);
-    if (match) {
-      const title = match[1].trim();
-      const content = match[2].trim();
-      if (content) {
-        sections.push({ title, content });
-      }
-    } else {
-      sections.push({ title: "Overview", content: trimmed });
-    }
-  }
-  return sections;
-}
 
 export const JournalTab: React.FC = () => {
   const sheetScrollPad = useSheetScrollContentPadding();
@@ -69,12 +34,7 @@ export const JournalTab: React.FC = () => {
   // Find auto-populated race info
   const raceData = currentCharacter?.race ? currentCompendium().findRace(currentCharacter.race, activeBooks) : null;
 
-  const raceLore = useMemo(() => {
-    if (!raceData) return null;
-    return `${raceData.description || ""}\n\n${(raceData.traits || []).map((t) => `### ${t.name}\n\n${t.description}`).join("\n\n")}`.trim();
-  }, [raceData]);
-
-  const loreSections: LoreSection[] = useMemo(() => (raceLore ? parseLoreSections(raceLore) : []), [raceLore]);
+  const loreSections = useMemo(() => (raceData ? raceLoreSections(raceData) : []), [raceData]);
 
   if (!currentCharacter) return null;
 
@@ -83,9 +43,7 @@ export const JournalTab: React.FC = () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
+        quality: 1,
       });
 
       if (!result.canceled && result.assets && result.assets[0]?.uri) {
@@ -176,49 +134,24 @@ export const JournalTab: React.FC = () => {
           </View>
         </View>
 
-        {/* Identity Inputs (Gender & Alignment) */}
-        <View style={styles.identityInputsRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.fieldLabel}>Gender</Text>
-            <TextInput
-              style={[styles.input, { color: theme.text, backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}
-              value={currentCharacter.gender}
-              onChangeText={(t) => updateCharacter(currentCharacter.id, { gender: t })}
-              placeholder="e.g. Female / Male / Non-binary"
-              placeholderTextColor={theme.textMuted}
-            />
-          </View>
-
-          <View style={{ flex: 1 }}>
-            <Text style={styles.fieldLabel}>Alignment</Text>
-            <TextInput
-              style={[styles.input, { color: theme.text, backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}
-              value={currentCharacter.alignment}
-              onChangeText={(t) => updateCharacter(currentCharacter.id, { alignment: t })}
-              placeholder="e.g. Chaotic Good"
-              placeholderTextColor={theme.textMuted}
-            />
-          </View>
+        <View style={{ marginTop: 14 }}>
+          <Text style={styles.fieldLabel}>Gender</Text>
+          <TextInput
+            style={[styles.input, { color: theme.text, backgroundColor: theme.surfaceHighlight, borderColor: theme.border }]}
+            value={currentCharacter.gender}
+            onChangeText={(t) => updateCharacter(currentCharacter.id, { gender: t })}
+            placeholder="e.g. Female / Male / Non-binary"
+            placeholderTextColor={theme.textMuted}
+          />
         </View>
 
-        {/* Alignment Quick Pick Pills */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
-          {ALIGNMENT_OPTIONS.map((al) => (
-            <TouchableOpacity
-              key={al}
-              onPress={() => updateCharacter(currentCharacter.id, { alignment: al })}
-              style={[
-                styles.alignmentPill,
-                {
-                  backgroundColor: currentCharacter.alignment === al ? theme.accentGlow : theme.surfaceHighlight,
-                  borderColor: currentCharacter.alignment === al ? theme.accentHover : theme.border,
-                  borderWidth: 1,
-                },
-              ]}>
-              <Text style={{ color: currentCharacter.alignment === al ? theme.text : theme.textSecondary, fontSize: 11, fontWeight: "600" }}>{al}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <View style={{ marginTop: 14 }}>
+          <Text style={styles.fieldLabel}>Alignment</Text>
+          <AlignmentGrid
+            value={currentCharacter.alignment}
+            onChange={(next) => updateCharacter(currentCharacter.id, { alignment: next })}
+          />
+        </View>
       </Card>
 
       {/* Faction Card */}
@@ -296,12 +229,12 @@ export const JournalTab: React.FC = () => {
       </Card>
 
       {/* Auto-Populated Race Lore & Biology */}
-      {raceLore && (
-        <Card style={{ marginBottom: 16, borderColor: theme.borderLight, gap: 10 }}>
+      {loreSections.length > 0 && (
+        <Card testID="race-lore-card" style={{ marginBottom: 16, borderColor: theme.borderLight, gap: 10 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
               <Ionicons name="book-outline" size={18} color={theme.accentHover} />
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              <Text style={[styles.sectionTitle, { color: theme.text, flexShrink: 1 }]}>
                 {currentCharacter.race?.name} Lore & Biology
               </Text>
             </View>
@@ -327,17 +260,7 @@ export const JournalTab: React.FC = () => {
               }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Ionicons
-                  name={
-                    sec.title.toLowerCase().includes("age")
-                      ? "hourglass-outline"
-                      : sec.title.toLowerCase().includes("size")
-                        ? "body-outline"
-                        : sec.title.toLowerCase().includes("align")
-                          ? "compass-outline"
-                          : sec.title.toLowerCase().includes("lang")
-                            ? "chatbubble-ellipses-outline"
-                            : "information-circle-outline"
-                  }
+                  name={loreIconName(sec.title)}
                   size={14}
                   color={theme.accentHover}
                 />
@@ -345,9 +268,7 @@ export const JournalTab: React.FC = () => {
                   {sec.title}
                 </Text>
               </View>
-              <Text style={{ color: theme.textSecondary, fontSize: 12, lineHeight: 18 }}>
-                {sec.content.replace(/\*\*/g, "").replace(/###?\s+/g, "")}
-              </Text>
+              <FormattedDescription content={sec.content} compact />
             </View>
           ))}
           {!loreExpanded && loreSections.length > 3 && (
@@ -544,11 +465,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginBottom: 10,
   },
-  identityInputsRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 14,
-  },
   sectionTitle: {
     fontSize: 14,
     fontWeight: "700",
@@ -572,11 +488,5 @@ const styles = StyleSheet.create({
     padding: 10,
     fontSize: 13,
     minHeight: 50,
-  },
-  alignmentPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    marginRight: 6,
   },
 });

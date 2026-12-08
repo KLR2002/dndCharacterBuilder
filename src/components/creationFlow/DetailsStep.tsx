@@ -2,10 +2,11 @@ import React from "react";
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { useAppTheme } from "../../context/ThemeContext";
 import type { Character } from "../../types/character";
+import { AlignmentGrid } from "../ui/AlignmentGrid";
 import { Card } from "../ui/Card";
 
 /**
- * The Details step: name (required), gender and alignment (optional). The inputs follow the Android input
+ * The Details step: name (required), with optional gender and alignment. The text inputs follow the Android input
  * rules: no fixed height, and on Android no vertical padding or font padding so the text does not clip.
  */
 export function DetailsStep({
@@ -53,15 +54,7 @@ export function DetailsStep({
       </View>
       <View style={{ gap: 4 }}>
         <Text style={[styles.label, { color: theme.textSecondary }]}>Alignment</Text>
-        <TextInput
-          style={inputStyle}
-          value={character.alignment ?? ""}
-          onChangeText={(text) => onUpdate({ alignment: text })}
-          placeholder="Optional"
-          placeholderTextColor={theme.textMuted}
-          maxLength={40}
-          accessibilityLabel="Alignment"
-        />
+        <AlignmentGrid value={character.alignment} onChange={(next) => onUpdate({ alignment: next })} />
       </View>
     </Card>
   );

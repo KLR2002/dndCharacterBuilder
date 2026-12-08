@@ -1349,7 +1349,7 @@ function rolledCharacter(id, name, picks) {
 // A draft on the Review step with every step valid: Fighter 1 with its class skills and Fighting Style picked,
 // Human (Variant in integrated mode), Acolyte, a full standard array, starting gold, and a name. Confirming
 // Review finishes the character and opens its sheet.
-const REVIEW_DRAFT_ID = "char_reviewdraft";
+export const REVIEW_DRAFT_ID = "char_reviewdraft";
 function reviewDraftCharacter() {
   const standardArray = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
   const base = makeChar({
@@ -1457,6 +1457,16 @@ function folderCharacter({ id, name, folderId, createdAt }) {
   });
 }
 
+// A 3:1 portrait with a red left third, a green middle third and a blue right third. A square thumbnail filled from
+// the centre shows only green; a stretched or contained one shows red or blue or empty space at its edges.
+export const PORTRAIT_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 300 100">' +
+    '<rect x="0" y="0" width="100" height="100" fill="#ff0000"/>' +
+    '<rect x="100" y="0" width="100" height="100" fill="#00ff00"/>' +
+    '<rect x="200" y="0" width="100" height="100" fill="#0000ff"/>' +
+    "</svg>",
+)}`;
+
 // The seed the app starts from: the characters, folders, settings, and (integrated mode) the catalog.
 export function buildSeed({ root, integrated }) {
   ROOT = root;
@@ -1482,6 +1492,7 @@ export function buildSeed({ root, integrated }) {
         // Added Proficiencies: a known tool and a known and a long custom language, so the Stats tab shows the "added" rows.
         addedTools: ["Smith's Tools"],
         addedLanguages: ["Elvish", "Dusty Hollow Cant of Vennmoor"],
+        avatarUri: PORTRAIT_URI,
       }),
       makeChar({
         id: DRUID_ID,
@@ -1747,6 +1758,7 @@ export function buildScreens({ integrated }) {
       // The Creation Flow's Spells step (Edit Build on the finished wizard reaches it as well).
       // The Wizard 3 knows 3 cantrips of 3 due and 5 spellbook spells of 10 due (6, then 2 per level): the spellbook counter is red.
       { shot: true, name: "Builder Spells step", route: buildRoute(WIZARD_ID, "spells"), ready: /add spells/i, expect: { texts: ["Cantrips 3/3", "Spellbook 5/10"], fitsWidth: true } },
+      { shot: true, name: "Creation Flow Details step", route: buildRoute(REVIEW_DRAFT_ID, "details"), ready: "Gender", expect: { fitsWidth: true } },
       // The SRD Baseline has one Cleric domain, which the app applies at once, so a Cleric without a domain exists in integrated mode only.
       ...(INTEGRATED
         ? [{ name: "Builder Class equipment cleric", route: buildRoute(CLERIC_ID, "equipment"), ready: "Starting Equipment & Gold:", scrollTo: "Starting Equipment & Gold:", expect: { texts: ["Scale Mail"], absent: ["Warhammer", "Chain Mail"], fitsWidth: true } }]

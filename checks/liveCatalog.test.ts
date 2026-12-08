@@ -10,6 +10,7 @@ import { poolNames, type ChoiceProficiencyGrant } from "../src/rules/proficiency
 import { featSpellChoicesOf, featSpellRuleChoices, offeredRuleChoices, pickRuleChoice, raceSpellRuleChoices, ruleChoiceId } from "../src/rules/ruleChoices.ts";
 import { resolveAncestryState } from "../src/rules/ancestryEngine.ts";
 import { abilityKeyOf } from "../src/rules/abilities.ts";
+import { raceLoreSections } from "../src/rules/raceLore.ts";
 import { originCustomizationAvailable, originCustomizationView } from "../src/rules/originCustomization.ts";
 import { grantedFeatures } from "../src/rules/grantedFeatures.ts";
 import { proficiencySheet } from "../src/rules/proficiencySheet.ts";
@@ -1576,5 +1577,29 @@ test("live catalog: record kind: a character saved on the SRD Baseline keeps its
     featureNamesOf(character, live!.compendium, ["Class", "Subclass", "Background", "Feat"]);
     reconcile(character, live!.compendium, { activeBooks: RECORD_KIND_BOOKS });
     assert.deepEqual(character, before, name);
+  }
+});
+
+test("live catalog: every race's lore sections have no stray # lines, no duplicate titles and no lost description text", { skip: SKIP }, () => {
+  for (const race of live!.collections.races) {
+    const label = `${race.name} (${race.source})`;
+    const sections = raceLoreSections(race);
+    const titles = sections.map((s) => s.title);
+    for (const s of sections) {
+      assert.ok(!s.title.startsWith("#"), `${label}: title "${s.title}" starts with #`);
+      assert.ok(s.content.replace(/#/g, "").trim() !== "", `${label}: section "${s.title}" holds only #`);
+      for (const line of s.content.split("\n")) {
+        assert.ok(!/^#{1,3} /.test(line), `${label}: section "${s.title}" has a heading line "${line}"`);
+      }
+    }
+    assert.equal(new Set(titles).size, titles.length, `${label}: duplicate section titles ${titles.join(", ")}`);
+    const intro = (race.description ?? "").split(/^### /m)[0].trim();
+    assert.equal(titles.includes("Overview"), intro !== "", `${label}: Overview does not match the text before the first heading`);
+    const shown = new Set(sections.flatMap((s) => s.content.split("\n").map((l) => l.trim())));
+    for (const line of (race.description ?? "").split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed || /^### /.test(trimmed)) continue;
+      assert.ok(shown.has(trimmed), `${label}: description line lost: "${trimmed}"`);
+    }
   }
 });
