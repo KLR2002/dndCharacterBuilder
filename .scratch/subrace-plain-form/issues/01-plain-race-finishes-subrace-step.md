@@ -1,6 +1,7 @@
 # 01: The plain race finishes the Subrace step
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 188e39ab; check:all and check:live green; 3 plain-form tests red before the fix; live-catalog probe of all 96 Subrace step options: 3 stuck before, 0 after.
 **Blocked by:** None
 
 ## Bug
@@ -17,9 +18,9 @@ The Subrace step is valid when the held race is the plain form the step offers: 
 
 ## Acceptance Criteria
 
-- [ ] A draft holding Half-Elf [PHB], Dragonborn [PHB] or Tiefling [PHB] with no subrace, on the integrated test catalog, has a valid Subrace step, and `finishCreationStep` on that step advances to Background.
-- [ ] A draft holding Elf [PHB] with no subrace still has an invalid Subrace step (no plain form offered).
-- [ ] A draft holding Half-Elf with a named subrace stays valid.
+- [x] A draft holding Half-Elf [PHB], Dragonborn [PHB] or Tiefling [PHB] with no subrace, on the integrated test catalog, has a valid Subrace step, and `finishCreationStep` on that step advances to Background.
+- [x] A draft holding Elf [PHB] with no subrace still has an invalid Subrace step (no plain form offered).
+- [x] A draft holding Half-Elf with a named subrace stays valid.
 
 ## Verification
 
