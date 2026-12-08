@@ -3,7 +3,7 @@ import type { AsiSelection, Character, CharacterClass, CreationProgress, Creatio
 import { CREATION_STEP_ORDER } from "../types/character.ts";
 import type { ClassData, RaceData, SubraceData } from "../types/dnd5e.ts";
 import { pointBuyValid } from "./pointBuy.ts";
-import { currentCompendium, type Compendium } from "../services/compendium.ts";
+import { currentCompendium, srdBaselineRaces, type Compendium } from "../services/compendium.ts";
 import { allCatalogClasses, allCatalogRaces, type CharacterCatalogs } from "./catalogs.ts";
 import { heldClass } from "./classData.ts";
 import { ABILITIES } from "./abilities.ts";
@@ -24,7 +24,7 @@ import {
   releaseStartingGrantClaim,
   removeClassLevel,
 } from "./builderTransitions.ts";
-import { applyAncestrySelection } from "./ancestryEngine.ts";
+import { applyAncestrySelection, offersPlainRaceForm } from "./ancestryEngine.ts";
 import { reconcile } from "./characterReconciler.ts";
 import { maxHp } from "./hp.ts";
 import { followRaisedMaxHp, fullHealAtLevelUp } from "./hitPoints.ts";
@@ -196,7 +196,9 @@ export function isCreationStepValid(
       return character.race != null;
     case "subrace": {
       if (!offersSubrace(character, races, activeBooks)) return true;
-      return findHeldRace(races, character.race, activeBooks).subrace != null;
+      const held = findHeldRace(races, character.race, activeBooks);
+      if (held.subrace != null) return true;
+      return !character.race?.subraceName && held.race != null && offersPlainRaceForm(held.race, srdBaselineRaces());
     }
     case "background":
       return character.background != null;
