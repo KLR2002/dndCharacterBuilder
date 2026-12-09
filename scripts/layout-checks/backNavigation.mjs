@@ -22,9 +22,11 @@ async function openSheetFromHome(page) {
   await visibleBack(page).waitFor({ state: "visible", timeout: 10000 });
 }
 
+// Phones open Level up and Edit Build from the sheet menu; wide layouts show them in the tab rail.
 async function openSheetMenuRow(page, label) {
-  await page.getByRole("button", { name: "Sheet menu" }).click();
-  await page.getByText(label, { exact: true }).last().click();
+  const menu = page.getByRole("button", { name: "Sheet menu" }).locator("visible=true");
+  if ((await menu.count()) > 0) await menu.click();
+  await page.getByText(label, { exact: true }).locator("visible=true").last().click();
 }
 
 async function backToSheetFromEditBuild(page) {

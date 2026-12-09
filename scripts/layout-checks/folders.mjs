@@ -1699,9 +1699,9 @@ function folderHeaderCentres() {
   };
   return [...document.querySelectorAll('[data-testid^="folder-header-"]')].filter(visible).map((header) => {
     const leaves = [...header.querySelectorAll("*")].filter((el) => el.children.length === 0 && visible(el) && el.textContent.trim() !== "");
-    const digits = leaves.find((el) => /^\d+$/.test(el.textContent.trim()));
     const label = header.querySelector('[aria-label^="Toggle folder "]')?.getAttribute("aria-label").slice("Toggle folder ".length);
     const name = leaves.find((el) => el.textContent.trim() === label);
+    const digits = leaves.find((el) => el !== name && /^\d+$/.test(el.textContent.trim()));
     return {
       name: label ?? header.getAttribute("data-testid"),
       nameCentre: name ? centre(name) : null,
