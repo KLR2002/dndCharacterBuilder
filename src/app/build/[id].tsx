@@ -108,7 +108,7 @@ export default function BuildScreen() {
         : "Continue";
 
   const openStepById = (stepId: CreationStepId) => {
-    router.push(`/build/${character.id}?step=${stepId}` as any);
+    router.replace(`/build/${character.id}?step=${stepId}` as any);
   };
 
   const onPrimary = () => {
@@ -119,17 +119,17 @@ export default function BuildScreen() {
         updateCharacter(character.id, () => finished);
         const remaining = finished.creationProgress?.needsAttention ?? [];
         if (remaining.length > 0) router.replace(`/build/${character.id}?step=${remaining[0]}` as any);
-        else router.replace(`/character/${character.id}` as any);
+        else router.dismissTo(`/character/${character.id}` as any);
         return;
       }
-      router.replace(`/character/${character.id}` as any);
+      router.dismissTo(`/character/${character.id}` as any);
       return;
     }
     const finished = finishCreationStep(character, openStep, flowOpts);
     updateCharacter(character.id, () => finished);
     const nextStep = finished.creationProgress?.currentStep;
     if (nextStep) router.replace(`/build/${character.id}?step=${nextStep}` as any);
-    else router.replace(`/character/${character.id}` as any);
+    else router.dismissTo(`/character/${character.id}` as any);
   };
 
   const stepViews: FlowStepView[] = steps.map((step: CreationStep) => ({
