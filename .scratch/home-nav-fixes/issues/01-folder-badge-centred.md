@@ -1,6 +1,7 @@
 # 01: Folder count badge centred on the folder name
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** abee9fe1; folder badge check red (3px above) then green at 320, 393, 768, 1280; full SRD layout:check green apart from the back check's phone-only menu step, fixed in e4fe0477; Android 393dp Home screenshot shows centred badges.
 **Blocked by:** None
 
 ## Bug
@@ -13,8 +14,8 @@ Both count badges in `FolderSection.tsx` are centred vertically on the row: pass
 
 ## Acceptance Criteria
 
-- [ ] `ONLY="folder header badge" WIDTHS=393 npm run layout:check` goes from RED (each header "count badge is 3px above the name's centre") to GREEN.
-- [ ] `ONLY="folder" WIDTHS=320 npm run layout:check` stays GREEN.
+- [x] `ONLY="folder header badge" WIDTHS=393 npm run layout:check` goes from RED (each header "count badge is 3px above the name's centre") to GREEN.
+- [x] `ONLY="folder" WIDTHS=320 npm run layout:check` stays GREEN.
 
 ## Verification
 
