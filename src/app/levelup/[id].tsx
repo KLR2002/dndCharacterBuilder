@@ -103,7 +103,7 @@ export default function LevelUpScreen() {
     return () => sub();
   }, [navigation, hasWork, leaving]);
   useEffect(() => {
-    if (leaving && id) router.replace(`/character/${id}` as any);
+    if (leaving && id) router.dismissTo(`/character/${id}` as any);
   }, [leaving, id, router]);
 
   const flowOpts = useMemo(() => ({ activeBooks }), [activeBooks]);

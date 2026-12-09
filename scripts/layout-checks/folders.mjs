@@ -1689,7 +1689,59 @@ async function checkFolderDragWithMouse(ctx, width, meta) {
   }
 }
 
+// Runs in the browser. For each visible folder header, the vertical centres of its name and of its count badge's box
+// (the bordered view around the digits).
+function folderHeaderCentres() {
+  const visible = (el) => el.getClientRects().length > 0;
+  const centre = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.top + r.height / 2;
+  };
+  return [...document.querySelectorAll('[data-testid^="folder-header-"]')].filter(visible).map((header) => {
+    const leaves = [...header.querySelectorAll("*")].filter((el) => el.children.length === 0 && visible(el) && el.textContent.trim() !== "");
+    const label = header.querySelector('[aria-label^="Toggle folder "]')?.getAttribute("aria-label").slice("Toggle folder ".length);
+    const name = leaves.find((el) => el.textContent.trim() === label);
+    const digits = leaves.find((el) => el !== name && /^\d+$/.test(el.textContent.trim()));
+    return {
+      name: label ?? header.getAttribute("data-testid"),
+      nameCentre: name ? centre(name) : null,
+      badgeCentre: digits ? centre(digits.parentElement) : null,
+    };
+  });
+}
+
+// Each folder header's count badge sits on the same line as the folder's name: their vertical centres are within 2px.
+async function checkFolderBadgeCentred(ctx, width, meta) {
+  const page = await ctx.newPage();
+  const prefix = `[${width}px folder badge]`;
+  let failures = 0;
+  await gotoApp(page, `${BASE}/`);
+  await page.getByRole("button", { name: "Toggle folder Trips", exact: true }).waitFor({ state: "visible", timeout: 10000 });
+  await settle(page);
+  const headers = await page.evaluate(folderHeaderCentres);
+  if (headers.length === 0) {
+    failures++;
+    console.log(`${prefix} the home list shows no folder header`);
+  }
+  for (const h of headers) {
+    if (h.nameCentre === null || h.badgeCentre === null) {
+      failures++;
+      console.log(`${prefix} "${h.name}" header has no ${h.nameCentre === null ? "name" : "count badge"}`);
+      continue;
+    }
+    const offset = h.badgeCentre - h.nameCentre;
+    if (Math.abs(offset) > 2) {
+      failures++;
+      console.log(`${prefix} "${h.name}" count badge is ${Math.round(Math.abs(offset))}px ${offset < 0 ? "above" : "below"} the name's centre`);
+    }
+  }
+  if (failures > 0) shotFailed(page, meta, width);
+  await closePage(page);
+  return failures;
+}
+
 export const checks = [
+  { name: "Folder header badge centred", run: checkFolderBadgeCentred },
   { name: "New character draft folder", run: checkDraftFolder },
   { name: "Nested folders on home", run: checkNestedFolders },
   { name: "Folder menu and new subfolder", run: checkFolderMenu },
