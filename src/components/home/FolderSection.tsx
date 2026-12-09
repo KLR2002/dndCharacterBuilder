@@ -55,7 +55,7 @@ export function FolderSection({
     <View style={[styles.folderHeader, styles.folderHeaderCopy, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       <Ionicons name={collapsed ? "folder-outline" : "folder-open"} size={20} color={theme.accentHover} />
       <Text style={[styles.folderTitle, { color: theme.text }]}>{folder.name}</Text>
-      <Badge label={`${count}`} variant="secondary" size="sm" />
+      <Badge label={`${count}`} variant="secondary" size="sm" style={styles.folderBadge} />
     </View>
   );
 
@@ -92,6 +92,7 @@ export function FolderSection({
               label={`${count}`}
               variant="secondary"
               size="sm"
+              style={styles.folderBadge}
             />
 
             <View style={{ flex: 1 }} />
@@ -163,6 +164,9 @@ const styles = StyleSheet.create({
   folderHeaderCopy: {
     marginBottom: 0,
     alignSelf: "flex-start",
+  },
+  folderBadge: {
+    alignSelf: "center",
   },
   folderActionsBtn: {
     width: 48,
