@@ -1,5 +1,5 @@
 import type { ActiveBooks } from "../constants/books.ts";
-import type { Character, AsiSelection } from "../types/character.ts";
+import type { Character, CharacterClass, AsiSelection } from "../types/character.ts";
 import { asiLevels } from "./classData.ts";
 import { reconcile } from "./characterReconciler.ts";
 import { releaseExpandedOnlySpells } from "./backgroundSpells.ts";
@@ -22,6 +22,14 @@ export function subclassLevel(className: string): number {
     return 2;
   }
   return 3;
+}
+
+/**
+ * Names each class with its level in the character's class order, for example "Fighter 5 / Wizard 3".
+ * Returns an empty string when there are no classes.
+ */
+export function classLevelsLabel(classes: readonly CharacterClass[]): string {
+  return classes.map((c) => `${c.className} ${c.level}`).join(" / ");
 }
 
 export interface PendingLevelChoices {

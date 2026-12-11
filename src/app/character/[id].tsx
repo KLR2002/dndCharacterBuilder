@@ -36,6 +36,7 @@ import { useResponsiveLayout } from "../../hooks/useResponsiveLayout";
 import { useSerifFont } from "../../hooks/useSerifFont";
 import { evaluateCharacter } from "../../rules/characterEvaluation";
 import { isCreationFinished } from "../../rules/creationFlow";
+import { classLevelsLabel } from "../../rules/leveling";
 import { MAX_LEVEL } from "../../rules/levelUpFlow";
 import { resolvedSize } from "../../rules/sizeChoice";
 import { currentCompendium } from "../../services/compendium";
@@ -126,9 +127,7 @@ export default function CharacterSheetScreen() {
   const maxHp = evaluated.hp.max;
   const activeWildShape = currentCharacter.activeWildShape;
   const formTempHp = activeWildShape?.tempHp ?? 0;
-  const classSummary = (currentCharacter.classes || [])
-    .map((c) => `${c.className} ${c.level}`)
-    .join(" / ") || "Lvl 1";
+  const classSummary = classLevelsLabel(currentCharacter.classes || []) || "Lvl 1";
   const raceName = currentCharacter.race?.name ?? "Race Unset";
   const sizeSummary = currentCharacter.race ? resolvedSize(currentCharacter, { activeBooks }) : undefined;
   // On phones the line under the name is race • class and level; the size stays only at 768px and up,

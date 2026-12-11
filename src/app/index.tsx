@@ -36,6 +36,7 @@ import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
 import { useSerifFont } from "../hooks/useSerifFont";
 import { currentCreationStep, isCreationFinished } from "../rules/creationFlow";
 import { evaluateCharacter } from "../rules/characterEvaluation";
+import { classLevelsLabel } from "../rules/leveling";
 import { currentCompendium } from "../services/compendium";
 import { Character, Folder } from "../types/character";
 
@@ -332,7 +333,7 @@ deleteCharacter,
   const renderCharacterCard = (char: Character, card = false) => {
     const evaluated = evaluateCharacter(char, { compendium: currentCompendium(), activeBooks });
     const totalLevel = evaluated.totalLevel;
-    const primaryClass = char.classes[0]?.className || "Class Unset";
+    const classLine = classLevelsLabel(char.classes) || "Class Unset";
     const raceName = char.race?.name || "Race Unset";
     // A draft opens into the Creation Flow on its step, never the sheet.
     const draft = !isCreationFinished(char);
@@ -398,7 +399,7 @@ deleteCharacter,
 
         {!draft && (
           <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
-            {raceName} • {primaryClass}
+            {raceName} • {classLine}
           </Text>
         )}
 
