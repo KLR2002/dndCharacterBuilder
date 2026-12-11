@@ -1,6 +1,7 @@
 # Home rows list every class with its levels
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** d001fb66, 4dc5ced9 on feat/home-class-levels
 **Blocked by:** none
 
 ## What
@@ -17,6 +18,6 @@ When the line does not fit, it ends in an ellipsis (one line, tail truncation, a
 
 ## Acceptance
 
-- [ ] Unit test (in `checks/`): one class, several classes in stored order, no classes.
-- [ ] Layout check (in `scripts/layout-checks/`, Home scenario): a seeded multiclass character's Home line reads `<Race> • A x / B y`; at 320 the line stays on one line and does not overflow its row. Red before the change.
-- [ ] Sheet header text is unchanged.
+- [x] Unit test (in `checks/`): one class, several classes in stored order, no classes.
+- [x] Layout check (in `scripts/layout-checks/`, Home scenario): a seeded multiclass character's Home line reads `<Race> • A x / B y`; at 320 the line stays on one line and does not overflow its row. Red before the change.
+- [x] Sheet header text is unchanged.
