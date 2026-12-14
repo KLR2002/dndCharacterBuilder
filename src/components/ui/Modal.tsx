@@ -16,7 +16,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "../../context/ThemeContext";
 import { useResponsiveLayout } from "../../hooks/useResponsiveLayout";
 import { Button } from "./Button";
@@ -53,7 +53,6 @@ export const Modal: React.FC<CustomModalProps> = ({
   hasUnsavedChanges = false,
 }) => {
   const { theme } = useAppTheme();
-  const insets = useSafeAreaInsets();
   const { isPhone } = useResponsiveLayout();
   const [asking, setAsking] = useState(false);
 
@@ -217,72 +216,86 @@ export const Modal: React.FC<CustomModalProps> = ({
       // close path twice per key press with the keydown listener above. So the web Escape path is
       // that listener alone; onRequestClose stays for the native Android Back button.
       onRequestClose={Platform.OS === "web" ? undefined : requestClose}>
-      <View
-        style={[
-          styles.overlay,
-          isPhone ? [styles.sheetOverlay, { paddingBottom: insets.bottom }] : { paddingBottom: Math.max(16, insets.bottom + 16) },
-        ]}>
-        <Pressable style={styles.backdrop} onPress={requestClose} />
-        {isPhone ? (
-          <Animated.View
-            testID="modal-sheet"
-            style={[
-              styles.sheet,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-                maxHeight: `${Math.min(maxHeightPercent, SHEET_MAX_HEIGHT_PERCENT)}%`,
-                transform: [{ translateY: dragY }],
-              },
-            ]}
-            {...sheetPanResponder.panHandlers}>
+      {/* On Android the modal is its own window, so its safe-area insets are measured there, not in the
+          activity window the app-root provider reads. */}
+      <SafeAreaProvider>
+        <ModalOverlay isPhone={isPhone}>
+          <Pressable style={styles.backdrop} onPress={requestClose} />
+          {isPhone ? (
+            <Animated.View
+              testID="modal-sheet"
+              style={[
+                styles.sheet,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  maxHeight: `${Math.min(maxHeightPercent, SHEET_MAX_HEIGHT_PERCENT)}%`,
+                  transform: [{ translateY: dragY }],
+                },
+              ]}
+              {...sheetPanResponder.panHandlers}>
+              <KeyboardAvoidingView
+                behavior={Platform.OS === "ios" ? "padding" : undefined}
+                style={styles.sheetInner}>
+                {content}
+              </KeyboardAvoidingView>
+            </Animated.View>
+          ) : (
             <KeyboardAvoidingView
+              testID="modal-sheet"
               behavior={Platform.OS === "ios" ? "padding" : undefined}
-              style={styles.sheetInner}>
+              style={[
+                styles.container,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  maxHeight: `${maxHeightPercent}%`,
+                },
+              ]}>
               {content}
             </KeyboardAvoidingView>
-          </Animated.View>
-        ) : (
-          <KeyboardAvoidingView
-            testID="modal-sheet"
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-            style={[
-              styles.container,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-                maxHeight: `${maxHeightPercent}%`,
-              },
-            ]}>
-            {content}
-          </KeyboardAvoidingView>
-        )}
+          )}
 
-        {asking ? (
-          <View style={styles.confirmOverlay}>
-            <Pressable style={styles.backdrop} onPress={requestClose} />
-            <View
-              style={[
-                styles.confirmCard,
-                { backgroundColor: theme.surfaceRaised, borderColor: theme.border },
-              ]}>
-              <Text style={[styles.confirmTitle, { color: theme.text }]}>Discard changes?</Text>
-              <View style={styles.confirmRow}>
-                <Button title="Keep editing" variant="ghost" onPress={requestClose} />
-                <Button
-                  title="Discard"
-                  variant="danger"
-                  onPress={() => {
-                    setAsking(false);
-                    onClose();
-                  }}
-                />
+          {asking ? (
+            <View style={styles.confirmOverlay}>
+              <Pressable style={styles.backdrop} onPress={requestClose} />
+              <View
+                style={[
+                  styles.confirmCard,
+                  { backgroundColor: theme.surfaceRaised, borderColor: theme.border },
+                ]}>
+                <Text style={[styles.confirmTitle, { color: theme.text }]}>Discard changes?</Text>
+                <View style={styles.confirmRow}>
+                  <Button title="Keep editing" variant="ghost" onPress={requestClose} />
+                  <Button
+                    title="Discard"
+                    variant="danger"
+                    onPress={() => {
+                      setAsking(false);
+                      onClose();
+                    }}
+                  />
+                </View>
               </View>
             </View>
-          </View>
-        ) : null}
-      </View>
+          ) : null}
+        </ModalOverlay>
+      </SafeAreaProvider>
     </RNModal>
+  );
+};
+
+/** The full-screen layer behind the sheet. It reads the bottom inset from the provider above it. */
+const ModalOverlay: React.FC<{ isPhone: boolean; children: React.ReactNode }> = ({ isPhone, children }) => {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={[
+        styles.overlay,
+        isPhone ? [styles.sheetOverlay, { paddingBottom: insets.bottom }] : { paddingBottom: Math.max(16, insets.bottom + 16) },
+      ]}>
+      {children}
+    </View>
   );
 };
 
