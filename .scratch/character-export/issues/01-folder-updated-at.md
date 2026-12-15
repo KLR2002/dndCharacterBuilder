@@ -1,6 +1,7 @@
 # 01: Folder `updatedAt` stays current
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged into feat/character-export (check:all green)
 
 Spec: `.scratch/character-export/spec.md`
 
@@ -15,8 +16,8 @@ Spec: `.scratch/character-export/spec.md`
 
 ## Acceptance Criteria
 
-- [ ] AC-11: rename, move, and the subfolder moves/renames a deletion makes each set `updatedAt`; collapse leaves it alone; a folder with no `updatedAt` reads as its `createdAt`.
-- [ ] AC-12: the characters a folder deletion moves get a new `updatedAt`; characters in other folders are untouched.
+- [x] AC-11: rename, move, and the subfolder moves/renames a deletion makes each set `updatedAt`; collapse leaves it alone; a folder with no `updatedAt` reads as its `createdAt`.
+- [x] AC-12: the characters a folder deletion moves get a new `updatedAt`; characters in other folders are untouched.
 
 ## Verification
 

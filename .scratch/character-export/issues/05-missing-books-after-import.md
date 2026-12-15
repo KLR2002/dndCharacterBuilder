@@ -1,6 +1,7 @@
 # 05: Missing books after an import
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged into feat/character-export (check:all green)
 
 Spec: `.scratch/character-export/spec.md`
 
@@ -14,7 +15,7 @@ A function beside `checkActiveBooksIntegrity` (`src/rules/builderTransitions.ts`
 
 ## Acceptance Criteria
 
-- [ ] AC-10: characters using a non-admitted book give that book's code once, however many characters or picks use it; characters using only admitted books (and SRD, and custom backgrounds) give an empty list.
+- [x] AC-10: characters using a non-admitted book give that book's code once, however many characters or picks use it; characters using only admitted books (and SRD, and custom backgrounds) give an empty list.
 
 ## Verification
 

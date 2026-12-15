@@ -1,6 +1,7 @@
 # 04: Import backup slot
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged into feat/character-export (check:all green)
 
 Spec: `.scratch/character-export/spec.md`
 
@@ -14,7 +15,7 @@ Storage keeps one backup of the characters and folders from just before an impor
 
 ## Acceptance Criteria
 
-- [ ] AC-9: a second save overwrites the first; restore returns characters and folders to the backup, leaves settings as they were, and clears the slot; an empty slot reports no backup.
+- [x] AC-9: a second save overwrites the first; restore returns characters and folders to the backup, leaves settings as they were, and clears the slot; an empty slot reports no backup.
 
 ## Verification
 

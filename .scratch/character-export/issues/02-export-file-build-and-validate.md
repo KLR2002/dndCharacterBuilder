@@ -1,6 +1,7 @@
 # 02: Character Export file: build and validate
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged into feat/character-export (check:all green)
 
 Spec: `.scratch/character-export/spec.md`
 
@@ -15,8 +16,8 @@ A new pure module holds the file format. `buildCharacterExport(characters, folde
 
 ## Acceptance Criteria
 
-- [ ] AC-1: the built export holds the format number, the date, all characters (drafts too) and folders, with every `avatarUri` null, and no settings, books or catalog.
-- [ ] AC-2: each refusal case above returns a refusal with a reason; a valid file round-trips through build and parse to the same characters and folders (portraits null).
+- [x] AC-1: the built export holds the format number, the date, all characters (drafts too) and folders, with every `avatarUri` null, and no settings, books or catalog.
+- [x] AC-2: each refusal case above returns a refusal with a reason; a valid file round-trips through build and parse to the same characters and folders (portraits null).
 
 ## Verification
 
