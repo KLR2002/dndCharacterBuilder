@@ -1,15 +1,16 @@
 import type { Character, Folder } from "../types/character.ts";
-import { migrateIfNeeded, saveAll, type AppSettings, type StoredState } from "./storage.ts";
+import { migrateIfNeeded, saveAll, saveImportBackup, type AppSettings, type ImportBackup, type StoredState } from "./storage.ts";
 import { saveCompendiumData, type CompendiumCollections } from "./compendiumStorage.ts";
 
 /** The seed file the E2E runner copies into the app's private folder; read once on launch, then deleted. */
 export const E2E_SEED_FILE_NAME = "dnd5e_e2e_seed.json";
 
-/** The seed envelope, the same shape the web seed uses: app state plus an optional Integrated Catalog. */
+/** The seed envelope, the same shape the web seed uses: app state, an optional import backup and an optional Integrated Catalog. */
 export interface E2eSeed {
   characters: Character[];
   folders: Folder[];
   settings: AppSettings;
+  importBackup: ImportBackup | null;
   integrated: CompendiumCollections | null;
 }
 
@@ -63,6 +64,8 @@ export function parseE2eSeed(raw: string): E2eSeed | null {
   if (!isRecord(value)) return null;
   if (!Array.isArray(value.characters) || !Array.isArray(value.folders) || !isRecord(value.settings)) return null;
   if (!("integrated" in value)) return null;
+  const importBackup = value.importBackup ?? null;
+  if (importBackup !== null && !isImportBackup(importBackup)) return null;
   const integrated = value.integrated;
   if (integrated !== null) {
     if (!isRecord(integrated) || typeof integrated.hasIntegratedCatalog !== "boolean") return null;
@@ -80,8 +83,13 @@ export function parseE2eSeed(raw: string): E2eSeed | null {
     characters: normalized.characters,
     folders: normalized.folders,
     settings: normalized.settings,
+    importBackup: importBackup as ImportBackup | null,
     integrated: integrated as CompendiumCollections | null,
   };
+}
+
+function isImportBackup(value: unknown): value is ImportBackup {
+  return isRecord(value) && Array.isArray(value.characters) && Array.isArray(value.folders) && typeof value.importedAt === "number";
 }
 
 /**
@@ -111,6 +119,7 @@ export async function importE2eSeed(): Promise<boolean> {
   const seed = parseE2eSeed(raw);
   if (!seed) return false; // Validate before any write: a broken seed leaves no partial state.
   await saveAll({ characters: seed.characters, folders: seed.folders, settings: seed.settings });
+  if (seed.importBackup !== null) await saveImportBackup(seed.importBackup);
   if (seed.integrated !== null) await saveCompendiumData(seed.integrated);
   return true;
 }

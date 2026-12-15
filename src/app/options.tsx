@@ -29,6 +29,22 @@ import {
 import { ACCENT_PALETTES } from "../constants/theme";
 import { useCharacters } from "../context/CharacterContext";
 import { useAppTheme } from "../context/ThemeContext";
+import {
+  buildCharacterExport,
+  parseCharacterExport,
+  summarizeImport,
+  type ImportMode,
+  type ImportSummary,
+} from "../rules/characterExport";
+import {
+  canExport,
+  exportNotice,
+  importCountLines,
+  importNotices,
+  undoNotice,
+  type ExportNotice,
+} from "../rules/characterExportStatus";
+import { saveExportFile, pickImportFile } from "../services/characterTransfer";
 import { integrationStepTotal } from "../services/scraper/runner";
 
 const DICE_ANIMATION_MODES: { mode: DiceAnimation; label: string }[] = [
@@ -57,9 +73,17 @@ export default function OptionsScreen() {
     triggerIntegration,
     downloadBeasts,
     revertToSrd,
+    characters,
+    folders,
+    importCharacters,
+    undoImport,
+    importBackupDate,
   } = useCharacters();
 
   const [bookSearch, setBookSearch] = useState("");
+  const [transferNotices, setTransferNotices] = useState<ExportNotice[]>([]);
+  const [importPlan, setImportPlan] = useState<{ text: string; summary: ImportSummary } | null>(null);
+  const [confirmUndoVisible, setConfirmUndoVisible] = useState(false);
   const [collapsedCategories, setCollapsedCategories] = useState<
     Record<string, boolean>
   >({});
@@ -180,6 +204,59 @@ export default function OptionsScreen() {
   const selectAll = () => {
     setActiveBooks(ALL_RESOURCE_BOOKS.map((b: ResourceBook) => b.code));
   };
+
+  const runExport = async () => {
+    try {
+      const file = buildCharacterExport(characters, folders, Date.now());
+      const notice = exportNotice(await saveExportFile(JSON.stringify(file), new Date()));
+      if (notice) setTransferNotices([notice]);
+    } catch {
+      setTransferNotices([{ tone: "error", text: "Export failed." }]);
+    }
+  };
+
+  const pickImport = async () => {
+    let text: string | null;
+    try {
+      text = await pickImportFile();
+    } catch {
+      setTransferNotices([{ tone: "error", text: "Import failed." }]);
+      return;
+    }
+    if (text === null) return;
+    const parsed = parseCharacterExport(text);
+    if (!parsed.ok) {
+      setTransferNotices([{ tone: "error", text: parsed.reason }]);
+      return;
+    }
+    setTransferNotices([]);
+    setImportPlan({
+      text,
+      summary: summarizeImport({ characters, folders }, { characters: parsed.characters, folders: parsed.folders }),
+    });
+  };
+
+  const runImport = async (mode: ImportMode) => {
+    if (!importPlan) return;
+    const { text } = importPlan;
+    setImportPlan(null);
+    try {
+      setTransferNotices(importNotices(await importCharacters(text, mode)));
+    } catch {
+      setTransferNotices([{ tone: "error", text: "Import failed." }]);
+    }
+  };
+
+  const runUndo = async () => {
+    setConfirmUndoVisible(false);
+    try {
+      setTransferNotices([undoNotice(await undoImport())]);
+    } catch {
+      setTransferNotices([{ tone: "error", text: "Undo failed." }]);
+    }
+  };
+
+  const planLines = importPlan ? importCountLines(importPlan.summary) : null;
 
   const clearAll = () => {
     setActiveBooks(["PHB"]);
@@ -796,6 +873,43 @@ export default function OptionsScreen() {
           </View>
         )}
 
+        {/* EXPORT & IMPORT SECTION */}
+        <Card style={{ padding: 14, gap: 12 }}>
+          <Text style={[styles.sectionHeading, { color: theme.text }]}>
+            EXPORT & IMPORT
+          </Text>
+          <View style={styles.actionRow}>
+            <Button
+              title="Export"
+              variant="secondary"
+              size="sm"
+              disabled={!canExport(characters.length, folders.length)}
+              onPress={runExport}
+            />
+            <Button title="Import" variant="secondary" size="sm" onPress={pickImport} />
+            {importBackupDate !== null ? (
+              <Button
+                title="Undo import"
+                variant="secondary"
+                size="sm"
+                onPress={() => setConfirmUndoVisible(true)}
+              />
+            ) : null}
+          </View>
+          {transferNotices.map((notice, index) => (
+            <Text
+              key={index}
+              style={{
+                color: notice.tone === "error" ? theme.danger : theme.textSecondary,
+                fontSize: 13,
+                lineHeight: 18,
+              }}
+            >
+              {notice.text}
+            </Text>
+          ))}
+        </Card>
+
         {/* ABOUT & STORAGE SECTION */}
         <Card style={{ padding: 14, gap: 8 }}>
           <Text style={[styles.sectionHeading, { color: theme.text }]}>
@@ -932,6 +1046,46 @@ export default function OptionsScreen() {
         }}
       />
 
+      {/* Import Modal */}
+      <Modal
+        visible={importPlan !== null}
+        onClose={() => setImportPlan(null)}
+        title="Import characters"
+        footer={
+          <View style={styles.modalFooter}>
+            <Button title="Cancel" variant="secondary" onPress={() => setImportPlan(null)} />
+            <Button title="Add" variant="primary" onPress={() => runImport("add")} />
+            <Button title="Replace" variant="danger" onPress={() => runImport("replace")} />
+          </View>
+        }
+      >
+        {planLines ? (
+          <View style={{ gap: 8 }}>
+            <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{planLines.file}</Text>
+            <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{planLines.replace}</Text>
+            <Text style={{ color: theme.textSecondary, fontSize: 13, lineHeight: 18 }}>{planLines.addCharacters}</Text>
+            <Text style={{ color: theme.textSecondary, fontSize: 13, lineHeight: 18 }}>{planLines.addFolders}</Text>
+          </View>
+        ) : null}
+      </Modal>
+
+      {/* Undo Import Modal */}
+      <Modal
+        visible={confirmUndoVisible}
+        onClose={() => setConfirmUndoVisible(false)}
+        title="Undo import?"
+        footer={
+          <View style={styles.modalFooter}>
+            <Button title="Cancel" variant="secondary" onPress={() => setConfirmUndoVisible(false)} />
+            <Button title="Undo import" variant="danger" onPress={runUndo} />
+          </View>
+        }
+      >
+        <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>
+          {`Changes made since the import on ${importBackupDate !== null ? new Date(importBackupDate).toLocaleDateString() : ""} will be lost.`}
+        </Text>
+      </Modal>
+
       {/* Revert Confirmation Modal */}
       <Modal
         visible={confirmRevertVisible}
@@ -1021,6 +1175,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.5,
+  },
+  actionRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  modalFooter: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    gap: 8,
+    width: "100%",
   },
   paletteGrid: {
     gap: 8,
