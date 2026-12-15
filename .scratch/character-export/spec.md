@@ -1,6 +1,6 @@
 # Spec: Character Export
 
-**Status:** ready-for-human
+**Status:** done (all nine tickets merged on feat/character-export; full layout suite, check:all and check:live green)
 
 Decided with the user on 2026-12-15, in a grilling session. Base: `origin/master` at `463e64ea`.
 
