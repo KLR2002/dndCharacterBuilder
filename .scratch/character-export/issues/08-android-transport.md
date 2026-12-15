@@ -1,6 +1,7 @@
 # 08: Android transport
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged into feat/character-export (check:all green)
 
 Spec: `.scratch/character-export/spec.md`
 
@@ -14,7 +15,7 @@ On Android, Export opens the system folder picker and writes `characters-YYYY-MM
 
 ## Acceptance Criteria
 
-- [ ] AC-14: on the Android emulator, Export writes `characters-YYYY-MM-DD.json` into the folder picked, with the export's JSON; Import returns the text of the file picked; cancelling either picker does nothing.
+- [x] AC-14: on the Android emulator, Export writes `characters-YYYY-MM-DD.json` into the folder picked, with the export's JSON; Import returns the text of the file picked; cancelling either picker does nothing.
 
 ## Verification
 

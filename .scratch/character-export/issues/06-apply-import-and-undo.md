@@ -1,6 +1,7 @@
 # 06: Import and Undo work in the app
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged into feat/character-export (check:all green)
 
 Spec: `.scratch/character-export/spec.md`
 
@@ -14,8 +15,8 @@ The app-level path that runs an import and its Undo, with no screen yet. Given a
 
 ## Acceptance Criteria
 
-- [ ] AC-3: an imported legacy-shaped character equals what `loadAll` plus the load-time upgrade gives for the same input.
-- [ ] The backup is saved before the first change, a refused file changes nothing, and Undo restores characters and folders and clears the backup (wiring that AC-3's path depends on; verified below).
+- [x] AC-3: an imported legacy-shaped character equals what `loadAll` plus the load-time upgrade gives for the same input.
+- [x] The backup is saved before the first change, a refused file changes nothing, and Undo restores characters and folders and clears the backup (wiring that AC-3's path depends on; verified below).
 
 ## Verification
 
