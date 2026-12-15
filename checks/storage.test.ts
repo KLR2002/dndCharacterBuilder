@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   __setKvForTests, loadAll, saveAll, updateSettings, loadCharacters,
   loadFolders, loadSettings, saveCharacters, saveFolders, saveSettings,
-  DEFAULT_SETTINGS, migrateIfNeeded,
+  DEFAULT_SETTINGS, migrateIfNeeded, saveImportBackup, readImportBackup, restoreImportBackup,
 } from "../src/services/storage.ts";
 import { makeChar, defaultSettings } from "./testUtils.ts";
 
@@ -232,4 +232,44 @@ test("Skip Beasts reads as off when no value is saved, and a saved true or false
 
 test("Skip Beasts rejects a value that is not a boolean", () => {
   assert.throws(() => migrateIfNeeded({ characters: [], folders: [], settings: { skipBeasts: "yes" } }), /skipBeasts/);
+});
+
+test("import backup: an empty slot reports no backup and restore returns false", async () => {
+  const kv = new Map<string, string>();
+  __setKvForTests(kv);
+  assert.equal(await readImportBackup(), null);
+  assert.equal(await restoreImportBackup(), false);
+  assert.equal(kv.size, 0);
+});
+
+test("import backup: save then read returns characters, folders and the import date", async () => {
+  __setKvForTests(new Map());
+  const folder = { id: "f", name: "Party", createdAt: 1 };
+  const backup = { characters: [makeChar({ name: "Before" })], folders: [folder], importedAt: 1000 };
+  await saveImportBackup(backup);
+  assert.deepEqual(await readImportBackup(), backup);
+});
+
+test("import backup: a second save overwrites the first", async () => {
+  __setKvForTests(new Map());
+  await saveImportBackup({ characters: [makeChar({ name: "First" })], folders: [], importedAt: 1 });
+  const second = { characters: [makeChar({ name: "Second" })], folders: [], importedAt: 2 };
+  await saveImportBackup(second);
+  assert.deepEqual(await readImportBackup(), second);
+});
+
+test("import backup: restore returns characters and folders, leaves settings, clears the slot", async () => {
+  const kv = new Map<string, string>();
+  __setKvForTests(kv);
+  await saveAll({ characters: [makeChar({ name: "Imported" })], folders: [], settings: { ...defaultSettings(), themeAccentId: "blue" } });
+  const folder = { id: "f", name: "Party", createdAt: 1 };
+  await saveImportBackup({ characters: [makeChar({ name: "Before" })], folders: [folder], importedAt: 5 });
+  const settingsBefore = kv.get(SETTINGS);
+  assert.equal(await restoreImportBackup(), true);
+  assert.equal((await loadCharacters())[0].name, "Before");
+  assert.deepEqual(await loadFolders(), [folder]);
+  assert.equal(kv.get(SETTINGS), settingsBefore);
+  assert.equal((await loadSettings()).themeAccentId, "blue");
+  assert.equal(await readImportBackup(), null);
+  assert.equal(await restoreImportBackup(), false);
 });
