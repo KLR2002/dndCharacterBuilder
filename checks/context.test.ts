@@ -9,7 +9,7 @@ import { inMemoryCompendium, loadTestCatalog, makeChar, srdBaselineCompendium } 
 import * as characterImport from "../src/services/characterImport.ts";
 import { upgradeLoadedCharacter } from "../src/rules/loadedCharacterUpgrade.ts";
 import type { AdditionalSpells, BackgroundData, ClassData, FeatData, RaceData } from "../src/types/dnd5e.ts";
-import type { Character } from "../src/types/character.ts";
+import type { Character, Folder } from "../src/types/character.ts";
 import type { Compendium } from "../src/services/compendium.ts";
 import { migrateCharacter } from "../src/rules/migrateCharacter.ts";
 import { migrateSavedPicks } from "../src/rules/savedPicksMigration.ts";
@@ -42,6 +42,8 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
   downloadBeasts?: (...args: unknown[]) => Promise<void>;
   /** Extra stored values, by storage key, present before the first load. */
   storedValues?: Record<string, string>;
+  /** When set, the provider's Date.now() reads this object's `now`, so a test sets the time of each change. */
+  clock?: { now: number };
 } = {}) {
   // Writes still queued from an earlier harness must land in its KV before this one installs a fresh
   // one: loadAll enqueues a read behind them on the storage write queue, so awaiting it drains the queue.
@@ -85,7 +87,10 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
   const exports: any = {};
   const source = readFileSync(new URL("../src/context/CharacterContext.tsx", import.meta.url), "utf8");
   const js = transpileModule(source, { compilerOptions: { module: ModuleKind.CommonJS, jsx: JsxEmit.React, esModuleInterop: true } }).outputText;
-  runInNewContext(js, { exports, console, require: (name: string) => {
+  class ClockDate extends Date {
+    static now() { return options.clock ? options.clock.now : super.now(); }
+  }
+  runInNewContext(js, { exports, console, Date: ClockDate, require: (name: string) => {
     if (name === "react") return react;
     if (name.includes("compendiumStorage")) return {
       ...compendiumStorage,
@@ -466,6 +471,45 @@ test("moveFolder rejects a folder into itself or into its subtree at any depth, 
     await rejected;
   }
   assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("folder edits stamp updatedAt with the clock, and collapsing a folder does not", { timeout: 3000 }, async () => {
+  const clock = { now: 1000 };
+  const h = await providerHarness(undefined, { clock });
+  const stampOf = (id: string) => h.value.folders.find((f: Folder) => f.id === id)?.updatedAt;
+
+  clock.now = 1000;
+  const roads = await renderUntil(h, h.value.createFolder("Roads"));
+  assert.equal(stampOf(roads.id), 1000, "createFolder");
+
+  clock.now = 2000;
+  const trips = await renderUntil(h, h.value.createFolder("Trips", roads.id));
+  clock.now = 2500;
+  const day = await renderUntil(h, h.value.createFolder("Day 1", trips.id));
+  clock.now = 3000;
+  const camp = await renderUntil(h, h.value.createFolder("Camp"));
+
+  clock.now = 4000;
+  await renderUntil(h, h.value.renameFolder(camp.id, "Campfire"));
+  assert.equal(stampOf(camp.id), 4000, "renameFolder");
+
+  clock.now = 5000;
+  await renderUntil(h, h.value.moveFolder(trips.id, camp.id));
+  assert.equal(stampOf(trips.id), 5000, "moveFolder");
+  assert.equal(stampOf(day.id), 2500, "moveFolder leaves the moved folder's subfolders alone");
+
+  clock.now = 6000;
+  await renderUntil(h, h.value.setFolderCollapsed(camp.id, true));
+  assert.equal(h.value.folders.find((f: Folder) => f.id === camp.id)?.collapsed, true);
+  assert.equal(stampOf(camp.id), 4000, "setFolderCollapsed");
+
+  await renderUntil(h, h.value.moveCharacterToFolder("char_test", trips.id));
+  clock.now = 7000;
+  await renderUntil(h, h.value.deleteFolder(trips.id));
+  assert.equal(stampOf(day.id), 7000, "deleteFolder stamps the subfolder it moves up");
+  const moved = h.value.characters.find((c: Character) => c.id === "char_test");
+  assert.equal(moved?.folderId, camp.id);
+  assert.equal(moved?.updatedAt, 7000, "deleteFolder stamps the character it moves out");
 });
 
 test("moveFolder into a clashing place names the clash", { timeout: 3000 }, async () => {
