@@ -377,3 +377,9 @@ _Avoid_: Child folder, nested group
 **Uncategorized**:
 The top level of Home, outside every Folder. A Character or Folder there has no parent.
 _Avoid_: Root, no folder, unsorted
+
+## Moving characters between devices
+
+**Character Export**:
+The JSON file of all a player's Characters and Folders, made for moving them between the player's own devices. It carries no settings, active books, catalog or portraits.
+_Avoid_: Backup, dump, sync
