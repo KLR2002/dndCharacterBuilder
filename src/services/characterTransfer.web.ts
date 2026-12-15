@@ -1,8 +1,7 @@
+import type { SaveResult } from "./characterTransfer.ts";
 import { characterExportFileName } from "./characterExportFileName.ts";
 
 export { characterExportFileName };
-
-export type SaveResult = { ok: true } | { ok: false; reason: string };
 
 export async function saveExportFile(text: string, date: Date): Promise<SaveResult> {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
