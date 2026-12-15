@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { characterExportFileName } from "../src/services/characterTransfer.ts";
+import { characterExportFileName } from "../src/services/characterExportFileName.ts";
 
 test("export file name uses the local date, zero-padded", () => {
   assert.equal(characterExportFileName(new Date(2026, 0, 5, 12, 0, 0)), "characters-2026-01-05.json");
