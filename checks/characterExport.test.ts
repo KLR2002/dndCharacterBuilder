@@ -78,27 +78,70 @@ const refusals: { name: string; text: string; reason: string }[] = [
   { name: "a missing folders array", text: JSON.stringify({ format: 1, characters: [] }), reason: "Not a Character Export file" },
   {
     name: "a character without a string id",
-    text: JSON.stringify({ format: 1, characters: [{ name: "No Id" }], folders: [] }),
+    text: JSON.stringify({ format: 1, characters: [{ name: "No Id", createdAt: 1 }], folders: [] }),
     reason: "Not a Character Export file",
   },
   {
     name: "a folder without a string id",
-    text: JSON.stringify({ format: 1, characters: [], folders: [{ name: "Camp" }] }),
+    text: JSON.stringify({ format: 1, characters: [], folders: [{ name: "Camp", createdAt: 1 }] }),
     reason: "Not a Character Export file",
   },
   {
     name: "a folder without a name",
-    text: JSON.stringify({ format: 1, characters: [], folders: [{ id: "camp" }] }),
+    text: JSON.stringify({ format: 1, characters: [], folders: [{ id: "camp", createdAt: 1 }] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a folder without a creation date",
+    text: JSON.stringify({ format: 1, characters: [], folders: [{ id: "camp", name: "Camp" }] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a folder whose creation date is not a number",
+    text: JSON.stringify({ format: 1, characters: [], folders: [{ id: "camp", name: "Camp", createdAt: "1" }] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a character without a name",
+    text: JSON.stringify({ format: 1, characters: [{ id: "aster", createdAt: 1 }], folders: [] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a character without a creation date",
+    text: JSON.stringify({ format: 1, characters: [{ id: "aster", name: "Aster Vale" }], folders: [] }),
     reason: "Not a Character Export file",
   },
   {
     name: "a repeated character id",
-    text: JSON.stringify({ format: 1, characters: [{ id: "aster" }, { id: "aster" }], folders: [] }),
+    text: JSON.stringify({
+      format: 1,
+      characters: [{ id: "aster", name: "A", createdAt: 1 }, { id: "aster", name: "B", createdAt: 1 }],
+      folders: [],
+    }),
     reason: "Not a Character Export file",
   },
   {
     name: "a repeated folder id",
-    text: JSON.stringify({ format: 1, characters: [], folders: [{ id: "camp", name: "A" }, { id: "camp", name: "B" }] }),
+    text: JSON.stringify({
+      format: 1,
+      characters: [],
+      folders: [{ id: "camp", name: "A", createdAt: 1 }, { id: "camp", name: "B", createdAt: 1 }],
+    }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a format number of 0",
+    text: JSON.stringify({ format: 0, characters: [], folders: [] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a format number of -1",
+    text: JSON.stringify({ format: -1, characters: [], folders: [] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a format number that is not a whole number",
+    text: JSON.stringify({ format: 1.5, characters: [], folders: [] }),
     reason: "Not a Character Export file",
   },
   {
@@ -118,8 +161,8 @@ for (const c of refusals) {
 test("a file with the same id on a character and a folder is accepted, since the lists are separate", () => {
   const text = JSON.stringify({
     format: 1,
-    characters: [{ id: "shared" }],
-    folders: [{ id: "shared", name: "Shared" }],
+    characters: [{ id: "shared", name: "Shared", createdAt: 1 }],
+    folders: [{ id: "shared", name: "Shared", createdAt: 1 }],
   });
   assert.equal(parseCharacterExport(text).ok, true);
 });

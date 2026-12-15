@@ -56,12 +56,10 @@ export function parseCharacterExport(text: string): CharacterExportParse {
   }
 
   for (const c of characters) {
-    if (!isRecord(c) || typeof c.id !== "string") return { ok: false, reason: NOT_AN_EXPORT };
+    if (!isRecord(c) || !hasStoredFields(c)) return { ok: false, reason: NOT_AN_EXPORT };
   }
   for (const f of folders) {
-    if (!isRecord(f) || typeof f.id !== "string" || typeof f.name !== "string") {
-      return { ok: false, reason: NOT_AN_EXPORT };
-    }
+    if (!isRecord(f) || !hasStoredFields(f)) return { ok: false, reason: NOT_AN_EXPORT };
   }
   if (hasRepeat(characters) || hasRepeat(folders)) return { ok: false, reason: NOT_AN_EXPORT };
 
@@ -303,6 +301,14 @@ function findSameNamedPair(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The fields the local store requires of every character and folder (see records() in services/storage.ts). */
+function hasStoredFields(item: Record<string, unknown>): boolean {
+  return typeof item.id === "string"
+    && typeof item.name === "string"
+    && typeof item.createdAt === "number"
+    && Number.isFinite(item.createdAt);
 }
 
 function hasRepeat(items: readonly unknown[]): boolean {
