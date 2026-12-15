@@ -363,6 +363,8 @@ export interface Folder {
   id: string;
   name: string;
   createdAt: number;
+  /** Set by renames, moves and the moves a parent's deletion makes; absent on older folders (read with folderUpdatedAt). */
+  updatedAt?: number;
   /** The folder this one sits in; absent or null reads as top-level. */
   parentId?: string | null;
   collapsed?: boolean;

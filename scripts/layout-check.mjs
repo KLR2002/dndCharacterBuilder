@@ -44,7 +44,7 @@ import {
   stopExpoWeb,
   waitForExpoWeb,
 } from "./lib/app-driver.mjs";
-import { buildScreens, buildSeed } from "./lib/scenarios.mjs";
+import { SEED_VARIANTS, buildScreens, buildSeed } from "./lib/scenarios.mjs";
 import { applyWideOverride } from "./lib/scenario-override.mjs";
 import { playSteps } from "./lib/web-steps.mjs";
 import {
@@ -424,11 +424,14 @@ async function visitScreen(page, width, screen, state) {
 }
 
 // Visits the screens in SCREENS that ONLY selects, on one width's context.
-async function checkScreens(ctx, width) {
+async function checkScreens(ctx, width, variant) {
   const page = await ctx.newPage();
   const state = { route: null };
   let failures = 0;
-  for (const screen of SCREENS) if (selected(screen.name)) failures += await visitScreen(page, width, applyWideOverride(screen, width), state);
+  for (const screen of SCREENS) {
+    if ((screen.seed ?? null) !== variant || !selected(screen.name)) continue;
+    failures += await visitScreen(page, width, applyWideOverride(screen, width), state);
+  }
   await closePage(page);
   return failures;
 }
@@ -462,8 +465,20 @@ function unmatchedOnlyTerms() {
   return ONLY.filter((term) => !names.some((name) => name.includes(term)));
 }
 
-// Runs every check at one width, on that width's own browser context. Returns the number of violations.
+// Runs every check at one width. The screens that name a seed variant run on their own context, seeded with it.
 async function checkWidth(browser, seed, width) {
+  let failures = await checkWidthSeeded(browser, seed, width, null);
+  for (const variant of Object.keys(SEED_VARIANTS)) {
+    if (SCREENS.some((screen) => screen.seed === variant && selected(screen.name))) {
+      failures += await checkWidthSeeded(browser, SEED_VARIANTS[variant](seed), width, variant);
+    }
+  }
+  return failures;
+}
+
+// One browser context at one width, seeded with `seed`: the default screens (variant null) and, for null only, the extra checks.
+// Returns the number of violations.
+async function checkWidthSeeded(browser, seed, width, variant) {
   const startedAt = Date.now();
   const ctx = await browser.newContext({ viewport: { width, height: 851 }, deviceScaleFactor: DSF, hasTouch: true, isMobile: true });
   // React logs "<button> cannot contain a nested <button>" as a console error when a pressable with a
@@ -479,8 +494,8 @@ async function checkWidth(browser, seed, width) {
   });
   try {
     await ctx.addInitScript(seedBrowser, seed);
-    let failures = await checkScreens(ctx, width);
-    for (const check of EXTRA_CHECKS) if (selected(check.name)) failures += await check.run(ctx, width, check);
+    let failures = await checkScreens(ctx, width, variant);
+    if (variant === null) for (const check of EXTRA_CHECKS) if (selected(check.name)) failures += await check.run(ctx, width, check);
     const seen = new Set();
     for (const { text, url } of nestedConsoleErrors) {
       if (seen.has(text)) continue;

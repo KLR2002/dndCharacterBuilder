@@ -4,16 +4,31 @@ import { DEFAULT_ACTIVE_BOOK_CODES, SRD_SOURCE } from "../constants/books";
 import {
   DEFAULT_SETTINGS,
   loadAll,
+  readImportBackup,
+  restoreImportBackup,
   saveCharacters,
   saveFolders,
+  saveImportBackup,
   updateSettings,
 } from "../services/storage";
+import { runImport, type RunImportResult } from "../services/characterImport";
 import type { Character, CreationProgress, Folder } from "../types/character";
 import { applyCharacterUpdate } from "./characterUpdates";
 import type { DiceAnimation } from "../rules/diceAnimation";
+import type { ImportMode } from "../rules/characterExport";
 import { migrateCharacter } from "../rules/migrateCharacter";
-import { folderMoveProblem, folderParentId, isSiblingNameTaken, moveCharactersOutOf, planFolderDelete } from "../rules/folderTree";
-import { migrateSavedPicks } from "../rules/savedPicksMigration";
+import { upgradeLoadedCharacter } from "../rules/loadedCharacterUpgrade";
+import {
+  collapseFolderIn,
+  folderMoveProblem,
+  folderParentId,
+  isSiblingNameTaken,
+  moveCharactersOutOf,
+  moveFolderIn,
+  newFolderRecord,
+  planFolderDelete,
+  renameFolderIn,
+} from "../rules/folderTree";
 import { reconcileForActiveBooks } from "../rules/characterReconciler";
 import { checkActiveBooksIntegrity } from "../rules/builderTransitions";
 import { currentCompendium, integrate as integrateCompendium, revertToSrd as revertCompendiumToSrd } from "../services/compendium";
@@ -89,6 +104,13 @@ interface CharacterContextValue {
   dismissCatalogUpdateNotice: () => Promise<void>;
   triggerIntegration: (onProgress?: (category: string, step: number, total: number) => void) => Promise<void>;
   revertToSrd: () => Promise<void>;
+
+  /** Imports a Character Export file. A refused file changes nothing; otherwise the library is replaced or added to. */
+  importCharacters: (text: string, mode: ImportMode) => Promise<RunImportResult>;
+  /** Restores the library saved before the last import. Returns false when there is no backup to restore. */
+  undoImport: () => Promise<boolean>;
+  /** When the backup taken before the last import was saved, or null when there is none. */
+  importBackupDate: number | null;
 }
 
 const CharacterContext = createContext<CharacterContextValue | null>(null);
@@ -168,6 +190,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
   const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [initError, setInitError] = useState<string | null>(null);
+  const [importBackupDate, setImportBackupDate] = useState<number | null>(null);
 
   // Retry failed initialization only; share pending attempts and never reload edits.
   // Validate the entire load before scheduling any loaded state changes.
@@ -199,13 +222,14 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
         }
         setCatalogRevision(revision => revision + 1);
         setCatalogStale(currentCompendium().stale);
-        const raceCatalog = currentCompendium().for().races();
-        const classCatalog = currentCompendium().for().classes();
+        const importBackup = await readImportBackup().catch((backupErr) => {
+          console.warn("Import backup could not be read:", backupErr);
+          return null;
+        });
         const loadedActiveBooks = loadedSettings.activeResourceBooks || DEFAULT_ACTIVE_BOOK_CODES;
-        const migratedCharacters = loadedChars.map((c) =>
-          migrateSavedPicks(migrateCharacter(c, raceCatalog, classCatalog, loadedActiveBooks), currentCompendium(), loadedActiveBooks),
-        );
+        const migratedCharacters = loadedChars.map((c) => upgradeLoadedCharacter(c, currentCompendium(), loadedActiveBooks));
         setActiveBooksState(loadedActiveBooks);
+        setImportBackupDate(importBackup?.importedAt ?? null);
         setFullHealOnLevelUpState(loadedSettings.fullHealOnLevelUp);
         setDiceAnimationState(loadedSettings.diceAnimation);
         setSkipBeastsState(loadedSettings.skipBeasts === true);
@@ -321,12 +345,8 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
   const createFolder = async (name: string, parentId: string | null = null): Promise<Folder> => {
     requireReady();
     const trimmed = name.trim();
-    const newFolder: Folder = {
-      id: `folder_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      name: trimmed,
-      parentId,
-      createdAt: Date.now(),
-    };
+    const now = Date.now();
+    const newFolder = newFolderRecord(`folder_${now}_${Math.random().toString(36).slice(2, 7)}`, trimmed, parentId, now);
     await changeFolders(previous => {
       if (!trimmed) throw new Error("Folder name is required.");
       if (parentId !== null && !previous.some(f => f.id === parentId)) throw new Error("Folder not found.");
@@ -345,7 +365,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
       if (!folder) throw new Error("Folder not found.");
       const parentId = folderParentId(previous, id);
       if (isSiblingNameTaken(previous, parentId, trimmed, id)) throw new Error("A folder with this name is already here.");
-      return previous.map(f => f.id === id ? { ...f, name: trimmed } : f);
+      return renameFolderIn(previous, id, trimmed, Date.now());
     });
   };
 
@@ -353,7 +373,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
     requireReady();
     await changeFolders(previous => {
       if (!previous.some(f => f.id === id)) throw new Error("Folder not found.");
-      return previous.map(f => f.id === id ? { ...f, collapsed } : f);
+      return collapseFolderIn(previous, id, collapsed);
     });
   };
 
@@ -363,7 +383,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
       const problem = folderMoveProblem(previous, id, parentId);
       if (problem === "clash") throw new Error("A folder with this name is already here.");
       if (problem !== null) throw new Error("Folder can't go there.");
-      return previous.map(f => f.id === id ? { ...f, parentId } : f);
+      return moveFolderIn(previous, id, parentId, Date.now());
     });
   };
 
@@ -372,16 +392,17 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
   // save has landed. A failed folder save therefore leaves every character where it was.
   const deleteFolder = async (id: string) => {
     requireReady();
+    const now = Date.now();
     const removed: { parentId: string | null }[] = [];
     await changeFolders(previous => {
-      const plan = planFolderDelete(previous, id);
+      const plan = planFolderDelete(previous, id, now);
       if (!plan) return previous;
       removed.push({ parentId: plan.parentId });
       return plan.folders;
     });
     const [target] = removed;
     if (!target) return;
-    await changeCharacters(previous => moveCharactersOutOf(previous, id, target.parentId));
+    await changeCharacters(previous => moveCharactersOutOf(previous, id, target.parentId, now));
   };
 
   const moveCharacterToFolder = async (charId: string, folderId: string | null) => {
@@ -483,6 +504,47 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
     await setActiveBooks([SRD_SOURCE]);
   };
 
+  // The plan reads the characters and folders as last rendered. An edit still queued when the import starts
+  // is not in that read, so the import's save would overwrite it.
+  const importCharacters = async (text: string, mode: ImportMode): Promise<RunImportResult> => {
+    if (initialization.current) await initialization.current;
+    requireReady();
+    const now = Date.now();
+    const result = await runImport({
+      text,
+      mode,
+      current: { characters, folders },
+      activeBooks,
+      compendium: currentCompendium(),
+      now,
+      deps: { saveBackup: saveImportBackup },
+    });
+    if (!result.ok) return result;
+    setImportBackupDate(now);
+    await changeFolders(() => result.folders);
+    await changeCharacters(() => result.characters);
+    return result;
+  };
+
+  const undoImport = async (): Promise<boolean> => {
+    if (initialization.current) await initialization.current;
+    requireReady();
+    const backup = await readImportBackup();
+    if (!backup) {
+      setImportBackupDate(null);
+      return false;
+    }
+    const restoredCharacters = backup.characters.map((c) => upgradeLoadedCharacter(c, currentCompendium(), activeBooks));
+    if (!(await restoreImportBackup())) {
+      setImportBackupDate(null);
+      return false;
+    }
+    await changeFolders(() => backup.folders);
+    await changeCharacters(() => restoredCharacters);
+    setImportBackupDate(null);
+    return true;
+  };
+
   const getCharacter = (id: string) => {
     return characters.find((c) => c.id === id);
   };
@@ -573,6 +635,9 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
         dismissCatalogUpdateNotice,
         triggerIntegration,
         revertToSrd,
+        importCharacters,
+        undoImport,
+        importBackupDate,
       }}>
       {children}
     </CharacterContext.Provider>

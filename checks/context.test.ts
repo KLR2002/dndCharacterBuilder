@@ -5,9 +5,11 @@ import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import * as storage from "../src/services/storage.ts";
 import assert from "node:assert/strict";
-import { inMemoryCompendium, loadTestCatalog, makeChar } from "./testUtils.ts";
+import { inMemoryCompendium, loadTestCatalog, makeChar, srdBaselineCompendium } from "./testUtils.ts";
+import * as characterImport from "../src/services/characterImport.ts";
+import { upgradeLoadedCharacter } from "../src/rules/loadedCharacterUpgrade.ts";
 import type { AdditionalSpells, BackgroundData, ClassData, FeatData, RaceData } from "../src/types/dnd5e.ts";
-import type { Character } from "../src/types/character.ts";
+import type { Character, Folder } from "../src/types/character.ts";
 import type { Compendium } from "../src/services/compendium.ts";
 import { migrateCharacter } from "../src/rules/migrateCharacter.ts";
 import { migrateSavedPicks } from "../src/rules/savedPicksMigration.ts";
@@ -38,12 +40,17 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
   catalog?: any;
   /** The beast download the provider calls. Defaults to one that turns the saved Skip Beasts setting off. */
   downloadBeasts?: (...args: unknown[]) => Promise<void>;
+  /** Extra stored values, by storage key, present before the first load. */
+  storedValues?: Record<string, string>;
+  /** When set, the provider's Date.now() reads this object's `now`, so a test sets the time of each change. */
+  clock?: { now: number };
 } = {}) {
   // Writes still queued from an earlier harness must land in its KV before this one installs a fresh
   // one: loadAll enqueues a read behind them on the storage write queue, so awaiting it drains the queue.
   await storage.loadAll();
   const kv = new Map([["@dnd5e_characters", typeof initial === "string" ? initial : JSON.stringify(initial)]]);
   if (options.settings) kv.set("@dnd5e_app_settings", JSON.stringify(options.settings));
+  for (const [key, value] of Object.entries(options.storedValues ?? {})) kv.set(key, value);
   storage.__setKvForTests(kv);
   const slots: any[] = [];
   const setters: any[] = [];
@@ -80,7 +87,10 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
   const exports: any = {};
   const source = readFileSync(new URL("../src/context/CharacterContext.tsx", import.meta.url), "utf8");
   const js = transpileModule(source, { compilerOptions: { module: ModuleKind.CommonJS, jsx: JsxEmit.React, esModuleInterop: true } }).outputText;
-  runInNewContext(js, { exports, console, require: (name: string) => {
+  class ClockDate extends Date {
+    static now() { return options.clock ? options.clock.now : super.now(); }
+  }
+  runInNewContext(js, { exports, console, Date: ClockDate, require: (name: string) => {
     if (name === "react") return react;
     if (name.includes("compendiumStorage")) return {
       ...compendiumStorage,
@@ -99,6 +109,8 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
     if (name.includes("characterUpdates")) return { applyCharacterUpdate };
     if (name.includes("migrateCharacter")) return { migrateCharacter };
     if (name.includes("savedPicksMigration")) return { migrateSavedPicks };
+    if (name.includes("loadedCharacterUpgrade")) return { upgradeLoadedCharacter };
+    if (name.includes("characterImport")) return characterImport;
     if (name.includes("characterReconciler")) return { reconcileForActiveBooks };
     if (name.includes("folderTree")) return {
       isSiblingNameTaken: folderTreeReal.isSiblingNameTaken,
@@ -106,6 +118,10 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
       folderMoveProblem: folderTreeReal.folderMoveProblem,
       moveCharactersOutOf: folderTreeReal.moveCharactersOutOf,
       planFolderDelete: folderTreeReal.planFolderDelete,
+      collapseFolderIn: folderTreeReal.collapseFolderIn,
+      moveFolderIn: folderTreeReal.moveFolderIn,
+      newFolderRecord: folderTreeReal.newFolderRecord,
+      renameFolderIn: folderTreeReal.renameFolderIn,
     };
     if (name.endsWith("services/compendium")) return {
       integrate: (bundle: any) => { integrated = bundle; },
@@ -455,6 +471,45 @@ test("moveFolder rejects a folder into itself or into its subtree at any depth, 
     await rejected;
   }
   assert.equal(h.kv.get("@dnd5e_folders"), before);
+});
+
+test("folder edits stamp updatedAt with the clock, and collapsing a folder does not", { timeout: 3000 }, async () => {
+  const clock = { now: 1000 };
+  const h = await providerHarness(undefined, { clock });
+  const stampOf = (id: string) => h.value.folders.find((f: Folder) => f.id === id)?.updatedAt;
+
+  clock.now = 1000;
+  const roads = await renderUntil(h, h.value.createFolder("Roads"));
+  assert.equal(stampOf(roads.id), 1000, "createFolder");
+
+  clock.now = 2000;
+  const trips = await renderUntil(h, h.value.createFolder("Trips", roads.id));
+  clock.now = 2500;
+  const day = await renderUntil(h, h.value.createFolder("Day 1", trips.id));
+  clock.now = 3000;
+  const camp = await renderUntil(h, h.value.createFolder("Camp"));
+
+  clock.now = 4000;
+  await renderUntil(h, h.value.renameFolder(camp.id, "Campfire"));
+  assert.equal(stampOf(camp.id), 4000, "renameFolder");
+
+  clock.now = 5000;
+  await renderUntil(h, h.value.moveFolder(trips.id, camp.id));
+  assert.equal(stampOf(trips.id), 5000, "moveFolder");
+  assert.equal(stampOf(day.id), 2500, "moveFolder leaves the moved folder's subfolders alone");
+
+  clock.now = 6000;
+  await renderUntil(h, h.value.setFolderCollapsed(camp.id, true));
+  assert.equal(h.value.folders.find((f: Folder) => f.id === camp.id)?.collapsed, true);
+  assert.equal(stampOf(camp.id), 4000, "setFolderCollapsed");
+
+  await renderUntil(h, h.value.moveCharacterToFolder("char_test", trips.id));
+  clock.now = 7000;
+  await renderUntil(h, h.value.deleteFolder(trips.id));
+  assert.equal(stampOf(day.id), 7000, "deleteFolder stamps the subfolder it moves up");
+  const moved = h.value.characters.find((c: Character) => c.id === "char_test");
+  assert.equal(moved?.folderId, camp.id);
+  assert.equal(moved?.updatedAt, 7000, "deleteFolder stamps the character it moves out");
 });
 
 test("moveFolder into a clashing place names the clash", { timeout: 3000 }, async () => {
@@ -1235,4 +1290,67 @@ test("reverting to the SRD Baseline clears the provider's lacksBeasts", async ()
   }
   await revert;
   assert.equal(h.value.lacksBeasts, false);
+});
+
+const IMPORT_BACKUP_KEY = "@dnd5e_import_backup";
+const importFile = (characters: unknown[], folders: unknown[] = []) =>
+  JSON.stringify({ format: 1, exportedAt: "2026-12-15T00:00:00.000Z", characters, folders });
+const FIGHTER_SKILLS_PICKED = ["Athletics", "Perception"];
+const legacyFighterRecord = () => JSON.parse(JSON.stringify(makeChar({
+  classes: [{ className: "Fighter", source: "SRD", level: 1 }],
+  chosenSkills: FIGHTER_SKILLS_PICKED,
+  skillChoices: [{ id: "Class: Fighter", origin: "class", choose: 2, from: ["Athletics", "Perception", "History"], picked: FIGHTER_SKILLS_PICKED }],
+})));
+
+test("importCharacters replaces the library, keeps the replaced one as a backup, and dates the backup", { timeout: 3000 }, async () => {
+  const h = await providerHarness([makeChar({ id: "char_mine", name: "Mine" })], { catalog: srdBaselineCompendium() });
+  assert.equal(h.value.importBackupDate, null);
+  const result = await renderUntil(h, h.value.importCharacters(importFile([makeChar({ id: "char_file", name: "From file" })]), "replace"));
+  assert.equal(result.ok, true);
+  assert.deepEqual(h.value.characters.map((c: Character) => c.id), ["char_file"]);
+  assert.deepEqual(JSON.parse(h.kv.get("@dnd5e_characters")!).map((c: Character) => c.id), ["char_file"]);
+  const backup = JSON.parse(h.kv.get(IMPORT_BACKUP_KEY)!);
+  assert.deepEqual(backup.characters.map((c: Character) => c.id), ["char_mine"]);
+  assert.equal(typeof h.value.importBackupDate, "number");
+  assert.equal(backup.importedAt, h.value.importBackupDate);
+});
+
+test("an imported legacy-shaped character equals the one a load gives the same record", { timeout: 3000 }, async () => {
+  const record = legacyFighterRecord();
+  const loaded = await providerHarness([record], { catalog: srdBaselineCompendium() });
+  const fromLoad = JSON.parse(JSON.stringify(loaded.value.characters));
+  assert.deepEqual(fromLoad[0].proficiencyPicks?.["PHB/Fighter/Starting Proficiencies@1#skills:choice:from"], FIGHTER_SKILLS_PICKED);
+  const result = await renderUntil(loaded, loaded.value.importCharacters(importFile([record]), "replace"));
+  assert.equal(result.ok, true);
+  // Both sides as storage keeps them: an undefined-valued key does not survive the save.
+  assert.deepEqual(JSON.parse(JSON.stringify(loaded.value.characters)), fromLoad);
+});
+
+test("a refused import changes no stored value and leaves the backup date unset", { timeout: 3000 }, async () => {
+  const h = await providerHarness([makeChar({ id: "char_mine" })], { catalog: srdBaselineCompendium() });
+  const before = new Map(h.kv);
+  const result = await h.value.importCharacters("{not json", "add");
+  assert.equal(result.ok, false);
+  assert.deepEqual(h.kv, before);
+  assert.equal(h.value.importBackupDate, null);
+});
+
+test("undoImport restores the replaced library, clears the backup and its date, and reports whether it restored", { timeout: 3000 }, async () => {
+  const h = await providerHarness([makeChar({ id: "char_mine", name: "Mine" })], { catalog: srdBaselineCompendium() });
+  await renderUntil(h, h.value.importCharacters(importFile([makeChar({ id: "char_file" })]), "replace"));
+  assert.equal(await renderUntil(h, h.value.undoImport()), true);
+  assert.deepEqual(h.value.characters.map((c: Character) => c.id), ["char_mine"]);
+  assert.deepEqual(JSON.parse(h.kv.get("@dnd5e_characters")!).map((c: Character) => c.id), ["char_mine"]);
+  assert.equal(h.value.importBackupDate, null);
+  assert.equal(h.kv.has(IMPORT_BACKUP_KEY), false);
+  assert.equal(await renderUntil(h, h.value.undoImport()), false);
+});
+
+test("a stored import backup sets importBackupDate at load", { timeout: 3000 }, async () => {
+  const backup = { characters: [], folders: [], importedAt: 4242 };
+  const h = await providerHarness([makeChar()], {
+    catalog: srdBaselineCompendium(),
+    storedValues: { [IMPORT_BACKUP_KEY]: JSON.stringify(backup) },
+  });
+  assert.equal(h.value.importBackupDate, 4242);
 });

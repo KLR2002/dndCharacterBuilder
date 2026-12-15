@@ -377,3 +377,20 @@ _Avoid_: Child folder, nested group
 **Uncategorized**:
 The top level of Home, outside every Folder. A Character or Folder there has no parent.
 _Avoid_: Root, no folder, unsorted
+
+## Moving characters between devices
+
+**Character Export**:
+The JSON file of all a player's Characters and Folders, made for moving them between the player's own devices. It carries no settings, active books, catalog or portraits.
+_Avoid_: dump, sync
+
+**Replace**:
+The import mode that leaves the device holding exactly the Characters and Folders in the file. What the device held and the file does not is removed; its Settings, active books and catalog are kept.
+_Avoid_: Overwrite, restore
+
+**Add**:
+The import mode that brings the file's Characters and Folders in beside the device's own. A Character or Folder held on both sides takes the copy with the later `updatedAt`; nothing on the device is deleted.
+_Avoid_: Merge, append
+
+**Import Backup**:
+The copy of the Characters and Folders kept from just before the latest import, restored by Undo import. One exists at a time: the next import replaces it. Undo import discards the changes made since the import.

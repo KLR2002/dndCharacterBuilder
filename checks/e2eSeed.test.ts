@@ -188,6 +188,19 @@ test("importer: a seed file that cannot be read leaves no partial state and is n
   assert.deepEqual(await loadAll(), await emptyAppState());
 });
 
+test("with the flag, an import backup in the seed is written to its slot; a malformed one invalidates the seed", async () => {
+  const backup = { characters: [makeChar({ id: "char_backup_1", name: "Old Vex", createdAt: 1, updatedAt: 1 })], folders: [], importedAt: 1765800000000 };
+  const files = new Map([[SEED_URI, JSON.stringify(inventedSeed({ importBackup: backup }))]]);
+  const { kv } = setup(files);
+  process.env.EXPO_PUBLIC_E2E = "1";
+
+  await runE2eSeedHook();
+
+  assert.deepEqual(JSON.parse(kv.get("@dnd5e_import_backup") ?? "null"), backup);
+  assert.equal(parseE2eSeed(JSON.stringify(inventedSeed({ importBackup: { characters: [], folders: [] } }))), null);
+  assert.equal(parseE2eSeed(JSON.stringify(inventedSeed()))?.importBackup, null);
+});
+
 test("importer: parseE2eSeed validates the envelope before any write", () => {
   assert.equal(parseE2eSeed("nope"), null);
   assert.equal(parseE2eSeed("null"), null);

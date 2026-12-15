@@ -7,6 +7,7 @@ const SETTINGS_KEY = "@dnd5e_app_settings";
 const CHARACTERS_KEY = "@dnd5e_characters";
 const FOLDERS_KEY = "@dnd5e_folders";
 const BACKUP_KEY = "@dnd5e_backup_pre_v2";
+const IMPORT_BACKUP_KEY = "@dnd5e_import_backup";
 
 export interface AppSettings {
   schemaVersion: number;
@@ -60,6 +61,12 @@ async function setItem(key: string, value: string): Promise<void> {
   if (testKv) { testKv.set(key, value); return; }
   const { default: storage } = await import("@react-native-async-storage/async-storage");
   await storage.setItem(key, value);
+}
+
+async function removeItem(key: string): Promise<void> {
+  if (testKv) { testKv.delete(key); return; }
+  const { default: storage } = await import("@react-native-async-storage/async-storage");
+  await storage.removeItem(key);
 }
 
 function enqueue<T>(operation: () => Promise<T>): Promise<T> {
@@ -191,6 +198,54 @@ async function readState(): Promise<LoadResult> {
 
 export function loadAll(): Promise<LoadResult> {
   return enqueue(readState);
+}
+
+/** The characters and folders from just before an import, and when that import ran. */
+export interface ImportBackup {
+  characters: Character[];
+  folders: Folder[];
+  importedAt: number;
+}
+
+function parseImportBackup(raw: string): ImportBackup {
+  const value: unknown = JSON.parse(raw);
+  if (!isRecord(value) || typeof value.importedAt !== "number" || !Number.isFinite(value.importedAt)) {
+    throw new Error("Invalid import backup: expected importedAt as a finite number");
+  }
+  return {
+    characters: records<Character>(value.characters, "import backup characters"),
+    folders: records<Folder>(value.folders, "import backup folders"),
+    importedAt: value.importedAt,
+  };
+}
+
+/** Keeps one backup in its own slot; a later save replaces the earlier one. */
+export function saveImportBackup(backup: ImportBackup): Promise<void> {
+  return enqueue(() => setItem(IMPORT_BACKUP_KEY, JSON.stringify({
+    characters: backup.characters,
+    folders: backup.folders,
+    importedAt: backup.importedAt,
+  })));
+}
+
+export function readImportBackup(): Promise<ImportBackup | null> {
+  return enqueue(async () => {
+    const raw = await getItem(IMPORT_BACKUP_KEY);
+    return raw === null ? null : parseImportBackup(raw);
+  });
+}
+
+/** Puts the backed-up characters and folders back, leaves settings untouched, and clears the slot. Returns false when there is no backup. */
+export function restoreImportBackup(): Promise<boolean> {
+  return enqueue(async () => {
+    const raw = await getItem(IMPORT_BACKUP_KEY);
+    if (raw === null) return false;
+    const backup = parseImportBackup(raw);
+    await setItem(CHARACTERS_KEY, JSON.stringify(backup.characters));
+    await setItem(FOLDERS_KEY, JSON.stringify(backup.folders));
+    await removeItem(IMPORT_BACKUP_KEY);
+    return true;
+  });
 }
 
 function requireData(result: LoadResult): StoredState {
