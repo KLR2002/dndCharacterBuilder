@@ -10,9 +10,11 @@ export function canExport(characterCount: number, folderCount: number): boolean 
 }
 
 /** A cancelled save is silent, so it has no notice. */
-export function exportNotice(result: { ok: true } | { ok: false; cancelled?: true; reason: string }): ExportNotice | null {
+export function exportNotice(
+  result: { ok: true } | { ok: false; cancelled: true } | { ok: false; reason: string },
+): ExportNotice | null {
   if (result.ok) return { tone: "info", text: "Exported." };
-  if (result.cancelled) return null;
+  if ("cancelled" in result) return null;
   return { tone: "error", text: result.reason };
 }
 
@@ -31,21 +33,21 @@ function count(n: number, singular: string, plural: string): string {
   return `${n} ${n === 1 ? singular : plural}`;
 }
 
-export function importCountLines(summary: ImportSummary): {
-  file: string;
-  replace: string;
-  addCharacters: string;
-  addFolders: string;
-} {
+export function importCountLines(summary: ImportSummary): string[] {
   const { file, replaceRemoves, add } = summary;
-  const characters = (t: { new: number; updated: number; unchanged: number }) =>
-    `${t.new} new, ${t.updated} updated, ${t.unchanged} unchanged`;
-  return {
-    file: `This file has ${count(file.characters, "character", "characters")} and ${count(file.folders, "folder", "folders")}.`,
-    replace: `Replace removes ${count(replaceRemoves.characters, "character", "characters")} and ${count(replaceRemoves.folders, "folder", "folders")} on this device.`,
-    addCharacters: `Add: ${characters(add.characters)} characters`,
-    addFolders: `Add: ${characters(add.folders)} folders`,
-  };
+  const tally = (t: { new: number; updated: number; unchanged: number }) =>
+    `${t.new} new, ${t.updated} updated, ${t.unchanged} unchanged.`;
+  const lines = [
+    `This file has ${count(file.characters, "character", "characters")} and ${count(file.folders, "folder", "folders")}.`,
+    `Add, characters: ${tally(add.characters)}`,
+  ];
+  if (file.folders > 0) lines.push(`Add, folders: ${tally(add.folders)}`);
+  if (replaceRemoves.characters + replaceRemoves.folders > 0) {
+    lines.push(
+      `Replace removes ${count(replaceRemoves.characters, "character", "characters")} and ${count(replaceRemoves.folders, "folder", "folders")}.`,
+    );
+  }
+  return lines;
 }
 
 export function undoNotice(restored: boolean): ExportNotice {

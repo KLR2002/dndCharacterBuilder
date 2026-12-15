@@ -1588,7 +1588,9 @@ export function buildScreens({ integrated }) {
   // once ready (the web check reads `expect` instead). `scrollTo` scrolls a needle into view. A scenario may
   // also carry `wide`: `{ minWidth, ...overrides }`, merged over the scenario by the web runner
   // (scripts/lib/scenario-override.mjs, applyWideOverride) when the page width is at or above `minWidth`, so one
-  // scenario can assert a different path at wide widths (the Android runner never applies it).
+  // scenario can assert a different path at wide widths (the Android runner never applies it). `seed` names a
+  // SEED_VARIANTS entry the scenario starts from instead of the run's seed; the Android runner re-seeds when it
+  // differs from the previous scenario's.
   const RENDAR_ROUTE = `/character/${CHARACTER_ID}`;
   const DRUID_ROUTE = `/character/${DRUID_ID}`;
   const WIZARD_ROUTE = `/character/${WIZARD_ID}`;

@@ -4,6 +4,7 @@ import { DEFAULT_ACTIVE_BOOK_CODES } from "../src/constants/books.ts";
 import type { CharacterClass, Folder } from "../src/types/character.ts";
 import { runImport, type RunImportInput } from "../src/services/characterImport.ts";
 import type { ImportBackup } from "../src/services/storage.ts";
+import type { Compendium } from "../src/services/compendium.ts";
 import { migrateCharacter } from "../src/rules/migrateCharacter.ts";
 import { migrateSavedPicks } from "../src/rules/savedPicksMigration.ts";
 import { integratedTestCompendium, makeChar, srdBaselineCompendium } from "./testUtils.ts";
@@ -64,6 +65,20 @@ test("a file that fails to parse is refused with its reason, and neither the bac
 
   const tooNew = await runImport(input({ text: JSON.stringify({ format: 99, exportedAt: "x", characters: [], folders: [] }), deps }));
   assert.deepEqual(tooNew, { ok: false, reason: "Update the app to import this file" });
+  assert.equal(saves, 0);
+});
+
+test("a character that fails to upgrade refuses the import with a fixed reason, and no backup is saved", async () => {
+  let saves = 0;
+  const brokenCompendium = {
+    for: () => { throw new Error("internal catalog detail"); },
+  } as unknown as Compendium;
+  const result = await runImport(input({
+    text: fileText([makeChar({ id: "char_file" })]),
+    compendium: brokenCompendium,
+    deps: { saveBackup: async () => { saves += 1; } },
+  }));
+  assert.deepEqual(result, { ok: false, reason: "Import failed. Nothing was changed." });
   assert.equal(saves, 0);
 });
 

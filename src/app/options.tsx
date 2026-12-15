@@ -206,6 +206,7 @@ export default function OptionsScreen() {
   };
 
   const runExport = async () => {
+    setTransferNotices([]);
     try {
       const file = buildCharacterExport(characters, folders, Date.now());
       const notice = exportNotice(await saveExportFile(JSON.stringify(file), new Date()));
@@ -216,6 +217,7 @@ export default function OptionsScreen() {
   };
 
   const pickImport = async () => {
+    setTransferNotices([]);
     let text: string | null;
     try {
       text = await pickImportFile();
@@ -229,7 +231,6 @@ export default function OptionsScreen() {
       setTransferNotices([{ tone: "error", text: parsed.reason }]);
       return;
     }
-    setTransferNotices([]);
     setImportPlan({
       text,
       summary: summarizeImport({ characters, folders }, { characters: parsed.characters, folders: parsed.folders }),
@@ -256,7 +257,7 @@ export default function OptionsScreen() {
     }
   };
 
-  const planLines = importPlan ? importCountLines(importPlan.summary) : null;
+  const planLines = importPlan ? importCountLines(importPlan.summary) : [];
 
   const clearAll = () => {
     setActiveBooks(["PHB"]);
@@ -892,22 +893,27 @@ export default function OptionsScreen() {
                 title="Undo import"
                 variant="secondary"
                 size="sm"
-                onPress={() => setConfirmUndoVisible(true)}
+                onPress={() => {
+                  setTransferNotices([]);
+                  setConfirmUndoVisible(true);
+                }}
               />
             ) : null}
           </View>
-          {transferNotices.map((notice, index) => (
-            <Text
-              key={index}
-              style={{
-                color: notice.tone === "error" ? theme.danger : theme.textSecondary,
-                fontSize: 13,
-                lineHeight: 18,
-              }}
-            >
-              {notice.text}
-            </Text>
-          ))}
+          <View accessibilityLiveRegion="polite" style={{ gap: 12 }}>
+            {transferNotices.map((notice, index) => (
+              <Text
+                key={index}
+                style={{
+                  color: notice.tone === "error" ? theme.danger : theme.textSecondary,
+                  fontSize: 13,
+                  lineHeight: 18,
+                }}
+              >
+                {notice.text}
+              </Text>
+            ))}
+          </View>
         </Card>
 
         {/* ABOUT & STORAGE SECTION */}
@@ -1059,14 +1065,11 @@ export default function OptionsScreen() {
           </View>
         }
       >
-        {planLines ? (
-          <View style={{ gap: 8 }}>
-            <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{planLines.file}</Text>
-            <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{planLines.replace}</Text>
-            <Text style={{ color: theme.textSecondary, fontSize: 13, lineHeight: 18 }}>{planLines.addCharacters}</Text>
-            <Text style={{ color: theme.textSecondary, fontSize: 13, lineHeight: 18 }}>{planLines.addFolders}</Text>
-          </View>
-        ) : null}
+        <View style={{ gap: 8 }}>
+          {planLines.map(line => (
+            <Text key={line} style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{line}</Text>
+          ))}
+        </View>
       </Modal>
 
       {/* Undo Import Modal */}
@@ -1081,9 +1084,11 @@ export default function OptionsScreen() {
           </View>
         }
       >
-        <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>
-          {`Changes made since the import on ${importBackupDate !== null ? new Date(importBackupDate).toLocaleDateString() : ""} will be lost.`}
-        </Text>
+        {importBackupDate !== null ? (
+          <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>
+            {`Changes made since the import on ${new Date(importBackupDate).toLocaleDateString()} will be lost.`}
+          </Text>
+        ) : null}
       </Modal>
 
       {/* Revert Confirmation Modal */}

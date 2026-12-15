@@ -78,27 +78,70 @@ const refusals: { name: string; text: string; reason: string }[] = [
   { name: "a missing folders array", text: JSON.stringify({ format: 1, characters: [] }), reason: "Not a Character Export file" },
   {
     name: "a character without a string id",
-    text: JSON.stringify({ format: 1, characters: [{ name: "No Id" }], folders: [] }),
+    text: JSON.stringify({ format: 1, characters: [{ name: "No Id", createdAt: 1 }], folders: [] }),
     reason: "Not a Character Export file",
   },
   {
     name: "a folder without a string id",
-    text: JSON.stringify({ format: 1, characters: [], folders: [{ name: "Camp" }] }),
+    text: JSON.stringify({ format: 1, characters: [], folders: [{ name: "Camp", createdAt: 1 }] }),
     reason: "Not a Character Export file",
   },
   {
     name: "a folder without a name",
-    text: JSON.stringify({ format: 1, characters: [], folders: [{ id: "camp" }] }),
+    text: JSON.stringify({ format: 1, characters: [], folders: [{ id: "camp", createdAt: 1 }] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a folder without a creation date",
+    text: JSON.stringify({ format: 1, characters: [], folders: [{ id: "camp", name: "Camp" }] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a folder whose creation date is not a number",
+    text: JSON.stringify({ format: 1, characters: [], folders: [{ id: "camp", name: "Camp", createdAt: "1" }] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a character without a name",
+    text: JSON.stringify({ format: 1, characters: [{ id: "aster", createdAt: 1 }], folders: [] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a character without a creation date",
+    text: JSON.stringify({ format: 1, characters: [{ id: "aster", name: "Aster Vale" }], folders: [] }),
     reason: "Not a Character Export file",
   },
   {
     name: "a repeated character id",
-    text: JSON.stringify({ format: 1, characters: [{ id: "aster" }, { id: "aster" }], folders: [] }),
+    text: JSON.stringify({
+      format: 1,
+      characters: [{ id: "aster", name: "A", createdAt: 1 }, { id: "aster", name: "B", createdAt: 1 }],
+      folders: [],
+    }),
     reason: "Not a Character Export file",
   },
   {
     name: "a repeated folder id",
-    text: JSON.stringify({ format: 1, characters: [], folders: [{ id: "camp", name: "A" }, { id: "camp", name: "B" }] }),
+    text: JSON.stringify({
+      format: 1,
+      characters: [],
+      folders: [{ id: "camp", name: "A", createdAt: 1 }, { id: "camp", name: "B", createdAt: 1 }],
+    }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a format number of 0",
+    text: JSON.stringify({ format: 0, characters: [], folders: [] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a format number of -1",
+    text: JSON.stringify({ format: -1, characters: [], folders: [] }),
+    reason: "Not a Character Export file",
+  },
+  {
+    name: "a format number that is not a whole number",
+    text: JSON.stringify({ format: 1.5, characters: [], folders: [] }),
     reason: "Not a Character Export file",
   },
   {
@@ -118,8 +161,8 @@ for (const c of refusals) {
 test("a file with the same id on a character and a folder is accepted, since the lists are separate", () => {
   const text = JSON.stringify({
     format: 1,
-    characters: [{ id: "shared" }],
-    folders: [{ id: "shared", name: "Shared" }],
+    characters: [{ id: "shared", name: "Shared", createdAt: 1 }],
+    folders: [{ id: "shared", name: "Shared", createdAt: 1 }],
   });
   assert.equal(parseCharacterExport(text).ok, true);
 });
@@ -231,6 +274,23 @@ test("Add: a folder with the same id takes the incoming name and parent when its
   assert.equal(out.north.parentId, null, "the later copy's parent wins");
   assert.equal(out.north.collapsed, false, "collapsed stays local even when the file's copy is collapsed");
   assert.deepEqual(result.counts.folders, tally(0, 2, 0));
+});
+
+test("Add: a later copy whose parent would close a cycle keeps this device's parent and takes the rest", () => {
+  const current = {
+    characters: [],
+    folders: [stamped("x", "X", 1), stamped("y", "Y", 1, "x")],
+  };
+  const incoming = {
+    characters: [],
+    folders: [stamped("y", "Y", 0, null), stamped("x", "X from file", 3, "y")],
+  };
+  const result = planImport(current, incoming, "add");
+  const out = Object.fromEntries(result.folders.map(f => [f.id, f]));
+  assert.equal(out.x.parentId, null, "X keeps this device's parent, since X inside Y would close a cycle");
+  assert.equal(out.x.name, "X from file", "the incoming name is still taken");
+  assert.equal(out.x.updatedAt, 3, "the incoming updatedAt is still taken");
+  assert.equal(out.y.parentId, "x");
 });
 
 test("Add: an older folder copy in the file is unchanged", () => {

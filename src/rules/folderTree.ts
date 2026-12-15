@@ -11,7 +11,6 @@ export function folderUpdatedAt(folder: Pick<Folder, "createdAt" | "updatedAt">)
   return folder.updatedAt ?? folder.createdAt;
 }
 
-/** A folder created now: its updatedAt equals its createdAt. */
 export function newFolderRecord(id: string, name: string, parentId: string | null, now: number): Folder {
   return { id, name, parentId, createdAt: now, updatedAt: now };
 }

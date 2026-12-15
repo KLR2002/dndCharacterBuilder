@@ -1,13 +1,13 @@
 // Android transport: the system folder and file pickers of expo-file-system.
 // A cancelled folder picker throws with the code ERR_PICKER_CANCELLED; that is
 // reported as `cancelled: true` (save), never as a failure. A cancelled file
-// picker resolves to null (import). The web build uses characterTransfer.web.ts.
+// picker resolves to null (import).
 import { Directory, File } from "expo-file-system";
 import { characterExportFileName } from "./characterExportFileName.ts";
 
 export { characterExportFileName };
 
-export type SaveResult = { ok: true } | { ok: false; cancelled?: true; reason: string };
+export type SaveResult = { ok: true } | { ok: false; cancelled: true } | { ok: false; reason: string };
 
 const PICKER_CANCELLED = "ERR_PICKER_CANCELLED";
 
@@ -20,7 +20,7 @@ export async function saveExportFile(text: string, date: Date): Promise<SaveResu
   try {
     folder = await Directory.pickDirectoryAsync();
   } catch (error) {
-    if (isPickerCancel(error)) return { ok: false, cancelled: true, reason: "Cancelled" };
+    if (isPickerCancel(error)) return { ok: false, cancelled: true };
     throw error;
   }
   folder.createFile(characterExportFileName(date), "application/json").write(text);

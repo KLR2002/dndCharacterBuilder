@@ -3,8 +3,9 @@
 // (windowed with `--window`) and stops only one it started, refuses any device whose serial is not
 // an emulator, builds the E2E APK incrementally with `-Pe2e` (skipped with `--no-build`) and
 // installs it with `adb install -r`, then for each width sets the screen density and runs every
-// selected scenario in its isolation mode: the first scenario of the width and every `fresh`
-// scenario clear the app's data and copy the seed into its private folder with run-as, a `modal`
+// selected scenario in its isolation mode: the first scenario of the width, every `fresh`
+// scenario, and every scenario whose `seed` variant differs from the previous one's clear the app's
+// data and copy the seed into its private folder with run-as, a `modal`
 // scenario force-stops and relaunches without clearing, a scenario after one that left the route
 // unknown (a modal or a failed one) force-stops and relaunches too, any other scenario only jumps to
 // its route by deep link (not even that when it is the previous scenario's route), and the launch is retried
