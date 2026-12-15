@@ -22,6 +22,7 @@ The app reads these keys when it launches:
 | localStorage | `@dnd5e_characters` | JSON array of characters, built with `makeChar()` from `checks/testUtils.ts` |
 | localStorage | `@dnd5e_folders` | `[]` |
 | localStorage | `@dnd5e_app_settings` | `defaultSettings()` with `hasCompletedFirstRun: true` |
+| localStorage | `@dnd5e_import_backup` | `seed.importBackup` (`{ characters, folders, importedAt }`), written only when the seed carries one, as the `backup` seed variant does |
 | IndexedDB `dnd5e_compendium_db` (v2), store `collections` | `@dnd5e_integrated_compendium` | `integratedCollections(root)`, integrated mode only |
 
 - `seedBrowser(seed)` writes these. Pass it to `context.addInitScript(seedBrowser, seed)` before the first navigation. It runs once per browser context (`__seeded` marks it), so use a new context for each seed.
