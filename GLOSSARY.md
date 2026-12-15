@@ -383,3 +383,11 @@ _Avoid_: Root, no folder, unsorted
 **Character Export**:
 The JSON file of all a player's Characters and Folders, made for moving them between the player's own devices. It carries no settings, active books, catalog or portraits.
 _Avoid_: Backup, dump, sync
+
+**Replace**:
+The import mode that leaves the device holding exactly the Characters and Folders in the file. What the device held and the file does not is removed; its Settings, active books and catalog are kept.
+_Avoid_: Overwrite, restore
+
+**Add**:
+The import mode that brings the file's Characters and Folders in beside the device's own. A Character or Folder held on both sides takes the copy with the later `updatedAt`; nothing on the device is deleted.
+_Avoid_: Merge, append
