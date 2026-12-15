@@ -109,7 +109,6 @@ export function planImport(current: LibraryState, incoming: LibraryState, mode: 
   return mode === "replace" ? planReplace(current, incoming) : planAdd(current, incoming);
 }
 
-/** What the import dialog shows: the file's totals, what Replace removes, and the Add counts. */
 export function summarizeImport(current: LibraryState, incoming: LibraryState): ImportSummary {
   const replace = planReplace(current, incoming).counts;
   return {
