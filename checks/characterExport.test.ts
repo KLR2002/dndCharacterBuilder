@@ -276,6 +276,23 @@ test("Add: a folder with the same id takes the incoming name and parent when its
   assert.deepEqual(result.counts.folders, tally(0, 2, 0));
 });
 
+test("Add: a later copy whose parent would close a cycle keeps this device's parent and takes the rest", () => {
+  const current = {
+    characters: [],
+    folders: [stamped("x", "X", 1), stamped("y", "Y", 1, "x")],
+  };
+  const incoming = {
+    characters: [],
+    folders: [stamped("y", "Y", 0, null), stamped("x", "X from file", 3, "y")],
+  };
+  const result = planImport(current, incoming, "add");
+  const out = Object.fromEntries(result.folders.map(f => [f.id, f]));
+  assert.equal(out.x.parentId, null, "X keeps this device's parent, since X inside Y would close a cycle");
+  assert.equal(out.x.name, "X from file", "the incoming name is still taken");
+  assert.equal(out.x.updatedAt, 3, "the incoming updatedAt is still taken");
+  assert.equal(out.y.parentId, "x");
+});
+
 test("Add: an older folder copy in the file is unchanged", () => {
   const current = { characters: [], folders: [stamped("camp", "Camp", 5)] };
   const incoming = { characters: [], folders: [stamped("camp", "Campfire", 2)] };

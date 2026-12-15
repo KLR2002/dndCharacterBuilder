@@ -164,10 +164,11 @@ function planAdd(current: LibraryState, incoming: LibraryState): ImportPlan {
 
     if (local) {
       if (folderUpdatedAt(incomingFolder) > folderUpdatedAt(local)) {
+        const closesCycle = parentId !== null && reaches(folders, parentId, local.id);
         folders.set(local.id, {
           ...local,
           name: incomingFolder.name,
-          parentId,
+          parentId: closesCycle ? local.parentId : parentId,
           updatedAt: folderUpdatedAt(incomingFolder),
         });
         folderVerdict.set(incomingFolder.id, "updated");
@@ -241,6 +242,18 @@ function planAdd(current: LibraryState, incoming: LibraryState): ImportPlan {
 
 function sameFolderName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** True when following parentId upward from `from` reaches `target`, itself included. */
+function reaches(folders: ReadonlyMap<string, Folder>, from: string, target: string): boolean {
+  const seen = new Set<string>();
+  let cursor: string | null = from;
+  while (cursor !== null && !seen.has(cursor)) {
+    if (cursor === target) return true;
+    seen.add(cursor);
+    cursor = folders.get(cursor)?.parentId ?? null;
+  }
+  return false;
 }
 
 /** Folders ordered so that every folder comes after its resolved parent within the list. */
