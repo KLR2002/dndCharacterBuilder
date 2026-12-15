@@ -5,7 +5,7 @@ A player moves characters between their own devices (phone, tablet, web build) w
 
 ## Decision
 - The file is plain JSON: a format number, the export date, every Character and every Folder. It holds no settings, active books, catalog or portraits, and every `avatarUri` is written as null.
-- Replace makes the device hold exactly the file's Characters and Folders, every folder expanded. It carries deletions.
+- Replace makes the device hold exactly the file's Characters and Folders, every folder expanded. It carries deletions. A Character the device already holds keeps its own `avatarUri`, as Add does; a Character new from the file gets none.
 - Add never deletes. For an id on both sides the copy with the later `updatedAt` wins; an equal or older copy in the file counts as unchanged. A Folder has no `updatedAt` on older saves, so it is read as its `createdAt`.
 - The winning copy keeps this device's local fields: a Folder keeps its `collapsed`, a Character keeps its `avatarUri`.
 - Folder gets `updatedAt`, set by a rename, a move and the moves a parent's deletion makes. Collapsing does not set it.
