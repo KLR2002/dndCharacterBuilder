@@ -2136,11 +2136,11 @@ export function buildScreens({ integrated }) {
         expect: { texts: ["Skip beasts", "Speeds up integration. Worth enabling if you don't plan to play a Druid. Wild Shape keeps the SRD beasts."], absent: ["Download beasts"], fitsWidth: true },
         shot: true,
       },
-            // The Export & import card: with data (the default seed), with no characters or folders (Export disabled),
+      // The Export & import card: with data (the default seed), with no characters or folders (Export disabled),
       // and with an import backup (Undo import shown). The two seed variants are read by SEED_VARIANTS.
-      { name: "Export and import section", route: "/options", ready: /settings & compendium/i, scrollTo: "EXPORT & IMPORT", expect: { texts: ["EXPORT & IMPORT", "Export", "Import"], absent: ["Undo import"], enabled: ["Export", "Import"], fitsWidth: true }, shot: true },
-      { name: "Export and import section empty library", route: "/options", seed: "empty", ready: /settings & compendium/i, scrollTo: "EXPORT & IMPORT", expect: { texts: ["EXPORT & IMPORT", "Import"], disabled: ["Export"], enabled: ["Import"], absent: ["Undo import"], fitsWidth: true }, shot: true },
-      { name: "Export and import section with backup", route: "/options", seed: "backup", ready: /settings & compendium/i, scrollTo: "EXPORT & IMPORT", expect: { texts: ["EXPORT & IMPORT", "Undo import"], enabled: ["Export", "Import", "Undo import"], fitsWidth: true }, shot: true },
+      { name: "Export and import section", route: "/options", ready: /settings & compendium/i, scrollTo: "APP DETAILS", expect: { texts: ["EXPORT & IMPORT", "Export", "Import"], absent: ["Undo import"], enabled: ["Export", "Import"], fitsWidth: true }, shot: true },
+      { name: "Export and import section empty library", route: "/options", seed: "empty", ready: /settings & compendium/i, scrollTo: "APP DETAILS", expect: { texts: ["EXPORT & IMPORT", "Import"], disabled: ["Export"], enabled: ["Import"], absent: ["Undo import"], fitsWidth: true }, shot: true },
+      { name: "Export and import section with backup", route: "/options", seed: "backup", ready: /settings & compendium/i, scrollTo: "APP DETAILS", expect: { texts: ["EXPORT & IMPORT", "Undo import"], enabled: ["Export", "Import", "Undo import"], fitsWidth: true }, shot: true },
       // The floating dice button (label "Dice tray") is on every screen at every width: Home, Options, the
       // character sheet, and the Creation Flow in its draft, Edit Build and Level-Up modes.
       { name: "Dice button on the character list", route: "/", ready: /5e Character Builder/, expect: { labels: ["Dice tray"], fitsWidth: true } },

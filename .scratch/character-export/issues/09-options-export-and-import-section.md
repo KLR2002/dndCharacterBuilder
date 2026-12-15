@@ -1,6 +1,7 @@
 # 09: "Export & import" section in Options
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged into feat/character-export (check:all green, layout scoped web 320-1280, native 360)
 
 Spec: `.scratch/character-export/spec.md`
 
@@ -15,8 +16,8 @@ Options gets an "Export & import" section with **Export**, **Import** and, only 
 
 ## Acceptance Criteria
 
-- [ ] AC-13: the section, its buttons and their states as above; Undo import only with a backup; the Undo confirmation text; no layout violation at the four widths.
-- [ ] AC-15: dialog counts and buttons; Cancel changes nothing; Replace and Add run; the missing-books notice; a refused file shows its reason.
+- [x] AC-13: the section, its buttons and their states as above; Undo import only with a backup; the Undo confirmation text; no layout violation at the four widths.
+- [x] AC-15: dialog counts and buttons; Cancel changes nothing; Replace and Add run; the missing-books notice; a refused file shows its reason.
 
 ## Verification
 
