@@ -5,6 +5,8 @@ import { missingBooks } from "../rules/builderTransitions.ts";
 import { parseCharacterExport, planImport, type ImportMode, type LibraryState } from "../rules/characterExport.ts";
 import { upgradeLoadedCharacter } from "../rules/loadedCharacterUpgrade.ts";
 
+const UPGRADE_FAILED = "Import failed. Nothing was changed.";
+
 export interface ImportDeps {
   saveBackup: (backup: ImportBackup) => Promise<void>;
 }
@@ -34,8 +36,8 @@ export async function runImport(input: RunImportInput): Promise<RunImportResult>
   let incoming: Character[];
   try {
     incoming = parsed.characters.map(c => upgradeLoadedCharacter(c, input.compendium, input.activeBooks));
-  } catch (error) {
-    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+  } catch {
+    return { ok: false, reason: UPGRADE_FAILED };
   }
 
   await input.deps.saveBackup({
