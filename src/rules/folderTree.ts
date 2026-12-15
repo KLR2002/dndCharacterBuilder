@@ -6,6 +6,36 @@ import type { Character, Folder } from "../types/character.ts";
 
 export const MAX_INDENT_LEVEL = 3;
 
+/** When the folder last changed; folders saved before updatedAt existed read as their createdAt. */
+export function folderUpdatedAt(folder: Pick<Folder, "createdAt" | "updatedAt">): number {
+  return folder.updatedAt ?? folder.createdAt;
+}
+
+/** A folder created now: its updatedAt equals its createdAt. */
+export function newFolderRecord(id: string, name: string, parentId: string | null, now: number): Folder {
+  return { id, name, parentId, createdAt: now, updatedAt: now };
+}
+
+/** The folders after `folderId` is renamed to `name` (already trimmed and checked by the caller). */
+export function renameFolderIn(folders: readonly Folder[], folderId: string, name: string, now: number): Folder[] {
+  return folders.map(folder => (folder.id === folderId ? { ...folder, name, updatedAt: now } : folder));
+}
+
+/** The folders after `folderId` is moved into `parentId` (null: top level). Its updatedAt is set, nothing else. */
+export function moveFolderIn(
+  folders: readonly Folder[],
+  folderId: string,
+  parentId: string | null,
+  now: number,
+): Folder[] {
+  return folders.map(folder => (folder.id === folderId ? { ...folder, parentId, updatedAt: now } : folder));
+}
+
+/** The folders after `folderId` is collapsed or expanded. A collapse is not an edit, so updatedAt stays as it was. */
+export function collapseFolderIn(folders: readonly Folder[], folderId: string, collapsed: boolean): Folder[] {
+  return folders.map(folder => (folder.id === folderId ? { ...folder, collapsed } : folder));
+}
+
 function byIdMap(folders: readonly Folder[]): Map<string, Folder> {
   return new Map(folders.map(folder => [folder.id, folder]));
 }
@@ -75,19 +105,20 @@ export function folderCharacterCount(
 /**
  * The folders after `folderId` is deleted: its direct subfolders move to its parent, a subfolder whose name
  * the parent already has (ignoring case) gets " (2)", " (3)", ... until free, and nothing below it changes.
- * Null when no such folder exists. Characters are moved separately by moveCharactersOutOf, because the
- * provider stores folders and characters apart.
+ * Every moved subfolder gets updatedAt = now. Null when no such folder exists. Characters are moved separately
+ * by moveCharactersOutOf, because the provider stores folders and characters apart.
  */
 export function planFolderDelete(
   folders: readonly Folder[],
   folderId: string,
+  now: number,
 ): { folders: Folder[]; parentId: string | null } | null {
   if (!folders.some(folder => folder.id === folderId)) return null;
   const parentId = folderParentId(folders, folderId);
   const movedIds = new Set(childFolders(folders, folderId).map(folder => folder.id));
   let next: Folder[] = folders
     .filter(folder => folder.id !== folderId)
-    .map(folder => (movedIds.has(folder.id) ? { ...folder, parentId } : folder));
+    .map(folder => (movedIds.has(folder.id) ? { ...folder, parentId, updatedAt: now } : folder));
   for (const moved of next.filter(folder => movedIds.has(folder.id))) {
     let name = moved.name;
     for (let suffix = 2; isSiblingNameTaken(next, parentId, name, moved.id); suffix += 1) {
@@ -100,13 +131,19 @@ export function planFolderDelete(
   return { folders: next, parentId };
 }
 
-/** The characters after a folder is deleted: those inside it sit in `parentId` (null for Uncategorized). */
+/**
+ * The characters after a folder is deleted: those inside it sit in `parentId` (null for Uncategorized) and get
+ * updatedAt = now. Characters elsewhere are returned unchanged.
+ */
 export function moveCharactersOutOf(
   characters: readonly Character[],
   folderId: string,
   parentId: string | null,
+  now: number,
 ): Character[] {
-  return characters.map(character => (character.folderId === folderId ? { ...character, folderId: parentId } : character));
+  return characters.map(character => (character.folderId === folderId
+    ? { ...character, folderId: parentId, updatedAt: now }
+    : character));
 }
 
 /**
