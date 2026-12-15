@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadTestCatalog, makeChar } from "./testUtils.ts";
+import { integratedTestCompendium, loadTestCatalog, makeChar } from "./testUtils.ts";
 import {
   ALL_RESOURCE_BOOKS,
   BOOK_CATEGORIES,
   BOOK_CATEGORY_LABELS,
   DEFAULT_ACTIVE_BOOK_CODES,
 } from "../src/constants/books.ts";
-import { checkActiveBooksIntegrity } from "../src/rules/builderTransitions.ts";
+import { checkActiveBooksIntegrity, missingBooks } from "../src/rules/builderTransitions.ts";
 import { BACKGROUND_FEAT_SOURCE } from "../src/constants/rules.ts";
 import type { SpellData, RaceData, ClassData } from "../src/types/dnd5e.ts";
 
@@ -320,6 +320,49 @@ test("books: a feat a background grants is not from a disabled sourcebook, while
     checkActiveBooksIntegrity(bookFeat, ["PHB"]).some((w) => w.includes("Sample Feat") && w.includes("TST")),
     "a feat of a disabled book still warns"
   );
+});
+
+test("missingBooks: each book the characters use and the active books do not admit is listed once, in first-seen order", () => {
+  const integrated = integratedTestCompendium();
+  const first = makeChar({
+    race: { name: "Sample Folk", source: "MPMM" },
+    asiSelections: [
+      { level: 4, type: "feat", featName: "Sample Feat", featSource: "XGE" },
+      { level: 8, type: "feat", featName: "Sample Other", featSource: "XGE" },
+    ],
+  });
+  const second = makeChar({
+    id: "char_second",
+    classes: [{ className: "Warlock", source: "PHB", level: 3, subclassName: "Sample Patron", subclassSource: "XGE" }],
+    originFeats: [{ level: 1, type: "feat", featName: "Sample Feat", featSource: "XGE" }],
+  });
+  assert.deepEqual(missingBooks([first, second], ["PHB"], integrated), ["MPMM", "XGE"]);
+  assert.deepEqual(missingBooks([second, first], ["PHB"], integrated), ["XGE", "MPMM"]);
+});
+
+test("missingBooks: a feat from a non-admitted book is listed, while a background's feat is not", () => {
+  const feat = makeChar({
+    originFeats: [{ level: 1, type: "feat", featName: "Sample Feat", featSource: "TST" }],
+  });
+  assert.deepEqual(missingBooks([feat], ["PHB"], integratedTestCompendium()), ["TST"]);
+
+  const backgroundFeat = makeChar({
+    originFeats: [{ level: 1, type: "feat", featName: "Sample Feat", featSource: BACKGROUND_FEAT_SOURCE }],
+  });
+  assert.deepEqual(missingBooks([backgroundFeat], ["PHB"], integratedTestCompendium()), []);
+});
+
+test("missingBooks: characters using only admitted books, SRD records and a custom background give an empty list", () => {
+  const admitted = makeChar({
+    race: { name: "Sample Folk", source: "PHB" },
+    background: { name: "Acolyte", source: "SRD" },
+    asiSelections: [{ level: 4, type: "feat", featName: "Sample Feat", featSource: "PHB" }],
+  });
+  const custom = makeChar({
+    background: { name: "Sample Custom", source: "XGE", isCustom: true },
+  });
+  assert.deepEqual(missingBooks([admitted, custom], ["PHB"], integratedTestCompendium()), []);
+  assert.deepEqual(missingBooks([], ["PHB"], integratedTestCompendium()), []);
 });
 
 test("books: SRD records are never warned under DEFAULT_ACTIVE_BOOK_CODES, while a disabled book still warns", () => {
