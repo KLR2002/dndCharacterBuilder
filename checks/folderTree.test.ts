@@ -3,17 +3,22 @@ import assert from "node:assert/strict";
 import type { Folder } from "../src/types/character.ts";
 import {
   canMoveFolder,
+  collapseFolderIn,
   dropAllowed,
   childFolders,
   folderCharacterCount,
   folderIndentLevel,
   folderMoveProblem,
   folderParentId,
+  folderUpdatedAt,
   isSiblingNameTaken,
   effectiveFolderId,
   moveCharactersOutOf,
+  moveFolderIn,
   moveTargets,
+  newFolderRecord,
   planFolderDelete,
+  renameFolderIn,
   visibleFolders,
 } from "../src/rules/folderTree.ts";
 import { makeChar } from "./testUtils.ts";
@@ -114,14 +119,14 @@ test("deleting a folder moves its subfolders into its parent, renaming a clash w
     folder("roads-day1", "Day 1", "roads"),
     folder("trips-night", "Night", "trips"),
   ];
-  const plan = planFolderDelete(folders, "trips");
+  const plan = planFolderDelete(folders, "trips", 500);
   assert.ok(plan);
   assert.equal(plan.parentId, "roads");
   assert.deepEqual(plan.folders, [
     folder("roads", "Roads"),
-    folder("trips-day1", "Day 1 (2)", "roads"),
+    { ...folder("trips-day1", "Day 1 (2)", "roads"), updatedAt: 500 },
     folder("roads-day1", "Day 1", "roads"),
-    folder("trips-night", "Night", "roads"),
+    { ...folder("trips-night", "Night", "roads"), updatedAt: 500 },
   ]);
 });
 
@@ -132,11 +137,11 @@ test("deleting a top-level folder moves its subfolders to the top level, and not
     folder("camp-night-dusk", "Dusk", "camp-night"),
     folder("misc", "Misc"),
   ];
-  const plan = planFolderDelete(folders, "camp");
+  const plan = planFolderDelete(folders, "camp", 500);
   assert.ok(plan);
   assert.equal(plan.parentId, null);
   assert.deepEqual(plan.folders, [
-    folder("camp-night", "Night", null),
+    { ...folder("camp-night", "Night", null), updatedAt: 500 },
     folder("camp-night-dusk", "Dusk", "camp-night"),
     folder("misc", "Misc"),
   ]);
@@ -151,7 +156,7 @@ test("moved subfolders that clash with the parent or with each other get distinc
     folder("trips-a", "Day 1", "trips"),
     folder("trips-b", "day 1", "trips"),
   ];
-  const plan = planFolderDelete(folders, "trips");
+  const plan = planFolderDelete(folders, "trips", 500);
   assert.ok(plan);
   assert.deepEqual(
     plan.folders.filter(f => f.id.startsWith("trips-")).map(f => f.name),
@@ -160,22 +165,70 @@ test("moved subfolders that clash with the parent or with each other get distinc
   assert.equal(new Set(plan.folders.filter(f => f.parentId === "roads").map(f => f.name.toLowerCase())).size, 4);
 });
 
-test("a folder that does not exist plans nothing", () => {
-  assert.equal(planFolderDelete([folder("camp", "Camp")], "missing"), null);
+test("every subfolder a deletion moves gets the deletion time, and nothing below it is touched", () => {
+  const folders = [
+    folder("roads", "Roads"),
+    folder("trips", "Trips", "roads"),
+    folder("trips-day1", "Day 1", "trips"),
+    folder("trips-day1-dusk", "Dusk", "trips-day1"),
+  ];
+  const plan = planFolderDelete(folders, "trips", 500);
+  assert.ok(plan);
+  assert.equal(plan.folders.find(f => f.id === "trips-day1")?.updatedAt, 500);
+  assert.equal(plan.folders.find(f => f.id === "trips-day1-dusk")?.updatedAt, undefined);
+  assert.equal(plan.folders.find(f => f.id === "roads")?.updatedAt, undefined);
 });
 
-test("characters in the deleted folder move to its parent and no character is lost", () => {
+test("a folder that does not exist plans nothing", () => {
+  assert.equal(planFolderDelete([folder("camp", "Camp")], "missing", 500), null);
+});
+
+test("characters in the deleted folder move to its parent, get the deletion time, and no character is lost", () => {
   const characters = [
-    makeChar({ id: "aria", folderId: "trips" }),
-    makeChar({ id: "bo", folderId: "trips-day1" }),
-    makeChar({ id: "cy", folderId: null }),
-    makeChar({ id: "di", folderId: "gone" }),
+    makeChar({ id: "aria", folderId: "trips", updatedAt: 1 }),
+    makeChar({ id: "bo", folderId: "trips-day1", updatedAt: 1 }),
+    makeChar({ id: "cy", folderId: null, updatedAt: 1 }),
+    makeChar({ id: "di", folderId: "gone", updatedAt: 1 }),
   ];
-  const moved = moveCharactersOutOf(characters, "trips", "roads");
+  const moved = moveCharactersOutOf(characters, "trips", "roads", 500);
   assert.deepEqual(moved.map(c => c.id), ["aria", "bo", "cy", "di"]);
   assert.deepEqual(moved.map(c => c.folderId), ["roads", "trips-day1", null, "gone"]);
-  const top = moveCharactersOutOf(characters, "trips", null);
+  assert.deepEqual(moved.map(c => c.updatedAt), [500, 1, 1, 1]);
+  const top = moveCharactersOutOf(characters, "trips", null, 500);
   assert.deepEqual(top.map(c => c.folderId), [null, "trips-day1", null, "gone"]);
+});
+
+test("a rename sets updatedAt on that folder only and keeps its createdAt", () => {
+  const folders = [folder("camp", "Camp"), folder("misc", "Misc")];
+  const next = renameFolderIn(folders, "camp", "Base", 500);
+  assert.deepEqual(next, [{ ...folder("camp", "Base"), updatedAt: 500 }, folder("misc", "Misc")]);
+  assert.equal(next[0].createdAt, 1);
+});
+
+test("a move sets updatedAt on that folder only", () => {
+  const folders = [folder("roads", "Roads"), folder("trips", "Trips", "roads"), folder("camp", "Camp")];
+  const next = moveFolderIn(folders, "trips", "camp", 500);
+  assert.deepEqual(next, [
+    folder("roads", "Roads"),
+    { ...folder("trips", "Trips", "camp"), updatedAt: 500 },
+    folder("camp", "Camp"),
+  ]);
+});
+
+test("collapsing a folder leaves its updatedAt alone", () => {
+  const folders: Folder[] = [{ id: "camp", name: "Camp", createdAt: 1, updatedAt: 200 }];
+  const next = collapseFolderIn(folders, "camp", true);
+  assert.deepEqual(next, [{ id: "camp", name: "Camp", createdAt: 1, updatedAt: 200, collapsed: true }]);
+});
+
+test("a folder with no updatedAt reads as its createdAt, and a saved updatedAt wins", () => {
+  assert.equal(folderUpdatedAt(folder("camp", "Camp")), 1);
+  assert.equal(folderUpdatedAt({ ...folder("camp", "Camp"), updatedAt: 300 }), 300);
+});
+
+test("a new folder's updatedAt equals its createdAt", () => {
+  const created = newFolderRecord("camp", "Camp", null, 700);
+  assert.deepEqual(created, { id: "camp", name: "Camp", parentId: null, createdAt: 700, updatedAt: 700 });
 });
 
 test("a search shows only the folders above a matching character, expanded, and keeps saved collapsed states", () => {

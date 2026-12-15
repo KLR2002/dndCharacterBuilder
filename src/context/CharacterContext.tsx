@@ -12,7 +12,17 @@ import type { Character, CreationProgress, Folder } from "../types/character";
 import { applyCharacterUpdate } from "./characterUpdates";
 import type { DiceAnimation } from "../rules/diceAnimation";
 import { migrateCharacter } from "../rules/migrateCharacter";
-import { folderMoveProblem, folderParentId, isSiblingNameTaken, moveCharactersOutOf, planFolderDelete } from "../rules/folderTree";
+import {
+  collapseFolderIn,
+  folderMoveProblem,
+  folderParentId,
+  isSiblingNameTaken,
+  moveCharactersOutOf,
+  moveFolderIn,
+  newFolderRecord,
+  planFolderDelete,
+  renameFolderIn,
+} from "../rules/folderTree";
 import { migrateSavedPicks } from "../rules/savedPicksMigration";
 import { reconcileForActiveBooks } from "../rules/characterReconciler";
 import { checkActiveBooksIntegrity } from "../rules/builderTransitions";
@@ -321,12 +331,8 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
   const createFolder = async (name: string, parentId: string | null = null): Promise<Folder> => {
     requireReady();
     const trimmed = name.trim();
-    const newFolder: Folder = {
-      id: `folder_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      name: trimmed,
-      parentId,
-      createdAt: Date.now(),
-    };
+    const now = Date.now();
+    const newFolder = newFolderRecord(`folder_${now}_${Math.random().toString(36).slice(2, 7)}`, trimmed, parentId, now);
     await changeFolders(previous => {
       if (!trimmed) throw new Error("Folder name is required.");
       if (parentId !== null && !previous.some(f => f.id === parentId)) throw new Error("Folder not found.");
@@ -345,7 +351,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
       if (!folder) throw new Error("Folder not found.");
       const parentId = folderParentId(previous, id);
       if (isSiblingNameTaken(previous, parentId, trimmed, id)) throw new Error("A folder with this name is already here.");
-      return previous.map(f => f.id === id ? { ...f, name: trimmed } : f);
+      return renameFolderIn(previous, id, trimmed, Date.now());
     });
   };
 
@@ -353,7 +359,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
     requireReady();
     await changeFolders(previous => {
       if (!previous.some(f => f.id === id)) throw new Error("Folder not found.");
-      return previous.map(f => f.id === id ? { ...f, collapsed } : f);
+      return collapseFolderIn(previous, id, collapsed);
     });
   };
 
@@ -363,7 +369,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
       const problem = folderMoveProblem(previous, id, parentId);
       if (problem === "clash") throw new Error("A folder with this name is already here.");
       if (problem !== null) throw new Error("Folder can't go there.");
-      return previous.map(f => f.id === id ? { ...f, parentId } : f);
+      return moveFolderIn(previous, id, parentId, Date.now());
     });
   };
 
@@ -372,16 +378,17 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
   // save has landed. A failed folder save therefore leaves every character where it was.
   const deleteFolder = async (id: string) => {
     requireReady();
+    const now = Date.now();
     const removed: { parentId: string | null }[] = [];
     await changeFolders(previous => {
-      const plan = planFolderDelete(previous, id);
+      const plan = planFolderDelete(previous, id, now);
       if (!plan) return previous;
       removed.push({ parentId: plan.parentId });
       return plan.folders;
     });
     const [target] = removed;
     if (!target) return;
-    await changeCharacters(previous => moveCharactersOutOf(previous, id, target.parentId));
+    await changeCharacters(previous => moveCharactersOutOf(previous, id, target.parentId, now));
   };
 
   const moveCharacterToFolder = async (charId: string, folderId: string | null) => {

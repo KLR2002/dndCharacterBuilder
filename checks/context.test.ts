@@ -106,6 +106,10 @@ async function providerHarness(initial: unknown = [makeChar()], options: {
       folderMoveProblem: folderTreeReal.folderMoveProblem,
       moveCharactersOutOf: folderTreeReal.moveCharactersOutOf,
       planFolderDelete: folderTreeReal.planFolderDelete,
+      collapseFolderIn: folderTreeReal.collapseFolderIn,
+      moveFolderIn: folderTreeReal.moveFolderIn,
+      newFolderRecord: folderTreeReal.newFolderRecord,
+      renameFolderIn: folderTreeReal.renameFolderIn,
     };
     if (name.endsWith("services/compendium")) return {
       integrate: (bundle: any) => { integrated = bundle; },
