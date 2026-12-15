@@ -1,7 +1,7 @@
 # 09: "Export & import" section in Options
 
 **Status:** done
-**Landed:** merged into feat/character-export (check:all green, layout scoped web 320-1280, native 360)
+**Landed:** merged into feat/character-export. Layout scenarios green at 320, 393, 768, 1280 (web); native 360 screenshot shows the card and its three buttons. Browser run at 320: Export (2 characters, 1 folder), a non-export file refused with its reason, Cancel changes nothing, Add (1 new, 0 updated, 1 unchanged), Replace (dialog names what it removes), Undo import (restored the pre-Replace state, button disappeared). Missing-books notice not exercised in the browser (covered by unit tests).
 
 Spec: `.scratch/character-export/spec.md`
 

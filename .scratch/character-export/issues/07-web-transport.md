@@ -1,7 +1,7 @@
 # 07: Web transport
 
 **Status:** done
-**Landed:** merged into feat/character-export (check:all green)
+**Landed:** merged into feat/character-export. Browser run (Chromium, Playwright): export downloaded `characters-2026-12-05.json` byte-identical to the input; the chooser returned the file text (77 chars); cancel returned null (a synthetic `cancel` event, not a real dismissal).
 
 Spec: `.scratch/character-export/spec.md`
 

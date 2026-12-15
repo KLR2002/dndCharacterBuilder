@@ -1,7 +1,7 @@
 # 08: Android transport
 
 **Status:** done
-**Landed:** merged into feat/character-export (check:all green)
+**Landed:** merged into feat/character-export. Emulator (Small_Phone): export wrote `/sdcard/Documents/characters-2026-12-15.json` (121 B, content matched); import returned the picked file text; both cancels harmless. A second export on the same day makes `characters-<date> (1).json` (the system picker never overwrites). Some folders (Download) are refused by the system picker.
 
 Spec: `.scratch/character-export/spec.md`
 

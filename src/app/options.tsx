@@ -900,20 +900,22 @@ export default function OptionsScreen() {
               />
             ) : null}
           </View>
-          <View accessibilityLiveRegion="polite" style={{ gap: 12 }}>
-            {transferNotices.map((notice, index) => (
-              <Text
-                key={index}
-                style={{
-                  color: notice.tone === "error" ? theme.danger : theme.textSecondary,
-                  fontSize: 13,
-                  lineHeight: 18,
-                }}
-              >
-                {notice.text}
-              </Text>
-            ))}
-          </View>
+          {transferNotices.length > 0 ? (
+            <View accessibilityLiveRegion="polite" style={{ gap: 12 }}>
+              {transferNotices.map((notice, index) => (
+                <Text
+                  key={index}
+                  style={{
+                    color: notice.tone === "error" ? theme.danger : theme.textSecondary,
+                    fontSize: 13,
+                    lineHeight: 18,
+                  }}
+                >
+                  {notice.text}
+                </Text>
+              ))}
+            </View>
+          ) : null}
         </Card>
 
         {/* ABOUT & STORAGE SECTION */}
