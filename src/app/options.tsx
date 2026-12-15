@@ -256,7 +256,7 @@ export default function OptionsScreen() {
     }
   };
 
-  const planLines = importPlan ? importCountLines(importPlan.summary) : null;
+  const planLines = importPlan ? importCountLines(importPlan.summary) : [];
 
   const clearAll = () => {
     setActiveBooks(["PHB"]);
@@ -1059,14 +1059,11 @@ export default function OptionsScreen() {
           </View>
         }
       >
-        {planLines ? (
-          <View style={{ gap: 8 }}>
-            <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{planLines.file}</Text>
-            <Text style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{planLines.replace}</Text>
-            <Text style={{ color: theme.textSecondary, fontSize: 13, lineHeight: 18 }}>{planLines.addCharacters}</Text>
-            <Text style={{ color: theme.textSecondary, fontSize: 13, lineHeight: 18 }}>{planLines.addFolders}</Text>
-          </View>
-        ) : null}
+        <View style={{ gap: 8 }}>
+          {planLines.map(line => (
+            <Text key={line} style={{ color: theme.text, fontSize: 14, lineHeight: 20 }}>{line}</Text>
+          ))}
+        </View>
       </Modal>
 
       {/* Undo Import Modal */}
