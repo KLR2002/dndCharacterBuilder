@@ -1065,8 +1065,66 @@ export function reclaimBackgroundGrants(character: Character, backgroundData?: B
   return { ...grantBackground(character, backgroundData), backgroundGrantsApplied: true };
 }
 
+/** A record a character holds that was taken from a book (`code`), in the order the integrity warnings list them. */
+interface UsedSource {
+  kind: "race" | "subrace" | "class" | "subclass" | "background" | "feat" | "spell" | "item" | "ritual";
+  name: string | undefined;
+  code: string;
+}
+
+/** The kinds `missingBooks` reports. Spells, items and Ritual Book entries are checked only by the integrity warnings. */
+const MISSING_BOOK_KINDS: ReadonlySet<UsedSource["kind"]> = new Set(["race", "subrace", "class", "subclass", "background", "feat"]);
+
+/** Every catalog-backed source a character holds, in warning order. Custom backgrounds and custom items are skipped. */
+function usedSources(character: Character): UsedSource[] {
+  const used: UsedSource[] = [];
+  if (character.race?.source) used.push({ kind: "race", name: character.race.name, code: character.race.source });
+  if (character.race?.subraceSource) used.push({ kind: "subrace", name: character.race.subraceName, code: character.race.subraceSource });
+  for (const cls of character.classes || []) {
+    if (cls.source) used.push({ kind: "class", name: cls.className, code: cls.source });
+    if (cls.subclassSource) {
+      used.push({ kind: "subclass", name: cls.subclassName || cls.subclass || "Unknown", code: cls.subclassSource });
+    }
+  }
+  if (character.background?.source && !isCustomBackground(character.background)) {
+    used.push({ kind: "background", name: character.background.name, code: character.background.source });
+  }
+  for (const asi of character.asiSelections || []) {
+    if (asi.type === "feat" && asi.featSource && asi.featSource !== BACKGROUND_FEAT_SOURCE) {
+      used.push({ kind: "feat", name: asi.featName, code: asi.featSource });
+    }
+  }
+  for (const feat of character.originFeats || []) {
+    if (feat.featSource && feat.featSource !== BACKGROUND_FEAT_SOURCE) {
+      used.push({ kind: "feat", name: feat.featName, code: feat.featSource });
+    }
+  }
+  for (const spell of character.knownSpells || []) {
+    if (spell.source) used.push({ kind: "spell", name: spell.name, code: spell.source });
+  }
+  for (const item of character.items || []) {
+    if (item.source && !item.isCustom) used.push({ kind: "item", name: item.name, code: item.source });
+  }
+  for (const ritual of character.ritualBook || []) {
+    if (ritual.source) used.push({ kind: "ritual", name: ritual.name, code: ritual.source });
+  }
+  return used;
+}
+
+const WARNING_LABELS: Record<UsedSource["kind"], string> = {
+  race: "Race",
+  subrace: "Subrace",
+  class: "Class",
+  subclass: "Subclass",
+  background: "Background",
+  feat: "Feat",
+  spell: "Spell",
+  item: "Item",
+  ritual: "Ritual",
+};
+
 /**
- * Checks character features (race, subrace, classes, subclasses, background, feats, spells, items)
+ * Checks character features (race, subrace, classes, subclasses, background, feats, spells, items, Ritual Book)
  * against active books and returns human-readable warnings for any features from disabled books.
  * A source the Compendium admits for `activeBooks` raises no warning.
  */
@@ -1076,68 +1134,26 @@ export function checkActiveBooksIntegrity(
   compendium: Compendium = currentCompendium()
 ): string[] {
   const listings = compendium.for(activeBooks);
-  const warnings: string[] = [];
-
-  // 1. Race & Subrace
-  if (character.race?.source && !listings.admits(character.race.source)) {
-    warnings.push(`Race "${character.race.name}" is from disabled sourcebook "${character.race.source}".`);
-  }
-  if (character.race?.subraceSource && !listings.admits(character.race.subraceSource)) {
-    warnings.push(`Subrace "${character.race.subraceName}" is from disabled sourcebook "${character.race.subraceSource}".`);
-  }
-
-  // 2. Classes & Subclasses
-  for (const cls of character.classes || []) {
-    if (cls.source && !listings.admits(cls.source)) {
-      warnings.push(`Class "${cls.className}" is from disabled sourcebook "${cls.source}".`);
-    }
-    const subName = cls.subclassName || cls.subclass;
-    if (cls.subclassSource && !listings.admits(cls.subclassSource)) {
-      warnings.push(`Subclass "${subName || "Unknown"}" is from disabled sourcebook "${cls.subclassSource}".`);
-    }
-  }
-
-  // 3. Background
-  if (
-    character.background?.source &&
-    !isCustomBackground(character.background) &&
-    !listings.admits(character.background.source)
-  ) {
-    warnings.push(`Background "${character.background.name}" is from disabled sourcebook "${character.background.source}".`);
-  }
-
-  // 4. Feats (ASIs & Origin Feats)
-  for (const asi of character.asiSelections || []) {
-    if (asi.type === "feat" && asi.featSource && asi.featSource !== BACKGROUND_FEAT_SOURCE && !listings.admits(asi.featSource)) {
-      warnings.push(`Feat "${asi.featName}" is from disabled sourcebook "${asi.featSource}".`);
-    }
-  }
-  for (const feat of character.originFeats || []) {
-    if (feat.featSource && feat.featSource !== BACKGROUND_FEAT_SOURCE && !listings.admits(feat.featSource)) {
-      warnings.push(`Feat "${feat.featName}" is from disabled sourcebook "${feat.featSource}".`);
-    }
-  }
-
-  // 5. Spells
-  for (const spell of character.knownSpells || []) {
-    if (spell.source && !listings.admits(spell.source)) {
-      warnings.push(`Spell "${spell.name}" is from disabled sourcebook "${spell.source}".`);
-    }
-  }
-
-  // 6. Items
-  for (const item of character.items || []) {
-    if (item.source && !item.isCustom && !listings.admits(item.source)) {
-      warnings.push(`Item "${item.name}" is from disabled sourcebook "${item.source}".`);
-    }
-  }
-
-  // 7. Ritual Book
-  for (const ritual of character.ritualBook || []) {
-    if (ritual.source && !listings.admits(ritual.source)) {
-      warnings.push(`Ritual "${ritual.name}" in Ritual Book is from disabled sourcebook "${ritual.source}".`);
-    }
-  }
-
+  const warnings = usedSources(character)
+    .filter((used) => !listings.admits(used.code))
+    .map((used) => {
+      const inRitualBook = used.kind === "ritual" ? " in Ritual Book" : "";
+      return `${WARNING_LABELS[used.kind]} "${used.name}"${inRitualBook} is from disabled sourcebook "${used.code}".`;
+    });
   return Array.from(new Set(warnings));
+}
+
+/**
+ * The distinct book codes the characters' race, subrace, classes, subclasses, background and feats use that
+ * `activeBooks` does not admit, in first-seen order. Custom backgrounds and a background's feats are not from a book.
+ */
+export function missingBooks(characters: Character[], activeBooks: string[], compendium: Compendium = currentCompendium()): string[] {
+  const listings = compendium.for(activeBooks);
+  const codes = new Set<string>();
+  for (const character of characters) {
+    for (const used of usedSources(character)) {
+      if (MISSING_BOOK_KINDS.has(used.kind) && !listings.admits(used.code)) codes.add(used.code);
+    }
+  }
+  return Array.from(codes);
 }
