@@ -7,7 +7,7 @@
 // on PATH. The waits between polls go through the injectable async `sleep`, so the event loop turns
 // between device calls and a signal handler runs there.
 import { join } from "node:path";
-import { buildScreens, buildSeed } from "./scenarios.mjs";
+import { SEED_VARIANTS, buildScreens, buildSeed } from "./scenarios.mjs";
 import { playScreen } from "./native-steps.mjs";
 import { parseDumpOutput } from "./uiautomator.mjs";
 import { E2E_BUNDLE_INPUTS_MARKER } from "../../plugins/lib/e2e-build-transforms.mjs";
@@ -327,7 +327,7 @@ async function launchRoute({ adbCall, route, label, errorLog, sleep }) {
 // scenario's screen — the web check's page.goto after those scenarios reloads, so the native mirror is
 // a force-stop and relaunch, not just a deep link.
 function modeForScenario(screen, state, firstOfWidth) {
-  if (firstOfWidth || screen.fresh) return "reset+seed";
+  if (firstOfWidth || screen.fresh || (state.seed ?? null) !== (screen.seed ?? null)) return "reset+seed";
   if (screen.modal) return "relaunch";
   if (state.route == null) return "relaunch";
   if (state.route !== screen.route) return "deep link";
@@ -372,6 +372,7 @@ async function runScenario({ adbCall, screen, width, shots, seedPath, state, fir
       state.route = null;
       return deviceAlive() ? "failed" : "lost";
     }
+    state.seed = screen.seed ?? null;
     if (!(await launchRoute({ adbCall, route: screen.route, label, errorLog, sleep }))) {
       state.route = null;
       return deviceAlive() ? "failed" : "lost";
@@ -494,7 +495,10 @@ export async function runAndroid(options) {
     fileExists,
     writeFile,
     readFile,
-    makeSeed = ({ root: r, integrated: i }) => JSON.stringify(buildSeed({ root: r, integrated: i })),
+    makeSeed = ({ root: r, integrated: i, variant }) => {
+      const seed = buildSeed({ root: r, integrated: i });
+      return JSON.stringify(variant === null ? seed : SEED_VARIANTS[variant](seed));
+    },
     mkdir,
     makeTempDir,
     removeDir,
@@ -793,11 +797,15 @@ export async function runAndroid(options) {
     // The seed is built once per run and staged in a private temp dir that is removed at the end of
     // the run; only the reset+seed scenarios copy it into the app (the app imports it on the cold
     // start that follows the clear).
-    let seedPath = null;
+    // One seed file per seed variant the runnable scenarios name (null is the run's own seed).
+    const seedPaths = new Map();
     if (runnable.length > 0) {
       cleanupState.seedDir = makeTempDir(join(tmpdir(), "dnd5e-android-seed-"));
-      seedPath = join(cleanupState.seedDir, SEED_FILE_NAME);
-      writeFile(seedPath, makeSeed({ root, integrated }));
+      for (const variant of new Set(runnable.map((screen) => screen.seed ?? null))) {
+        const seedPath = join(cleanupState.seedDir, variant === null ? SEED_FILE_NAME : `${variant}-${SEED_FILE_NAME}`);
+        writeFile(seedPath, makeSeed({ root, integrated, variant }));
+        seedPaths.set(variant, seedPath);
+      }
     }
 
     // When the device is lost mid-run: if this run started the emulator, boot it again (at most
@@ -867,7 +875,7 @@ export async function runAndroid(options) {
             screen,
             width,
             shots,
-            seedPath,
+            seedPath: seedPaths.get(screen.seed ?? null),
             state,
             firstOfWidth,
             sleep,

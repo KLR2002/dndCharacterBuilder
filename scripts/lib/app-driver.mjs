@@ -135,6 +135,7 @@ export function seedBrowser(s) {
   localStorage.setItem("@dnd5e_characters", JSON.stringify(s.characters));
   localStorage.setItem("@dnd5e_folders", JSON.stringify(s.folders));
   localStorage.setItem("@dnd5e_app_settings", JSON.stringify(s.settings));
+  if (s.importBackup) localStorage.setItem("@dnd5e_import_backup", JSON.stringify(s.importBackup));
   if (s.integrated) {
     const open = indexedDB.open("dnd5e_compendium_db", 2);
     open.onupgradeneeded = () => {
