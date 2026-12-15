@@ -1,6 +1,7 @@
 # 03: Import plan: Replace, Add and counts
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged into feat/character-export (check:all green)
 
 Spec: `.scratch/character-export/spec.md`
 
@@ -24,11 +25,11 @@ Add the glossary terms **Replace** and **Add** to `GLOSSARY.md`, and write `docs
 
 ## Acceptance Criteria
 
-- [ ] AC-4: Replace leaves exactly the file's characters and folders, folders expanded.
-- [ ] AC-5: newer wins, equal unchanged, file-only added, device-only kept.
-- [ ] AC-6: folder id merge by `folderUpdatedAt`; same name and parent merge; characters remapped; missing folder goes to Uncategorized.
-- [ ] AC-7: `collapsed` and `avatarUri` stay local when the incoming copy wins; new characters have `avatarUri` null.
-- [ ] AC-8: counts match what Add applies, for characters and folders.
+- [x] AC-4: Replace leaves exactly the file's characters and folders, folders expanded.
+- [x] AC-5: newer wins, equal unchanged, file-only added, device-only kept.
+- [x] AC-6: folder id merge by `folderUpdatedAt`; same name and parent merge; characters remapped; missing folder goes to Uncategorized.
+- [x] AC-7: `collapsed` and `avatarUri` stay local when the incoming copy wins; new characters have `avatarUri` null.
+- [x] AC-8: counts match what Add applies, for characters and folders.
 
 ## Verification
 

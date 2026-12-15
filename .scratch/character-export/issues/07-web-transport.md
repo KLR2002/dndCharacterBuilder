@@ -1,6 +1,7 @@
 # 07: Web transport
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged into feat/character-export (check:all green)
 
 Spec: `.scratch/character-export/spec.md`
 
@@ -14,7 +15,7 @@ On the web build, Export downloads `characters-YYYY-MM-DD.json` through the brow
 
 ## Acceptance Criteria
 
-- [ ] AC-16: Export on the web downloads `characters-YYYY-MM-DD.json` with the export's JSON; Import returns the text of the file the user chose and returns nothing when the chooser is cancelled.
+- [x] AC-16: Export on the web downloads `characters-YYYY-MM-DD.json` with the export's JSON; Import returns the text of the file the user chose and returns nothing when the chooser is cancelled.
 
 ## Verification
 
