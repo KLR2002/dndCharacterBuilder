@@ -1,6 +1,7 @@
 # 11: No casting in Wild Shape
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged; red-green at the cast rules and Spell Page, check:all via the commit hook; a feat or race always-prepared spell shown on the druid page counts as a druid spell at level 18; the greyed row is checked on screen in the final pass
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -14,7 +15,7 @@ While a Wild Shape is active every Cast is greyed out with "Can't cast in Wild S
 
 ## Acceptance Criteria
 
-- [ ] AC-6: blocked for every spell, including cantrips and every other source; not blocked for druid spells of a druid of level 18 or higher.
+- [x] AC-6: blocked for every spell, including cantrips and every other source; not blocked for druid spells of a druid of level 18 or higher.
 
 ## Verification
 

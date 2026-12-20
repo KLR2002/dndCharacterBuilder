@@ -20,6 +20,7 @@ import {
   castOffer,
   castSpellRolls,
   describeCastRolls,
+  wildShapeCastBlock,
   type CastOffer,
   type CastRollOptions,
   type CastRollOwner,
@@ -607,13 +608,14 @@ function buildLevels(
     activeBooks: catalogs.activeBooks,
   }).restrictedSchools;
 
+  const druid = profiles.find((p) => p.className === "Druid") ?? null;
   const levels: SpellPageLevel[] = [];
   for (let level = 0; level <= 9; level++) {
     const entries = entriesByLevel.get(level) ?? [];
     if (entries.length === 0) continue;
     const hasAtWill = entries.some((e) => e.isAtWillInvocation);
     const title = level === 0 && hasAtWill ? "CANTRIPS & AT-WILL" : SPELL_LEVEL_NAMES[level].toUpperCase();
-    const rows = entries.map((entry) => buildRow(character, profile, level, entry, restrictedSchools, ledger));
+    const rows = entries.map((entry) => buildRow(character, profile, level, entry, restrictedSchools, ledger, druid));
     levels.push({ level, title, rows });
   }
   return levels;
@@ -626,6 +628,7 @@ function buildRow(
   entry: SpellEntry,
   restrictedSchools: string[],
   ledger: SpellbookLedger,
+  druid: ClassSpellProfile | null,
 ): SpellPageRow {
   const school = entry.details?.school;
   const agonizing = agonizingBlast(character, entry.name);
@@ -702,7 +705,15 @@ function buildRow(
         }
       : null,
     cast: isCastable(profile, level, entry, prepared)
-      ? castOffer(ledger, { level, savingThrows: entry.details?.savingThrows }, profile)
+      ? castOffer(
+          ledger,
+          { level, savingThrows: entry.details?.savingThrows },
+          profile,
+          wildShapeCastBlock(character, {
+            druidSpell: druid !== null && entry.ownerKey === druid.ownerKey,
+            druidLevel: druid?.level ?? 0,
+          }),
+        )
       : null,
     castOwner: {
       characterLevel: totalLevel(character),
