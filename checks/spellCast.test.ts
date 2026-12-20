@@ -5,6 +5,7 @@ import {
   applyCast,
   applyConcentratingCast,
   arcanumOffer,
+  atWillOffer,
   castOffer,
   wildShapeCastBlock,
   type CastOffer,
@@ -291,4 +292,18 @@ test("applying a Mystic Arcanum option marks its tier spent and spends no slot",
   const cast = applyCast(warlock11, { kind: "arcanum", level: 6 });
   assert.equal(cast.mysticArcanumSpent?.[6], true);
   assert.deepEqual(cast.usedSpellSlots, warlock11.usedSpellSlots);
+});
+
+// At-will invocation spells cost nothing, whatever their level: a free cast, blocked only in Wild Shape.
+test("an at-will spell is free at any level, and Wild Shape blocks it with the Wild Shape reason", () => {
+  const holdMonster = { level: 5, savingThrows: ["wisdom"] };
+  assert.deepEqual(atWillOffer(holdMonster, { spellSaveDc: 14 }), {
+    state: "free",
+    save: { ability: "WIS", dc: 14 },
+  });
+  assert.deepEqual(atWillOffer(holdMonster, { spellSaveDc: 14 }, WILD_SHAPE), {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: { ability: "WIS", dc: 14 },
+  });
 });

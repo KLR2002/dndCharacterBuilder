@@ -104,6 +104,16 @@ export function arcanumOffer(
   return { state: "spend", options: [{ kind: "arcanum", level: tier.spellLevel }], save };
 }
 
+/** The offer of an at-will invocation spell: free at any level, blocked only by a non-null `blocked` reason. */
+export function atWillOffer(
+  spell: { savingThrows?: readonly string[] },
+  owner: { spellSaveDc: number },
+  blocked: string | null = null,
+): CastOffer {
+  const save = saveOf(spell, owner);
+  return blocked !== null ? { state: "blocked", reason: blocked, save } : { state: "free", save };
+}
+
 function saveOf(spell: { savingThrows?: readonly string[] }, owner: { spellSaveDc: number }): CastSave | null {
   return spell.savingThrows && spell.savingThrows.length > 0
     ? { ability: spell.savingThrows[0].slice(0, 3).toUpperCase(), dc: owner.spellSaveDc }

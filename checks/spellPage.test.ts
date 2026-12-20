@@ -509,3 +509,34 @@ test("casting a Mystic Arcanum spends its tier and starts the concentration it c
     level: 6,
   });
 });
+
+// At-will invocation spells cast for nothing from the Warlock: the at-will row and the At-Will card carry the same offer.
+// Chains of Carceri grants Hold Monster at will, a concentration spell of level 5.
+test("an at-will invocation row and card are cast free from the Warlock, at the spell's own level", () => {
+  const character = eldritchWarlock(16, ["Chains of Carceri"]);
+  const page = spellPage(character, catalogs);
+  const row = rowNamed(page, "Hold Monster");
+  assert.equal(row.cast?.state, "free");
+  assert.equal(row.castLevel, 5);
+  assert.equal(row.castOwner.abilityModifier, 3);
+  assert.equal(page.atWillCards[0].castable?.cast?.state, "free");
+  assert.equal(page.atWillCards[0].castable?.castLevel, 5);
+});
+
+test("Wild Shape blocks an at-will invocation with the Wild Shape reason", () => {
+  const shaped = { ...eldritchWarlock(16, ["Chains of Carceri"]), activeWildShape: { name: "Brown Bear", source: "MM", currentHp: 34, maxHp: 34, ac: 11 } };
+  const page = spellPage(shaped, catalogs);
+  const row = rowNamed(page, "Hold Monster");
+  assert.equal(row.cast?.state, "blocked");
+  assert.equal(row.cast?.state === "blocked" ? row.cast.reason : "", WILD_SHAPE);
+  assert.equal(page.atWillCards[0].castable?.cast?.state, "blocked");
+});
+
+test("casting an at-will Hold Monster spends nothing and starts its concentration at level 5", () => {
+  const character = eldritchWarlock(16, ["Chains of Carceri"]);
+  const row = rowNamed(spellPage(character, catalogs), "Hold Monster");
+  const cast = castRowCharacter(character, null, row);
+  assert.deepEqual(cast.usedSpellSlots, character.usedSpellSlots);
+  assert.equal(cast.concentration?.name, "Hold Monster");
+  assert.equal(cast.concentration?.level, 5);
+});

@@ -19,6 +19,7 @@ import { learnableSpells } from "./learnableSpells.ts";
 import {
   applyConcentratingCast,
   arcanumOffer,
+  atWillOffer,
   castOffer,
   castSpellRolls,
   describeCastRolls,
@@ -250,6 +251,8 @@ export interface SpellPageAtWillCard {
   invocationName: string;
   spellName: string;
   details?: SpellData;
+  /** The spell as a castable spell, cast free from the Warlock. Null when the character has no Warlock profile. */
+  castable: CastableSpell | null;
   blast?: AgonizingBlastText;
 }
 
@@ -369,6 +372,7 @@ function spellPageResources(
         invocationName,
         spellName,
         details: compendium.findSpell(spellName),
+        castable: atWillCastable(character, spellName, warlock, compendium),
         ...(agonizing === null ? {} : { blast: agonizing }),
       };
     }),
@@ -404,6 +408,31 @@ function arcanumCastable(
       wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
     ),
     castOwner: castOwnerOf(character, warlock, false),
+    castAttack: makesSpellAttack(details ?? {}),
+  };
+}
+
+/** An at-will invocation spell, cast free with the Warlock's owner and blocked only in Wild Shape. */
+function atWillCastable(
+  character: Character,
+  spellName: string,
+  warlock: ClassSpellProfile | undefined,
+  compendium: Compendium,
+): CastableSpell | null {
+  if (!warlock) return null;
+  const details = compendium.findSpell(spellName);
+  return {
+    name: spellName,
+    source: details?.source || "PHB",
+    ownerKey: `${warlock.className}__Invocation`,
+    details,
+    castLevel: details?.level ?? 0,
+    cast: atWillOffer(
+      details ?? {},
+      warlock,
+      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+    ),
+    castOwner: castOwnerOf(character, warlock, agonizingBlast(character, spellName) !== null),
     castAttack: makesSpellAttack(details ?? {}),
   };
 }
@@ -778,29 +807,34 @@ function buildRow(
         }
       : null,
     cast: isCastable(profile, level, entry, prepared)
-      ? castOffer(
-          ledger,
-          { level, savingThrows: entry.details?.savingThrows },
-          profile,
-          wildShapeCastBlock(character, {
-            druidSpell: druid !== null && entry.ownerKey === druid.ownerKey,
-            druidLevel: druid?.level ?? 0,
-          }),
-        )
+      ? entry.isAtWillInvocation
+        ? atWillOffer(
+            entry.details ?? {},
+            profile,
+            wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+          )
+        : castOffer(
+            ledger,
+            { level, savingThrows: entry.details?.savingThrows },
+            profile,
+            wildShapeCastBlock(character, {
+              druidSpell: druid !== null && entry.ownerKey === druid.ownerKey,
+              druidLevel: druid?.level ?? 0,
+            }),
+          )
       : null,
-    castLevel: level,
+    castLevel: entry.isAtWillInvocation ? (entry.details?.level ?? 0) : level,
     castOwner: castOwnerOf(character, profile, agonizing !== null),
     castAttack: makesSpellAttack(entry.details ?? {}),
   };
 }
 
 /**
- * Whether a row can be cast from its slots. Cantrips always can; a levelled spell can when it is always prepared,
- * or known by a caster with no prepared limit, or prepared. Ki spells cost Ki, and at-will invocations are not
- * cast yet.
+ * Whether a row can be cast. At-will invocations always can, for nothing. Cantrips always can; a levelled spell can
+ * when it is always prepared, or known by a caster with no prepared limit, or prepared. Ki spells cost Ki.
  */
 function isCastable(profile: ClassSpellProfile, level: number, entry: SpellEntry, prepared: boolean): boolean {
-  if (entry.isAtWillInvocation) return false;
+  if (entry.isAtWillInvocation) return true;
   if (level === 0) return true;
   if (profile.className === "Monk" || (entry.details?.kiCost ?? 0) > 0) return false;
   return Boolean(entry.isAlwaysPrepared) || profile.preparedLimit === undefined || prepared;

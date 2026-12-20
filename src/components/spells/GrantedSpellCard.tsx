@@ -3,11 +3,18 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppTheme } from "../../context/ThemeContext";
 import { formatModifier } from "../../rules/abilities";
+import type { D20Mode } from "../../rules/dice";
 import type { LockedPreparedCard } from "../../rules/spellcasting";
-import type { SpellPageAtWillCard, SpellPageGrantedCard, SpellPageGrantedSpell } from "../../rules/spellPage";
+import type {
+  CastableSpell,
+  SpellPageAtWillCard,
+  SpellPageGrantedCard,
+  SpellPageGrantedSpell,
+} from "../../rules/spellPage";
 import type { SpellData } from "../../types/dnd5e";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
+import { CastButton } from "./CastButton";
 import { formatOrdinal } from "./spellFormat";
 
 /** The copy of a race's Innate Magic card: its subtitle, and whether its rows show the Min Level. */
@@ -210,10 +217,12 @@ export const LockedSpellCard: React.FC<LockedSpellCardProps> = ({ card, onShowSp
 interface AtWillSpellCardProps {
   cards: SpellPageAtWillCard[];
   onShowSpell: (spell: SpellData | undefined) => void;
+  /** Casts an at-will spell; a held Cast passes the d20 mode. */
+  onCast: (spell: CastableSpell, mode?: D20Mode) => void;
 }
 
 /** The at-will spells the Eldritch Invocations grant. */
-export const AtWillSpellCard: React.FC<AtWillSpellCardProps> = ({ cards, onShowSpell }) => {
+export const AtWillSpellCard: React.FC<AtWillSpellCardProps> = ({ cards, onShowSpell, onCast }) => {
   const { theme } = useAppTheme();
   if (cards.length === 0) return null;
 
@@ -231,7 +240,7 @@ export const AtWillSpellCard: React.FC<AtWillSpellCardProps> = ({ cards, onShowS
         <Badge label="At Will" variant="accent" size="sm" />
       </View>
       <View style={{ marginTop: 8, gap: 6 }}>
-        {cards.map(({ invocationName, spellName, details: spell, blast }) => {
+        {cards.map(({ invocationName, spellName, details: spell, blast, castable }) => {
           return (
             <View
               key={`at_will_${invocationName}_${spellName}`}
@@ -253,6 +262,18 @@ export const AtWillSpellCard: React.FC<AtWillSpellCardProps> = ({ cards, onShowS
                   {blast ? ` • ${blast.damage}` : ""}
                 </Text>
               </TouchableOpacity>
+              {castable?.cast && (
+                <CastButton
+                  name={spellName}
+                  cast={castable.cast}
+                  attack={castable.castAttack}
+                  attackBonus={castable.castOwner.attackBonus}
+                  onCast={(mode) => onCast(castable, mode)}
+                />
+              )}
+              {castable?.cast?.state === "blocked" && (
+                <Text style={{ width: "100%", color: theme.textMuted, fontSize: 11 }}>{castable.cast.reason}</Text>
+              )}
             </View>
           );
         })}
@@ -294,6 +315,7 @@ const styles = StyleSheet.create({
   },
   innateSpellRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     paddingVertical: 8,
