@@ -10,12 +10,15 @@ export interface ConditionModel {
   rawEntries?: any[];
 }
 
+// Source codes of the 2024 books. The mirror prints each condition from both editions; only the 2014 record is kept.
+const PRINTED_2024_SOURCES = new Set(["XPHB", "XDMG", "XMM"]);
+
 export async function scrapeConditions(client: ToolsClient): Promise<ConditionModel[]> {
   console.log("  → Fetching conditions from data/conditionsdiseases.json...");
   const rawData = await client.fetchJson<{ condition?: any[]; status?: any[] }>("data/conditionsdiseases.json");
 
   const combined = [...(rawData.condition || []), ...(rawData.status || [])];
-  const resolved = resolveAllCopies(combined);
+  const resolved = resolveAllCopies(combined).filter((raw) => !PRINTED_2024_SOURCES.has(raw.source));
 
   const conditions: ConditionModel[] = [];
   const seen = new Set<string>();
