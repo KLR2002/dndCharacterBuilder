@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ALL_BOOKS } from "../src/constants/books.ts";
-import { addSpellsOffer, spellDetailText, spellPage, type SpellPageRow } from "../src/rules/spellPage.ts";
+import { addSpellsOffer, castRowCharacter, spellDetailText, spellPage, type SpellPageRow } from "../src/rules/spellPage.ts";
 import { getEldritchBlastDamage } from "../src/rules/attacks.ts";
 import { swapSubclassSpell } from "../src/rules/characterSpells.ts";
 import { integratedTestCompendium, makeChar } from "./testUtils.ts";
@@ -446,4 +446,97 @@ test("a Druid below 18 gets no Beast Spells: a druid cantrip is blocked in Wild 
     reason: WILD_SHAPE,
     save: null,
   });
+});
+
+// Cast on the Mystic Arcanum tier: the tier's spell is cast from its one use, at the tier's level, with the Warlock's
+// owner. Sunbeam is a concentration spell that calls for a save, so one case reads the concentration it starts.
+function arcanumWarlock(overrides: Partial<Character> = {}): Character {
+  return makeChar({
+    baseAbilityScores: { str: 8, dex: 14, con: 14, int: 10, wis: 16, cha: 18 },
+    classes: [{ className: "Warlock", source: "PHB", level: 11 }],
+    ruleChoices: [
+      { id: "Warlock__Mystic Arcanum 11", trait: "Mystic Arcanum (6th Level)", picked: ["Sunbeam"], choose: 1, from: ["Sunbeam"], origin: "class" },
+    ],
+    ...overrides,
+  });
+}
+
+test("an available Mystic Arcanum tier casts from its one use at the tier's level, with the Warlock's save", () => {
+  const character = arcanumWarlock();
+  const page = spellPage(character, catalogs);
+  const warlock = page.header;
+  const tier = page.mysticArcanum[0];
+  assert.ok(tier.castable, "the chosen tier has a castable spell");
+  assert.equal(tier.castable.name, "Sunbeam");
+  assert.equal(tier.castable.castLevel, 6);
+  assert.deepEqual(tier.castable.cast, {
+    state: "spend",
+    options: [{ kind: "arcanum", level: 6 }],
+    save: { ability: "CON", dc: warlock?.spellSaveDc },
+  });
+  assert.equal(tier.castable.castOwner.attackBonus, warlock?.spellAttackBonus);
+  assert.equal(tier.castable.castOwner.abilityModifier, 4);
+});
+
+test("a Mystic Arcanum tier cast is blocked with the reason its state gives", () => {
+  const cases: { name: string; character: Character; reason: string }[] = [
+    { name: "a spent tier", character: arcanumWarlock({ mysticArcanumSpent: { 6: true } }), reason: "Used" },
+    {
+      name: "Wild Shape",
+      character: arcanumWarlock({ activeWildShape: { name: "Brown Bear", source: "MM", currentHp: 34, maxHp: 34, ac: 11 } }),
+      reason: "Can't cast in Wild Shape",
+    },
+  ];
+  for (const { name, character, reason } of cases) {
+    const tier = spellPage(character, catalogs).mysticArcanum[0];
+    assert.equal(tier.castable?.cast?.state, "blocked", name);
+    assert.equal(tier.castable?.cast && "reason" in tier.castable.cast ? tier.castable.cast.reason : "", reason, name);
+  }
+});
+
+test("casting a Mystic Arcanum spends its tier and starts the concentration it calls for, at the tier's level", () => {
+  const character = arcanumWarlock();
+  const page = spellPage(character, catalogs);
+  const tier = page.mysticArcanum[0];
+  assert.ok(tier.castable);
+  const option = tier.castable.cast?.state === "spend" ? tier.castable.cast.options[0] : null;
+  const cast = castRowCharacter(character, option, tier.castable);
+  assert.equal(cast.mysticArcanumSpent?.[6], true);
+  assert.deepEqual(cast.concentration, {
+    name: "Sunbeam",
+    source: "PHB",
+    ownerKey: page.owner,
+    level: 6,
+  });
+});
+
+// At-will invocation spells cast for nothing from the Warlock: the at-will row and the At-Will card carry the same offer.
+// Chains of Carceri grants Hold Monster at will, a concentration spell of level 5.
+test("an at-will invocation row and card are cast free from the Warlock, at the spell's own level", () => {
+  const character = eldritchWarlock(16, ["Chains of Carceri"]);
+  const page = spellPage(character, catalogs);
+  const row = rowNamed(page, "Hold Monster");
+  assert.equal(row.cast?.state, "free");
+  assert.equal(row.castLevel, 5);
+  assert.equal(row.castOwner.abilityModifier, 3);
+  assert.equal(page.atWillCards[0].castable?.cast?.state, "free");
+  assert.equal(page.atWillCards[0].castable?.castLevel, 5);
+});
+
+test("Wild Shape blocks an at-will invocation with the Wild Shape reason", () => {
+  const shaped = { ...eldritchWarlock(16, ["Chains of Carceri"]), activeWildShape: { name: "Brown Bear", source: "MM", currentHp: 34, maxHp: 34, ac: 11 } };
+  const page = spellPage(shaped, catalogs);
+  const row = rowNamed(page, "Hold Monster");
+  assert.equal(row.cast?.state, "blocked");
+  assert.equal(row.cast?.state === "blocked" ? row.cast.reason : "", WILD_SHAPE);
+  assert.equal(page.atWillCards[0].castable?.cast?.state, "blocked");
+});
+
+test("casting an at-will Hold Monster spends nothing and starts its concentration at level 5", () => {
+  const character = eldritchWarlock(16, ["Chains of Carceri"]);
+  const row = rowNamed(spellPage(character, catalogs), "Hold Monster");
+  const cast = castRowCharacter(character, null, row);
+  assert.deepEqual(cast.usedSpellSlots, character.usedSpellSlots);
+  assert.equal(cast.concentration?.name, "Hold Monster");
+  assert.equal(cast.concentration?.level, 5);
 });

@@ -4,12 +4,14 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppTheme } from "../../context/ThemeContext";
 import { formatModifier } from "../../rules/abilities";
 import { SPELL_LEVEL_NAMES } from "../../rules/spellPage";
-import type { SpellPageArcanumTier } from "../../rules/spellPage";
+import type { CastableSpell, SpellPageArcanumTier } from "../../rules/spellPage";
 import type { PactSlotLedger, SorceryPointsLedger, SpellSlotLedgerEntry } from "../../rules/characterSpells";
+import type { D20Mode } from "../../rules/dice";
 import type { SpellData } from "../../types/dnd5e";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
+import { CastButton } from "./CastButton";
 import { METAMAGIC_OPTIONS } from "./metamagicOptions";
 import { formatOrdinal, type SpellDetailPayload } from "./spellFormat";
 
@@ -19,6 +21,9 @@ export interface SpellResourceActions {
   onOpenMetamagic: () => void;
   onTogglePactSlot: (slotIndex: number) => void;
   onToggleSlot: (level: number, slotIndex: number) => void;
+  /** Casts a Mystic Arcanum's spell from its use; a held Cast passes the d20 mode. */
+  onCast: (spell: CastableSpell, mode?: D20Mode) => void;
+  /** Restores a spent Mystic Arcanum use. */
   onToggleArcanumCast: (level: number) => void;
   onShowSpell: (spell: SpellData | undefined) => void;
   onShowDetail: (detail: SpellDetailPayload) => void;
@@ -178,6 +183,7 @@ export const SpellResourceCards: React.FC<SpellResourceCardsProps> = ({
             {mysticArcanum.map((tier) => {
               const spell = tier.spellData;
               const isSpent = tier.isSpent;
+              const castable = tier.castable;
 
               return (
                 <View
@@ -234,15 +240,27 @@ export const SpellResourceCards: React.FC<SpellResourceCardsProps> = ({
                         </Text>
                       </TouchableOpacity>
                     ) : null}
+                    {castable?.cast?.state === "blocked" && !isSpent && (
+                      <Text style={{ color: theme.textMuted, fontSize: 11 }}>{castable.cast.reason}</Text>
+                    )}
                   </View>
 
-                  {tier.chosenSpellName && (
+                  {tier.chosenSpellName && isSpent && (
                     <Button
-                      title={isSpent ? "Expended" : "Cast (1/Long Rest)"}
+                      title="Expended"
                       size="sm"
-                      variant={isSpent ? "secondary" : "primary"}
+                      variant="secondary"
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       onPress={() => actions.onToggleArcanumCast(tier.spellLevel)}
+                    />
+                  )}
+                  {castable?.cast && !isSpent && (
+                    <CastButton
+                      name={castable.name}
+                      cast={castable.cast}
+                      attack={castable.castAttack}
+                      attackBonus={castable.castOwner.attackBonus}
+                      onCast={(mode) => actions.onCast(castable, mode)}
                     />
                   )}
                 </View>

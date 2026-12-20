@@ -2,8 +2,11 @@ import type { SpellRoll } from "../../dnd5eToolsScrap/src/types/models.ts";
 import type { Character } from "../types/character.ts";
 import {
   getSpellSlotLedger,
+  spendInnateSpellUse,
+  toggleMysticArcanumCast,
   togglePactSlot,
   toggleSpellSlot,
+  type InnateSpellCounter,
   type SpellbookLedger,
 } from "./characterSpells.ts";
 import { formatModifier } from "./abilities.ts";
@@ -13,11 +16,13 @@ import { isNatural20, parseDicePool, rollD20, rollDamage, type D20Mode, type Ran
 import type { RollLogEntryInput } from "./rollLog.ts";
 import { makesSpellAttack } from "./tacticalActions.ts";
 
-/** One slot a spell can spend: a standard spell slot or a pact slot, at the level it is spent at. */
-export interface CastSlot {
-  kind: "slot" | "pact";
-  level: number;
-}
+/**
+ * One cost a spell can spend, at the level it is cast at: a standard spell slot, a pact slot or a Mystic Arcanum
+ * use, or the one use of an Innate Magic spell (`use` names its counter).
+ */
+export type CastSlot =
+  | { kind: "slot" | "pact" | "arcanum"; level: number }
+  | { kind: "use"; level: number; use: InnateSpellCounter };
 
 /** The save a spell calls for, with the owner's DC. `ability` is the three-letter form, such as "DEX". */
 export interface CastSave {
@@ -65,9 +70,7 @@ export function castOffer(
   owner: { spellSaveDc: number },
   blocked: string | null = null,
 ): CastOffer {
-  const save = spell.savingThrows && spell.savingThrows.length > 0
-    ? { ability: spell.savingThrows[0].slice(0, 3).toUpperCase(), dc: owner.spellSaveDc }
-    : null;
+  const save = saveOf(spell, owner);
   if (blocked !== null) return { state: "blocked", reason: blocked, save };
   if (spell.level === 0) return { state: "free", save };
 
@@ -86,8 +89,62 @@ export function castOffer(
   return { state: "spend", options, save };
 }
 
-/** Spends one slot of the chosen option. Exactly one slot of that kind and level is used. */
+/**
+ * The offer of a Mystic Arcanum tier: its one use per Long Rest, at the tier's spell level. A spent tier is blocked
+ * with "Used". A non-null `blocked` reason, such as Wild Shape's, wins over both.
+ */
+export function arcanumOffer(
+  tier: { spellLevel: number; isSpent: boolean },
+  spell: { savingThrows?: readonly string[] },
+  owner: { spellSaveDc: number },
+  blocked: string | null = null,
+): CastOffer {
+  const save = saveOf(spell, owner);
+  if (blocked !== null) return { state: "blocked", reason: blocked, save };
+  if (tier.isSpent) return { state: "blocked", reason: "Used", save };
+  return { state: "spend", options: [{ kind: "arcanum", level: tier.spellLevel }], save };
+}
+
+/**
+ * The offer of an Innate Magic spell. One with no use counter is free, a cantrip or an at-will spell. One with a
+ * counter spends its use at the level its entry casts it, and is blocked with "Used" once that use is spent.
+ * `remaining` is the counter's uses left.
+ */
+export function innateOffer(
+  entry: { name: string; level: number; resourceCounterId?: string; maxUses?: number },
+  remaining: number,
+  spell: { savingThrows?: readonly string[] },
+  owner: { spellSaveDc: number },
+  blocked: string | null = null,
+): CastOffer {
+  if (entry.resourceCounterId === undefined) return atWillOffer(spell, owner, blocked);
+  const save = saveOf(spell, owner);
+  if (blocked !== null) return { state: "blocked", reason: blocked, save };
+  if (remaining <= 0) return { state: "blocked", reason: "Used", save };
+  const use = { name: entry.name, resourceCounterId: entry.resourceCounterId, maxUses: entry.maxUses ?? 1 };
+  return { state: "spend", options: [{ kind: "use", level: entry.level, use }], save };
+}
+
+/** The offer of an at-will invocation spell: free at any level, blocked only by a non-null `blocked` reason. */
+export function atWillOffer(
+  spell: { savingThrows?: readonly string[] },
+  owner: { spellSaveDc: number },
+  blocked: string | null = null,
+): CastOffer {
+  const save = saveOf(spell, owner);
+  return blocked !== null ? { state: "blocked", reason: blocked, save } : { state: "free", save };
+}
+
+function saveOf(spell: { savingThrows?: readonly string[] }, owner: { spellSaveDc: number }): CastSave | null {
+  return spell.savingThrows && spell.savingThrows.length > 0
+    ? { ability: spell.savingThrows[0].slice(0, 3).toUpperCase(), dc: owner.spellSaveDc }
+    : null;
+}
+
+/** Spends one cost of the chosen option. Exactly one slot, pact slot or Arcanum use is used. */
 export function applyCast(character: Character, option: CastSlot): Character {
+  if (option.kind === "use") return spendInnateSpellUse(character, option.use);
+  if (option.kind === "arcanum") return toggleMysticArcanumCast(character, option.level);
   const ledger = getSpellSlotLedger(character);
   if (option.kind === "pact") {
     return togglePactSlot(character, ledger.pactSlots?.used ?? 0);

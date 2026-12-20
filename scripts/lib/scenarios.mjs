@@ -1237,6 +1237,44 @@ function arcanumOtherClassCharacter() {
   });
 }
 
+// A level 11 Warlock with Sunbeam in its Mystic Arcanum and Armor of Shadows, which grants Mage Armor at will: the
+// arcanum card and the at-will row both show Cast.
+const ARCANUM_CAST_ID = "char_arcanum_cast";
+function arcanumCastCharacter() {
+  return makeChar({
+    id: ARCANUM_CAST_ID,
+    name: "Ves",
+    createdAt: 25,
+    updatedAt: 25,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 18 },
+    classes: [{ className: "Warlock", source: catalogSource("classes", "Warlock"), level: 11 }],
+    ruleChoices: [
+      {
+        id: "Warlock__Mystic Arcanum 11",
+        trait: "Mystic Arcanum (6th Level)",
+        origin: "class",
+        choose: 1,
+        from: ["Sunbeam"],
+        picked: ["Sunbeam"],
+      },
+      {
+        id: "PHB__Warlock__Invocations 2",
+        trait: "Eldritch Invocations (2nd Level)",
+        origin: "class",
+        choose: 1,
+        from: ["Armor of Shadows"],
+        picked: ["Armor of Shadows"],
+      },
+    ],
+    currentHp: 40,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+  });
+}
+
 // A level 1 Fighter with a Longsword equipped and ammunition carried, so the Actions tab's weapon row has a
 // rollable to-hit badge (+5) and damage pool (1d8 + 3), and a roll scenario can assert nothing is spent.
 export const ACTIONS_ID = "char_actions";
@@ -1604,6 +1642,7 @@ export function buildSeed({ root, integrated }) {
       rolledCharacter(ROLLED_PICKS_ID, "Ivo", { str: 0, dex: 1, con: 2, int: 3, wis: 4, cha: 5 }),
       arcanumCharacter(),
       arcanumOtherClassCharacter(),
+      arcanumCastCharacter(),
       sorcererTwoCharacter(),
       levelUpSorcererCharacter(),
       castWizardCharacter({ id: CAST_WIZARD_ID, name: "Cass", used: { 1: 1 } }),
@@ -1948,6 +1987,26 @@ export function buildScreens({ integrated }) {
         open: [{ tap: { text: "Wizard (" } }],
         scrollTo: "MYSTIC ARCANUM",
         expect: { texts: ["MYSTIC ARCANUM", "Circle of Death", "1 action • 150 feet • DC 16 • +8 Atk"], fitsWidth: true },
+      },
+      // The arcanum card's Cast on a Warlock's own page, and the at-will Mage Armor row Cast beside it.
+      {
+        shot: true,
+        name: "Spells arcanum cast",
+        route: `/character/${ARCANUM_CAST_ID}`,
+        tabs: ["Spells"],
+        ready: /MYSTIC ARCANUM/,
+        scrollTo: "MYSTIC ARCANUM",
+        expect: { texts: ["MYSTIC ARCANUM", "Sunbeam", "Mage Armor", "Cast"], fitsWidth: true },
+      },
+      // An Innate Magic cantrip and a spell with a use: each has Cast, and the used counter reads Used.
+      {
+        shot: true,
+        name: "Spells innate cast",
+        route: GRANTED_ROUTE,
+        tabs: ["Spells"],
+        ready: /Innate racial magic from your ancestry/,
+        scrollTo: INTEGRATED ? "GITHYANKI" : "TIEFLING",
+        expect: { texts: INTEGRATED ? ["GITHYANKI", "Cast"] : ["TIEFLING", "Thaumaturgy", "Cast"], fitsWidth: true },
       },
       // A level 5 Artificer's slots come from its own table: four first-level and two second-level, and no third-level row.
       ...(INTEGRATED

@@ -4,7 +4,10 @@ import { getSpellSlotLedger } from "../src/rules/characterSpells.ts";
 import {
   applyCast,
   applyConcentratingCast,
+  arcanumOffer,
+  atWillOffer,
   castOffer,
+  innateOffer,
   wildShapeCastBlock,
   type CastOffer,
 } from "../src/rules/spellCast.ts";
@@ -252,4 +255,101 @@ test("the Wild Shape block wins over an empty ledger", () => {
     reason: WILD_SHAPE,
     save: { ability: "DEX", dc: 13 },
   });
+});
+
+// Mystic Arcanum: one use per Long Rest at the tier's spell level, owned by the Warlock.
+const arcanumSpell = { level: 6, savingThrows: ["dexterity"] };
+const arcanumTier = (isSpent: boolean) => ({ spellLevel: 6, isSpent });
+
+test("an available Mystic Arcanum offers its one use at the tier's spell level, with the Warlock's DC", () => {
+  assert.deepEqual(arcanumOffer(arcanumTier(false), arcanumSpell, { spellSaveDc: 16 }), {
+    state: "spend",
+    options: [{ kind: "arcanum", level: 6 }],
+    save: { ability: "DEX", dc: 16 },
+  });
+});
+
+test("a spent Mystic Arcanum is blocked with the reason Used", () => {
+  assert.deepEqual(arcanumOffer(arcanumTier(true), arcanumSpell, { spellSaveDc: 16 }), {
+    state: "blocked",
+    reason: "Used",
+    save: { ability: "DEX", dc: 16 },
+  });
+});
+
+test("Wild Shape blocks an available Mystic Arcanum with the Wild Shape reason", () => {
+  assert.deepEqual(arcanumOffer(arcanumTier(false), arcanumSpell, { spellSaveDc: 16 }, WILD_SHAPE), {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: { ability: "DEX", dc: 16 },
+  });
+});
+
+test("applying a Mystic Arcanum option marks its tier spent and spends no slot", () => {
+  const warlock11 = makeChar({
+    classes: [{ className: "Warlock", source: "PHB", level: 11 }],
+    usedSpellSlots: { 5: 1 },
+  });
+  const cast = applyCast(warlock11, { kind: "arcanum", level: 6 });
+  assert.equal(cast.mysticArcanumSpent?.[6], true);
+  assert.deepEqual(cast.usedSpellSlots, warlock11.usedSpellSlots);
+});
+
+// At-will invocation spells cost nothing, whatever their level: a free cast, blocked only in Wild Shape.
+test("an at-will spell is free at any level, and Wild Shape blocks it with the Wild Shape reason", () => {
+  const holdMonster = { level: 5, savingThrows: ["wisdom"] };
+  assert.deepEqual(atWillOffer(holdMonster, { spellSaveDc: 14 }), {
+    state: "free",
+    save: { ability: "WIS", dc: 14 },
+  });
+  assert.deepEqual(atWillOffer(holdMonster, { spellSaveDc: 14 }, WILD_SHAPE), {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: { ability: "WIS", dc: 14 },
+  });
+});
+
+// Innate Magic: a cantrip or a spell with no use counter is free. One with a counter spends its use, at the level the
+// entry casts it at (a grant can cast above the spell's own level).
+const veilEntry = { name: "Sample Veil", level: 2, resourceCounterId: "innate_veil", maxUses: 1 };
+const veilDetails = { savingThrows: ["dexterity"] };
+const innateOwner = { spellSaveDc: 12 };
+
+test("an innate cantrip or spell with no use counter is free, with the source's save", () => {
+  assert.deepEqual(innateOffer({ name: "Sample Ember", level: 0 }, 1, { savingThrows: ["dexterity"] }, innateOwner), {
+    state: "free",
+    save: { ability: "DEX", dc: 12 },
+  });
+});
+
+test("an innate spell with a use spends it at the level its entry casts it at", () => {
+  assert.deepEqual(innateOffer({ ...veilEntry, level: 3 }, 1, veilDetails, innateOwner), {
+    state: "spend",
+    options: [{ kind: "use", level: 3, use: { name: "Sample Veil", resourceCounterId: "innate_veil", maxUses: 1 } }],
+    save: { ability: "DEX", dc: 12 },
+  });
+});
+
+test("an innate spell whose use is spent is blocked with the reason Used", () => {
+  assert.deepEqual(innateOffer(veilEntry, 0, veilDetails, innateOwner), {
+    state: "blocked",
+    reason: "Used",
+    save: { ability: "DEX", dc: 12 },
+  });
+});
+
+test("Wild Shape blocks an innate spell, free or counted", () => {
+  assert.equal(innateOffer({ name: "Sample Ember", level: 0 }, 1, {}, innateOwner, WILD_SHAPE).state, "blocked");
+  assert.equal(innateOffer(veilEntry, 1, {}, innateOwner, WILD_SHAPE).state, "blocked");
+});
+
+test("applying an innate use spends that counter, names it for the Innate spell, and spends no slot", () => {
+  const offer = innateOffer(veilEntry, 1, veilDetails, innateOwner);
+  assert.equal(offer.state, "spend");
+  const option = offer.state === "spend" ? offer.options[0] : null;
+  assert.ok(option);
+  const cast = applyCast(wizard3, option);
+  assert.equal(cast.resourceCounters?.innate_veil?.current, 0);
+  assert.equal(cast.resourceCounters?.innate_veil?.name, "Innate: Sample Veil");
+  assert.deepEqual(cast.usedSpellSlots, wizard3.usedSpellSlots);
 });
