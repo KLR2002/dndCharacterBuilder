@@ -30,6 +30,7 @@ import {
   learnSpell as learnSpellRule,
   forgetSpell as forgetSpellRule,
 } from "../../rules/characterSpells";
+import { applyCast, type CastSlot } from "../../rules/spellCast";
 import type { SpellData } from "../../types/dnd5e";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
@@ -38,6 +39,7 @@ import { Modal } from "../ui/Modal";
 import { DetailModal } from "../DetailModal";
 import { SpellLearnList } from "../spells/SpellLearnList";
 import { SpellLevelGroups } from "../spells/SpellLevelGroups";
+import { CastSheet } from "../spells/CastSheet";
 import type { SpellRowActions } from "../spells/SpellRow";
 import { SpellResourceCards, type SpellResourceActions } from "../spells/SpellResourceCards";
 import { MetamagicModal } from "../spells/MetamagicModal";
@@ -80,6 +82,7 @@ export const SpellsTab: React.FC = () => {
   const [inscribeModalVisible, setInscribeModalVisible] = useState(false);
   const [inscribeSearchQuery, setInscribeSearchQuery] = useState("");
   const [inscribeLevelFilter, setInscribeLevelFilter] = useState<number | null>(null);
+  const [castSheetRow, setCastSheetRow] = useState<SpellPageRow | null>(null);
 
   const page = useMemo(() => {
     if (!currentCharacter) return null;
@@ -267,12 +270,29 @@ export const SpellsTab: React.FC = () => {
     updateCharacter(currentCharacter.id, resetSubclassSpellSwap(currentCharacter, row.swap?.originalName ?? row.name));
   };
 
+  // One slot level to choose is a sheet; a single option casts at once. A cantrip spends nothing.
+  const castRow = (row: SpellPageRow) => {
+    if (!currentCharacter || row.cast?.state !== "spend") return;
+    if (row.cast.options.length > 1) {
+      setCastSheetRow(row);
+      return;
+    }
+    updateCharacter(currentCharacter.id, applyCast(currentCharacter, row.cast.options[0]));
+  };
+
+  const castFromSheet = (option: CastSlot) => {
+    if (!currentCharacter) return;
+    updateCharacter(currentCharacter.id, applyCast(currentCharacter, option));
+    setCastSheetRow(null);
+  };
+
   const rowActions: SpellRowActions = {
     onTogglePrepared: togglePrepared,
     onShowSpell: showSpellDetail,
     onSwap: openSwapModal,
     onReset: handleResetSpellSwap,
     onForget: removeSpellFromCharacter,
+    onCast: castRow,
   };
 
   const inscribeRitual = (spell: SpellData) => {
@@ -503,6 +523,17 @@ export const SpellsTab: React.FC = () => {
         onInscribe={inscribeRitual}
         onShowDetail={showDetail}
       />
+
+      {castSheetRow?.cast?.state === "spend" && (
+        <CastSheet
+          key={`${castSheetRow.name}__${castSheetRow.source}__${castSheetRow.ownerKey}`}
+          spellName={castSheetRow.name}
+          options={castSheetRow.cast.options}
+          save={castSheetRow.cast.save}
+          onCast={castFromSheet}
+          onClose={() => setCastSheetRow(null)}
+        />
+      )}
 
       {/* Detail Modal */}
       <DetailModal

@@ -39,6 +39,13 @@ function importViolations(source: string): string[] {
     const braces = clause.match(/\{([\s\S]*)\}/);
     const specifiers = braces ? braces[1].split(",").map((s) => s.trim()).filter(Boolean) : [];
     if (module === "spellPage") continue;
+    if (module === "spellCast") {
+      for (const spec of specifiers) {
+        if (spec.startsWith("type ")) continue;
+        if (spec !== "applyCast") violations.push(`imports ${spec} from ${path}`);
+      }
+      continue;
+    }
     // formatModifier is a display formatter for a signed modifier, not a rule read.
     if (module === "abilities" && specifiers.every((spec) => spec === "formatModifier")) continue;
     if (module === "characterSpells") {
