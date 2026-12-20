@@ -43,6 +43,13 @@ import { HitPointBlock } from "../HitPointBlock";
 import { ActiveWildShapeCard } from "../ActiveWildShapeCard";
 import { useHpQuickEdit } from "../../hooks/useHpQuickEdit";
 import { useResponsiveLayout } from "../../hooks/useResponsiveLayout";
+import {
+  activeConditionCount,
+  concentrationLabel,
+  conditionToggle,
+  isConcentrating,
+  isConcentrationName,
+} from "../../rules/concentration";
 
 const ABILITY_ORDER: AbilityKey[] = ["str", "dex", "con", "int", "wis", "cha"];
 const ABILITY_LABELS: Record<AbilityKey, string> = {
@@ -201,11 +208,7 @@ export const StatsTab: React.FC = () => {
 
   // Conditions
   const toggleCondition = (name: string) => {
-    const current = currentCharacter.conditions || [];
-    const updated = current.includes(name)
-      ? current.filter((c: string) => c !== name)
-      : [...current, name];
-    updateCharacter(currentCharacter.id, { conditions: updated });
+    updateCharacter(currentCharacter.id, conditionToggle(currentCharacter, name));
   };
 
   const handleUseHitDie = (die?: string) => {
@@ -262,9 +265,9 @@ export const StatsTab: React.FC = () => {
           style={{ flex: 1 }}
         />
         <Button
-          title={`Conditions (${(currentCharacter.conditions || []).length})`}
+          title={`Conditions (${activeConditionCount(currentCharacter)})`}
           icon="warning"
-          variant={currentCharacter.conditions?.length ? "danger" : "secondary"}
+          variant={activeConditionCount(currentCharacter) ? "danger" : "secondary"}
           size="sm"
           onPress={() => setConditionModalVisible(true)}
           style={{ flex: 1 }}
@@ -279,15 +282,38 @@ export const StatsTab: React.FC = () => {
     </>
   );
 
+  const concentrationRecord = isConcentrating(currentCharacter) ? currentCharacter.concentration : null;
+  const concentrationData = allConditions.find((c) => isConcentrationName(c.name));
+  const listedConditions = (currentCharacter.conditions || []).filter((cond) => !isConcentrationName(cond));
   const conditionsCard = (
     <>
-      {currentCharacter.conditions && currentCharacter.conditions.length > 0 && (
+      {activeConditionCount(currentCharacter) > 0 && (
         <Card style={[styles.activeConditionsCard, { borderColor: theme.danger }]}>
           <Text style={[styles.sectionTitle, { color: theme.danger, fontSize: 13 }]}>
             Active Conditions:
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
-            {currentCharacter.conditions.map((cond: string) => {
+            {concentrationRecord && (
+              <TouchableOpacity
+                key="concentration"
+                onPress={() => {
+                  if (concentrationData) {
+                    setDetailModal({
+                      visible: true,
+                      title: concentrationData.name,
+                      subtitle: "Condition",
+                      content: concentrationData.description || "",
+                    });
+                  }
+                }}
+                style={[styles.conditionBadge, { backgroundColor: theme.danger + "25", borderColor: theme.danger }]}>
+                <Text style={{ color: theme.danger, fontSize: 12, fontWeight: "600" }}>{concentrationLabel(concentrationRecord)}</Text>
+                <TouchableOpacity onPress={() => toggleCondition("Concentration")} style={{ paddingLeft: 4 }} hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}>
+                  <Ionicons name="close-circle" size={14} color={theme.danger} />
+                </TouchableOpacity>
+              </TouchableOpacity>
+            )}
+            {listedConditions.map((cond: string) => {
               const condData = allConditions.find((c) => c.name.toLowerCase() === cond.toLowerCase());
               return (
                 <TouchableOpacity
@@ -1118,7 +1144,9 @@ export const StatsTab: React.FC = () => {
         onClose={() => setConditionModalVisible(false)}
         title="Toggle Conditions">
         {allConditions.map((cond) => {
-          const isActive = (currentCharacter.conditions || []).includes(cond.name);
+          const isActive = isConcentrationName(cond.name)
+            ? isConcentrating(currentCharacter)
+            : (currentCharacter.conditions || []).includes(cond.name);
           return (
             <TouchableOpacity
               key={cond.name}
