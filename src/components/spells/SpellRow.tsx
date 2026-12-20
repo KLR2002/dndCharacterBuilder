@@ -14,6 +14,7 @@ export interface SpellRowActions {
   onSwap: (row: SpellPageRow) => void;
   onReset: (row: SpellPageRow) => void;
   onForget: (row: SpellPageRow) => void;
+  onCast: (row: SpellPageRow) => void;
 }
 
 interface SpellRowProps {
@@ -65,6 +66,29 @@ export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
         <Text style={{ color: theme.textMuted, fontSize: 11 }}>{row.subtitle}</Text>
       </TouchableOpacity>
 
+      {/* Cast: greyed out with the reason when no slot fits */}
+      {row.cast && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Cast ${row.name}`}
+          accessibilityState={{ disabled: row.cast.state === "blocked" }}
+          disabled={row.cast.state === "blocked"}
+          onPress={() => actions.onCast(row)}
+          style={[
+            styles.castButton,
+            { borderColor: row.cast.state === "blocked" ? theme.border : theme.accentBorder },
+          ]}>
+          <Text
+            style={{
+              color: row.cast.state === "blocked" ? theme.textMuted : theme.accentHover,
+              fontWeight: "700",
+              fontSize: 13,
+            }}>
+            Cast
+          </Text>
+        </TouchableOpacity>
+      )}
+
       {/* Swap Actions for Subclass-Granted Known Spells */}
       {row.swap && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -91,6 +115,12 @@ export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
           <Ionicons name="trash-outline" size={16} color={theme.textMuted} />
         </TouchableOpacity>
       )}
+
+      {row.cast?.state === "blocked" && (
+        <Text style={{ width: "100%", paddingLeft: 36, paddingBottom: 4, color: theme.textMuted, fontSize: 11 }}>
+          {row.cast.reason}
+        </Text>
+      )}
     </View>
   );
 };
@@ -102,9 +132,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     gap: 8,
+    flexWrap: "wrap",
   },
   prepToggle: {
     padding: 4,
+  },
+  castButton: {
+    minHeight: 48,
+    minWidth: 56,
+    paddingHorizontal: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 8,
+    borderWidth: 1,
   },
   spellTitle: {
     fontSize: 14,

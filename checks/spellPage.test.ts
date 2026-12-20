@@ -322,3 +322,50 @@ test("addSpellsOffer lists an Eldritch Knight's learnable spells with its known 
 
   assert.deepEqual(addSpellsOffer(knight, "no such owner", catalogs), { spells: [], restrictedSchools: [], knownNames: [] });
 });
+
+const wizardPrepared: Character = makeChar({
+  classes: [{ className: "Wizard", source: "PHB", level: 3 }],
+  knownSpells: [
+    { name: "Magic Missile", source: "PHB", className: "Wizard", ability: "int" },
+    { name: "Identify", source: "PHB", className: "Wizard", ability: "int" },
+    { name: "Mage Hand", source: "PHB", className: "Wizard", ability: "int" },
+  ],
+  preparedSpells: ["Magic Missile__PHB__Wizard__PHB"],
+});
+
+test("a prepared levelled row carries a cast offer, an unprepared one carries none, and a cantrip is free", () => {
+  const page = spellPage(wizardPrepared, catalogs);
+  assert.equal(rowNamed(page, "Magic Missile").cast?.state, "spend");
+  assert.equal(rowNamed(page, "Identify").cast, null);
+  assert.deepEqual(rowNamed(page, "Mage Hand").cast, { state: "free", save: null });
+});
+
+test("a prepared row whose slots are all spent reports the blocked reason on its row", () => {
+  const spent = makeChar({ ...wizardPrepared, usedSpellSlots: { 1: 4, 2: 2 } });
+  const page = spellPage(spent, catalogs);
+  assert.deepEqual(rowNamed(page, "Magic Missile").cast, {
+    state: "blocked",
+    reason: "No 1st-level or higher slots",
+    save: null,
+  });
+});
+
+test("a known spell of a caster with no prepared limit is castable without a prepared mark", () => {
+  const sorcerer = makeChar({
+    classes: [{ className: "Sorcerer", source: "PHB", level: 3 }],
+    knownSpells: [{ name: "Magic Missile", source: "PHB", className: "Sorcerer", ability: "cha" }],
+  });
+  const row = rowNamed(spellPage(sorcerer, catalogs), "Magic Missile");
+  assert.equal(row.prepared, false);
+  assert.equal(row.cast?.state, "spend");
+});
+
+test("a Monk's Ki spell has no cast offer", () => {
+  const monk = makeChar({
+    classes: [{ className: "Monk", source: "PHB", level: 3, subclassName: "Way of Shadow", subclassSource: "PHB" }],
+  });
+  const page = spellPage(monk, catalogs);
+  const darkness = rowsOf(page).find((r) => r.name === "Darkness");
+  assert.ok(darkness, "Darkness is granted by Way of Shadow");
+  assert.equal(darkness.cast, null);
+});

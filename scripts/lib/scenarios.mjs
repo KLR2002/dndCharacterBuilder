@@ -1151,6 +1151,34 @@ function sorcererTwoCharacter() {
   });
 }
 
+// A level 3 Wizard with Burning Hands (a Dexterity save) and Magic Missile prepared. Cast on Burning Hands offers the
+// 1st and 2nd level slots, so its cast sheet opens with the save line. `used` sets the slots already spent.
+export const CAST_WIZARD_ID = "char_cast_wizard";
+export const CAST_EMPTY_ID = "char_cast_empty";
+function castWizardCharacter({ id, name, used }) {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  const spellSource = (spell) => catalogSource("spells", spell);
+  const known = ["Burning Hands", "Magic Missile", "Mage Hand"];
+  return makeChar({
+    id,
+    name,
+    createdAt: 97,
+    updatedAt: 97,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    knownSpells: known.map((spell) => ({ name: spell, source: spellSource(spell), ownerKey })),
+    preparedSpells: ["Burning Hands", "Magic Missile"].map((spell) => `${spell}__${spellSource(spell)}__${ownerKey}`),
+    usedSpellSlots: used,
+  });
+}
+
 // A level 11 Warlock who is also a level 1 Wizard, with a Mystic Arcanum chosen. Its Wizard page shows the arcanum
 // row with the Warlock's DC and attack bonus (Charisma 18 at total level 12: DC 16, +8).
 const ARCANUM_OTHER_ID = "char_arcanum_other";
@@ -1553,6 +1581,8 @@ export function buildSeed({ root, integrated }) {
       arcanumOtherClassCharacter(),
       sorcererTwoCharacter(),
       levelUpSorcererCharacter(),
+      castWizardCharacter({ id: CAST_WIZARD_ID, name: "Cass", used: { 1: 1 } }),
+      castWizardCharacter({ id: CAST_EMPTY_ID, name: "Emil", used: { 1: 4, 2: 2 } }),
       actionsCharacter(),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
@@ -1828,6 +1858,26 @@ export function buildScreens({ integrated }) {
         : []),
       { shot: true, name: "Spells", route: WIZARD_ROUTE, tabs: ["Spells"], ready: /add spells/i },
       { shot: true, name: "Spells add spells picker", route: WIZARD_ROUTE, tabs: ["Spells"], open: [{ tap: { text: "Add Spells", exact: true } }], modal: "Add Spells (Wizard)" },
+      // A prepared spell with two slot levels to spend: Cast opens the sheet, which states the save and lists both levels.
+      {
+        shot: true,
+        name: "Spells cast sheet",
+        route: `/character/${CAST_WIZARD_ID}`,
+        tabs: ["Spells"],
+        ready: /add spells/i,
+        open: [{ tap: { label: "Cast Burning Hands", exact: true } }],
+        modal: "Cast Burning Hands",
+        expect: { texts: ["DC 13 DEX save", "1st level", "2nd level", "Cast"], fitsWidth: true },
+      },
+      // Every slot spent: the Cast on a prepared 1st level spell is greyed out with its reason beside it.
+      {
+        shot: true,
+        name: "Spells cast blocked",
+        route: `/character/${CAST_EMPTY_ID}`,
+        tabs: ["Spells"],
+        ready: /add spells/i,
+        expect: { texts: ["No 1st-level or higher slots"], fitsWidth: true },
+      },
       // A character with no spellcasting at all: the empty state is its label only, no class list, no rule restatement.
       { name: "Spells no spellcasting empty", route: `/character/${FIGHTER_ID}`, tabs: ["Spells"], ready: "No Spellcasting Features", expect: { texts: ["No Spellcasting Features"], absentMatching: [/Add levels in a spellcasting class/, /does not currently have/], fitsWidth: true } },
       // A level 11 Warlock's unchosen Mystic Arcanum tier row narrates nothing.
