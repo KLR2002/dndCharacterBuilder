@@ -332,6 +332,32 @@ export function spellAttackMap(rawSpells: any[]): Map<string, string[]> {
   return attacks;
 }
 
+/** The Rolls of each spell in a raw spells list, keyed by spellKey. A spell that rolls nothing is absent. */
+export function spellRollMap(rawSpells: any[]): Map<string, SpellRoll[]> {
+  const rolls = new Map<string, SpellRoll[]>();
+  for (const raw of rawSpells) {
+    const key = spellKey(cleanTags(raw.name, "plain"), raw.source);
+    const found = spellRollsOf(raw);
+    if (found && !rolls.has(key)) rolls.set(key, found);
+  }
+  return rolls;
+}
+
+/**
+ * The Rolls of each SRD spell in a raw spells list, keyed by the spellKey of the name the SRD Baseline gives it (its SRD
+ * name when the source gives one, else its own) with source SRD. Only the PHB spells the source marks as SRD count.
+ */
+export function srdSpellRollMap(rawSpells: any[]): Map<string, SpellRoll[]> {
+  const rolls = new Map<string, SpellRoll[]>();
+  for (const raw of rawSpells) {
+    if (raw.source !== "PHB" || !raw.srd) continue;
+    const key = spellKey(srdNameOf(raw) ?? cleanTags(raw.name, "plain"), "SRD");
+    const found = spellRollsOf(raw);
+    if (found && !rolls.has(key)) rolls.set(key, found);
+  }
+  return rolls;
+}
+
 function formatCastingTime(time: any[] | null | undefined): string {
   if (!time || !Array.isArray(time) || time.length === 0) return "1 action";
   const parts: string[] = [];

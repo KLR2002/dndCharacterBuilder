@@ -7,8 +7,9 @@
  * features, and to the race and subrace traits in data/races.json; and the
  * `additionalSpells` field to each tracked feat, race and subrace that grants spells, and to each tracked background
  * with expanded spell lists, read from the raw feats, races and backgrounds files (the scraper's cache, or
- * the network when it is not cached); and the `spellAttack` field to each tracked spell in data/spells.json that needs an
- * attack roll, read from the raw spells files the same way.
+ * the network when it is not cached); the `spellAttack` field to each tracked spell in data/spells.json that needs an
+ * attack roll, read from the raw spells files the same way; and the `rolls` field (ADR 0028) to each spell in
+ * data/spells.json and to each SRD spell in src/data/spells.json, the SRD Baseline's own file.
  * Idempotent; writes a file only when its content changes. The only way grants,
  * Initiative Bonuses and feat spell grants reach the tracked data (see ADR 0015,
  * ADR 0016 and ADR 0017).
@@ -21,8 +22,8 @@ import { INITIATIVE_BONUS_OVERRIDES } from "../overrides/initiative-bonuses.ts";
 import { additionalSpellsByFeat } from "../scrapers/feats.ts";
 import { additionalSpellsByRace } from "../scrapers/races.ts";
 import { additionalSpellsByBackground } from "../scrapers/backgrounds.ts";
-import { fetchResolvedSpells, spellAttackMap } from "../scrapers/spells.ts";
-import { enrichGrantFiles, enrichSpellAttacks, type TrackedFiles } from "./enrich.ts";
+import { fetchResolvedSpells, spellAttackMap, spellRollMap, srdSpellRollMap } from "../scrapers/spells.ts";
+import { enrichGrantFiles, enrichSpellAttacks, enrichSpellRolls, type TrackedFiles } from "./enrich.ts";
 import { allRefs, classFeatureOnlyRefs, featRefs, traitRefs, type TrackedData } from "./subjects.ts";
 
 const dataDir = fileURLToPath(new URL("../../data/", import.meta.url));
@@ -32,6 +33,7 @@ const paths = {
   races: `${dataDir}races.json`,
   backgrounds: `${dataDir}backgrounds.json`,
   spells: `${dataDir}spells.json`,
+  srdSpells: fileURLToPath(new URL("../../../src/data/spells.json", import.meta.url)),
 };
 
 const before: Required<TrackedFiles> = {
@@ -57,9 +59,14 @@ for (const name of names) {
   if (after[name] !== before[name]) fs.writeFileSync(paths[name], after[name]);
 }
 
+const resolvedSpells = await fetchResolvedSpells(client);
 const spellsBefore = fs.readFileSync(paths.spells, "utf8");
-const spellsAfter = enrichSpellAttacks(spellsBefore, spellAttackMap(await fetchResolvedSpells(client)));
+const spellsAfter = enrichSpellRolls(enrichSpellAttacks(spellsBefore, spellAttackMap(resolvedSpells)), spellRollMap(resolvedSpells));
 if (spellsAfter !== spellsBefore) fs.writeFileSync(paths.spells, spellsAfter);
+
+const srdSpellsBefore = fs.readFileSync(paths.srdSpells, "utf8");
+const srdSpellsAfter = enrichSpellRolls(srdSpellsBefore, srdSpellRollMap(resolvedSpells));
+if (srdSpellsAfter !== srdSpellsBefore) fs.writeFileSync(paths.srdSpells, srdSpellsAfter);
 
 const trackedData: TrackedData = {
   classes: JSON.parse(after.classes),
@@ -78,8 +85,14 @@ const spellRaces = (trackedData.races ?? []).reduce(
   0
 );
 const spellBackgrounds = (trackedData.backgrounds ?? []).filter((background) => background.additionalSpells).length;
-const spellAttacks = (JSON.parse(spellsAfter) as Array<{ spellAttack?: string[] }>).filter((spell) => spell.spellAttack).length;
-const changed = [...names.filter((name) => after[name] !== before[name]), ...(spellsAfter !== spellsBefore ? ["spells"] : [])];
+const spellAttacks = (JSON.parse(spellsAfter) as { spellAttack?: string[] }[]).filter((spell) => spell.spellAttack).length;
+const spellRolls = (JSON.parse(spellsAfter) as { rolls?: unknown[] }[]).filter((spell) => spell.rolls).length;
+const srdSpellRolls = (JSON.parse(srdSpellsAfter) as { rolls?: unknown[] }[]).filter((spell) => spell.rolls).length;
+const changed = [
+  ...names.filter((name) => after[name] !== before[name]),
+  ...(spellsAfter !== spellsBefore ? ["spells"] : []),
+  ...(srdSpellsAfter !== srdSpellsBefore ? ["src/data spells"] : []),
+];
 console.log(
-  `enrich:grants: ${granted} class, subclass and feat features carry grants; ${initiative} class, subclass and feat features and ${raceTraits} race and subrace traits carry an Initiative Bonus; ${spellFeats} feats, ${spellRaces} races and subraces carry spell grants; ${spellBackgrounds} backgrounds carry expanded spell lists; ${spellAttacks} spells carry an attack roll; ${changed.length ? `wrote ${changed.join(", ")}` : "no file changed"}`
+  `enrich:grants: ${granted} class, subclass and feat features carry grants; ${initiative} class, subclass and feat features and ${raceTraits} race and subrace traits carry an Initiative Bonus; ${spellFeats} feats, ${spellRaces} races and subraces carry spell grants; ${spellBackgrounds} backgrounds carry expanded spell lists; ${spellAttacks} spells carry an attack roll; ${spellRolls} spells carry Rolls (${srdSpellRolls} SRD spells); ${changed.length ? `wrote ${changed.join(", ")}` : "no file changed"}`
 );
