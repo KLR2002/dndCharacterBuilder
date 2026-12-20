@@ -2005,8 +2005,8 @@ export function buildScreens({ integrated }) {
         route: GRANTED_ROUTE,
         tabs: ["Spells"],
         ready: /Innate racial magic from your ancestry/,
-        scrollTo: "TIEFLING",
-        expect: { texts: ["TIEFLING", "Thaumaturgy", "Cast"], fitsWidth: true },
+        scrollTo: INTEGRATED ? "GITHYANKI" : "TIEFLING",
+        expect: { texts: INTEGRATED ? ["GITHYANKI", "Cast"] : ["TIEFLING", "Thaumaturgy", "Cast"], fitsWidth: true },
       },
       // A level 5 Artificer's slots come from its own table: four first-level and two second-level, and no third-level row.
       ...(INTEGRATED
