@@ -364,6 +364,18 @@ _Avoid_: 3D dice, real throw, dice physics
 The list of Rolls made since the app was opened. It is not saved with the Character.
 _Avoid_: Roll history, dice journal
 
+**Cast**:
+Using one spell from the sheet: it spends what the spell costs (a spell slot at the spell's level or higher, a pact slot, a Mystic Arcanum, or a use of Innate Magic; a cantrip costs nothing) and makes the spell's Rolls. Casting with a higher slot than the spell's level is upcasting.
+_Avoid_: Use spell, fire, trigger
+
+**Concentration**:
+The one ongoing effect a Character is concentrating on, shown among its conditions: a spell it Cast, or an effect the player names by hand with no spell. A new one replaces the old, and it ends by hand, on a failed Concentration Save, at 0 hit points, when the Character becomes incapacitated, or on a Long Rest.
+_Avoid_: Concentrating condition, sustained spell
+
+**Concentration Save**:
+The Constitution saving throw a Character with Concentration makes after taking 2 or more damage at once, against DC 10 or half the damage, whichever is higher.
+_Avoid_: Concentration check, con check
+
 ## Organizing characters
 
 **Folder**:
