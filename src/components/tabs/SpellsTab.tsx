@@ -596,9 +596,7 @@ export const SpellsTab: React.FC = () => {
             <Button title="Cast" variant="primary" onPress={confirmReplaceConcentration} />
           </View>
         }
-      >
-        {null}
-      </Modal>
+      />
 
       {/* Detail Modal */}
       <DetailModal
