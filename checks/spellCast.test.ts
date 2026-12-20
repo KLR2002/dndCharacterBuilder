@@ -4,6 +4,7 @@ import { getSpellSlotLedger } from "../src/rules/characterSpells.ts";
 import {
   applyCast,
   applyConcentratingCast,
+  arcanumOffer,
   castOffer,
   wildShapeCastBlock,
   type CastOffer,
@@ -252,4 +253,42 @@ test("the Wild Shape block wins over an empty ledger", () => {
     reason: WILD_SHAPE,
     save: { ability: "DEX", dc: 13 },
   });
+});
+
+// Mystic Arcanum: one use per Long Rest at the tier's spell level, owned by the Warlock.
+const arcanumSpell = { level: 6, savingThrows: ["dexterity"] };
+const arcanumTier = (isSpent: boolean) => ({ spellLevel: 6, isSpent });
+
+test("an available Mystic Arcanum offers its one use at the tier's spell level, with the Warlock's DC", () => {
+  assert.deepEqual(arcanumOffer(arcanumTier(false), arcanumSpell, { spellSaveDc: 16 }), {
+    state: "spend",
+    options: [{ kind: "arcanum", level: 6 }],
+    save: { ability: "DEX", dc: 16 },
+  });
+});
+
+test("a spent Mystic Arcanum is blocked with the reason Used", () => {
+  assert.deepEqual(arcanumOffer(arcanumTier(true), arcanumSpell, { spellSaveDc: 16 }), {
+    state: "blocked",
+    reason: "Used",
+    save: { ability: "DEX", dc: 16 },
+  });
+});
+
+test("Wild Shape blocks an available Mystic Arcanum with the Wild Shape reason", () => {
+  assert.deepEqual(arcanumOffer(arcanumTier(false), arcanumSpell, { spellSaveDc: 16 }, WILD_SHAPE), {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: { ability: "DEX", dc: 16 },
+  });
+});
+
+test("applying a Mystic Arcanum option marks its tier spent and spends no slot", () => {
+  const warlock11 = makeChar({
+    classes: [{ className: "Warlock", source: "PHB", level: 11 }],
+    usedSpellSlots: { 5: 1 },
+  });
+  const cast = applyCast(warlock11, { kind: "arcanum", level: 6 });
+  assert.equal(cast.mysticArcanumSpent?.[6], true);
+  assert.deepEqual(cast.usedSpellSlots, warlock11.usedSpellSlots);
 });

@@ -59,13 +59,14 @@ import {
   spellDetailText,
   spellPage,
   subclassSwapOffer,
+  type CastableSpell,
   type SpellPageGrantedCard,
   type SpellPageRow,
 } from "../../rules/spellPage";
 
-/** A cast the player has asked for: the row, the slot it spends (null for a free cantrip) and the held d20 mode. */
+/** A cast the player has asked for: the spell, the cost it spends (null for a free cast) and the held d20 mode. */
 interface CastRequest {
-  row: SpellPageRow;
+  row: CastableSpell;
   option: CastSlot | null;
   mode: D20Mode | undefined;
   showSave: boolean;
@@ -97,7 +98,7 @@ export const SpellsTab: React.FC = () => {
   const [inscribeModalVisible, setInscribeModalVisible] = useState(false);
   const [inscribeSearchQuery, setInscribeSearchQuery] = useState("");
   const [inscribeLevelFilter, setInscribeLevelFilter] = useState<number | null>(null);
-  const [castSheetRow, setCastSheetRow] = useState<SpellPageRow | null>(null);
+  const [castSheetRow, setCastSheetRow] = useState<CastableSpell | null>(null);
   const [pendingCast, setPendingCast] = useState<(CastRequest & { question: string }) | null>(null);
 
   const page = useMemo(() => {
@@ -293,7 +294,7 @@ export const SpellsTab: React.FC = () => {
     if (next !== currentCharacter) updateCharacter(currentCharacter.id, next);
     castRowRolls(
       cast.row,
-      cast.option?.level ?? cast.row.level,
+      cast.option?.level ?? cast.row.castLevel,
       { characterName: currentCharacter.name, save: cast.showSave ? (cast.row.cast?.save ?? null) : null, mode: cast.mode },
       rollAndPublish,
     );
@@ -316,7 +317,7 @@ export const SpellsTab: React.FC = () => {
   };
 
   // One slot level to choose is a sheet; a single option casts at once, and a held Cast passes its mode.
-  const castRow = (row: SpellPageRow, mode?: D20Mode) => {
+  const castRow = (row: CastableSpell, mode?: D20Mode) => {
     if (!currentCharacter || !row.cast || row.cast.state === "blocked") return;
     if (row.cast.state === "spend" && row.cast.options.length > 1) {
       setCastSheetRow(row);
@@ -370,6 +371,7 @@ export const SpellsTab: React.FC = () => {
     onOpenMetamagic: () => setMetamagicModalVisible(true),
     onTogglePactSlot: (slotIndex) => togglePactSlot(slotIndex),
     onToggleSlot: (lvl, slotIndex) => toggleSlot(lvl, slotIndex),
+    onCast: castRow,
     onToggleArcanumCast: toggleMysticArcanumCast,
     onShowSpell: showSpellDetail,
     onShowDetail: showDetail,

@@ -2,6 +2,7 @@ import type { SpellRoll } from "../../dnd5eToolsScrap/src/types/models.ts";
 import type { Character } from "../types/character.ts";
 import {
   getSpellSlotLedger,
+  toggleMysticArcanumCast,
   togglePactSlot,
   toggleSpellSlot,
   type SpellbookLedger,
@@ -13,9 +14,12 @@ import { isNatural20, parseDicePool, rollD20, rollDamage, type D20Mode, type Ran
 import type { RollLogEntryInput } from "./rollLog.ts";
 import { makesSpellAttack } from "./tacticalActions.ts";
 
-/** One slot a spell can spend: a standard spell slot or a pact slot, at the level it is spent at. */
+/**
+ * One cost a spell can spend: a standard spell slot or a pact slot, or a Mystic Arcanum use, at the level it is
+ * cast at.
+ */
 export interface CastSlot {
-  kind: "slot" | "pact";
+  kind: "slot" | "pact" | "arcanum";
   level: number;
 }
 
@@ -65,9 +69,7 @@ export function castOffer(
   owner: { spellSaveDc: number },
   blocked: string | null = null,
 ): CastOffer {
-  const save = spell.savingThrows && spell.savingThrows.length > 0
-    ? { ability: spell.savingThrows[0].slice(0, 3).toUpperCase(), dc: owner.spellSaveDc }
-    : null;
+  const save = saveOf(spell, owner);
   if (blocked !== null) return { state: "blocked", reason: blocked, save };
   if (spell.level === 0) return { state: "free", save };
 
@@ -86,8 +88,31 @@ export function castOffer(
   return { state: "spend", options, save };
 }
 
-/** Spends one slot of the chosen option. Exactly one slot of that kind and level is used. */
+/**
+ * The offer of a Mystic Arcanum tier: its one use per Long Rest, at the tier's spell level. A spent tier is blocked
+ * with "Used". A non-null `blocked` reason, such as Wild Shape's, wins over both.
+ */
+export function arcanumOffer(
+  tier: { spellLevel: number; isSpent: boolean },
+  spell: { savingThrows?: readonly string[] },
+  owner: { spellSaveDc: number },
+  blocked: string | null = null,
+): CastOffer {
+  const save = saveOf(spell, owner);
+  if (blocked !== null) return { state: "blocked", reason: blocked, save };
+  if (tier.isSpent) return { state: "blocked", reason: "Used", save };
+  return { state: "spend", options: [{ kind: "arcanum", level: tier.spellLevel }], save };
+}
+
+function saveOf(spell: { savingThrows?: readonly string[] }, owner: { spellSaveDc: number }): CastSave | null {
+  return spell.savingThrows && spell.savingThrows.length > 0
+    ? { ability: spell.savingThrows[0].slice(0, 3).toUpperCase(), dc: owner.spellSaveDc }
+    : null;
+}
+
+/** Spends one cost of the chosen option. Exactly one slot, pact slot or Arcanum use is used. */
 export function applyCast(character: Character, option: CastSlot): Character {
+  if (option.kind === "arcanum") return toggleMysticArcanumCast(character, option.level);
   const ledger = getSpellSlotLedger(character);
   if (option.kind === "pact") {
     return togglePactSlot(character, ledger.pactSlots?.used ?? 0);

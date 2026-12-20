@@ -1,4 +1,4 @@
-import type { Character, RitualBookEntry } from "../types/character.ts";
+import type { AbilityKey, Character, RitualBookEntry } from "../types/character.ts";
 import type { SpellData } from "../types/dnd5e.ts";
 import { metamagicAllowance, type ClassSpellProfile, type LockedPreparedCard } from "./spellcasting.ts";
 import type { CharacterCatalogs } from "./catalogs.ts";
@@ -18,6 +18,7 @@ import {
 import { learnableSpells } from "./learnableSpells.ts";
 import {
   applyConcentratingCast,
+  arcanumOffer,
   castOffer,
   castSpellRolls,
   describeCastRolls,
@@ -73,51 +74,80 @@ export interface SpellPageBadge {
   tone: "accent" | "secondary" | "surface";
 }
 
-export interface SpellPageRow {
+/**
+ * A spell a Cast can make: a Spell Page row, or a card's spell (a Mystic Arcanum, Innate Magic or at-will spell). It
+ * carries the offer, what the caster adds to its Rolls, and the level a cast with no cost option is at.
+ */
+export interface CastableSpell {
   name: string;
   source: string;
   ownerKey: string;
-  level: number;
   details?: SpellData;
+  /** The level a cast with no cost option is at: the spell's own level, or the level a grant casts it at. */
+  castLevel: number;
+  /** The cast offer, or null when the spell cannot be cast here: unprepared, Ki, or no owner to cast for. */
+  cast: CastOffer | null;
+  /** What the caster adds to this spell's Rolls when it is cast. */
+  castOwner: CastRollOwner;
+  /** Whether the spell makes an attack roll, so a held Cast offers Advantage or Disadvantage. */
+  castAttack: boolean;
+}
+
+export interface SpellPageRow extends CastableSpell {
+  level: number;
   subtitle: string;
   badges: SpellPageBadge[];
   prepare: "toggle" | "locked" | "none";
   prepared: boolean;
   canForget: boolean;
   swap: { canSwap: boolean; canReset: boolean; originalName: string } | null;
-  /** The cast offer, or null when the row cannot be cast: unprepared, Ki, or an at-will invocation. */
-  cast: CastOffer | null;
-  /** What the caster adds to this row's Rolls when it is cast. */
-  castOwner: CastRollOwner;
-  /** Whether the spell makes an attack roll, so a held Cast offers Advantage or Disadvantage. */
-  castAttack: boolean;
 }
 
 /** The line a cast sheet shows for a row at a cast level, e.g. "+6 to hit · 5d6 fire"; empty when it rolls nothing. */
-export function castRowLine(row: SpellPageRow, castLevel: number): string {
+export function castRowLine(row: CastableSpell, castLevel: number): string {
   return row.details ? describeCastRolls(row.details, castLevel, row.castOwner) : "";
 }
 
-/** The character after a cast of a row: the slot spent, and any concentration the row starts. */
-export function castRowCharacter(character: Character, option: CastSlot | null, row: SpellPageRow): Character {
-  return applyConcentratingCast(character, option, row);
+/** The character after a cast: the cost spent, and any concentration the spell starts at the level it is cast at. */
+export function castRowCharacter(character: Character, option: CastSlot | null, row: CastableSpell): Character {
+  return applyConcentratingCast(character, option, {
+    name: row.name,
+    source: row.source,
+    ownerKey: row.ownerKey,
+    level: row.castLevel,
+    details: row.details,
+  });
 }
 
-/** The question a cast of a row asks first, when it would replace a held concentration; null when it casts at once. */
-export function castRowReplaceQuestion(character: Character, row: SpellPageRow): string | null {
+/** The question a cast asks first, when it would replace a held concentration; null when it casts at once. */
+export function castRowReplaceQuestion(character: Character, row: CastableSpell): string | null {
   const held = replacedConcentration(character, row);
   return held ? stopConcentrationQuestion(held) : null;
 }
 
-/** Publishes a row's Rolls for a cast at `castLevel`. Rolls spend nothing: the caller spends the slot. */
+/** Publishes a spell's Rolls for a cast at `castLevel`. Rolls spend nothing: the caller spends the cost. */
 export function castRowRolls(
-  row: SpellPageRow,
+  row: CastableSpell,
   castLevel: number,
   options: Omit<CastRollOptions, "name">,
   rollAndPublish: RollAndPublish,
 ): void {
   if (!row.details) return;
   castSpellRolls(row.details, castLevel, row.castOwner, { name: row.name, ...options }, rollAndPublish);
+}
+
+/** What the caster of a class profile adds to a cast's Rolls: its total level, ability modifier and attack bonus. */
+function castOwnerOf(
+  character: Character,
+  profile: { ability: AbilityKey; spellAttackBonus: number },
+  agonizingBlast: boolean,
+): CastRollOwner {
+  return {
+    characterLevel: totalLevel(character),
+    abilityModifier: effectiveScores(character).modifiers[profile.ability],
+    attackBonus: profile.spellAttackBonus,
+    agonizingBlast,
+  };
 }
 
 export interface SpellPageLevel {
@@ -200,6 +230,8 @@ export interface SpellPageArcanumTier extends MysticArcanumTierInfo {
   /** Null when the character has no Warlock profile. */
   dc: number | null;
   attackBonus: number | null;
+  /** The tier's spell as a castable spell, cast from the tier's one use. Null when no spell is chosen or no Warlock profile. */
+  castable: CastableSpell | null;
 }
 
 export interface SpellPageRitualEntry extends RitualBookEntry {
@@ -314,6 +346,7 @@ function spellPageResources(
       ...tier,
       dc: warlock?.spellSaveDc ?? null,
       attackBonus: warlock?.spellAttackBonus ?? null,
+      castable: arcanumCastable(character, tier, warlock, compendium),
     })),
     ritualBook: hasInvocation(character, "Book of Ancient Secrets")
       ? {
@@ -347,6 +380,32 @@ function agonizingBlast(character: Character, spellName: string): AgonizingBlast
   if (spellName.toLowerCase() !== "eldritch blast") return null;
   if (!hasInvocation(character, "Agonizing Blast")) return null;
   return { badge: { label: "Agonizing Blast", tone: "accent" }, damage: getEldritchBlastDamage(character) };
+}
+
+/** A Mystic Arcanum tier's spell, cast from the tier's use with the Warlock's save and attack bonus. */
+function arcanumCastable(
+  character: Character,
+  tier: MysticArcanumTierInfo,
+  warlock: ClassSpellProfile | undefined,
+  compendium: Compendium,
+): CastableSpell | null {
+  if (!tier.chosenSpellName || !warlock) return null;
+  const details = compendium.findSpell(tier.chosenSpellName);
+  return {
+    name: tier.chosenSpellName,
+    source: details?.source ?? "",
+    ownerKey: warlock.ownerKey,
+    details,
+    castLevel: tier.spellLevel,
+    cast: arcanumOffer(
+      { spellLevel: tier.spellLevel, isSpent: tier.isSpent },
+      details ?? {},
+      { spellSaveDc: warlock.spellSaveDc },
+      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+    ),
+    castOwner: castOwnerOf(character, warlock, false),
+    castAttack: makesSpellAttack(details ?? {}),
+  };
 }
 
 function grantedSpell(character: Character, spell: InnateSpellEntry, compendium: Compendium): SpellPageGrantedSpell {
@@ -729,12 +788,8 @@ function buildRow(
           }),
         )
       : null,
-    castOwner: {
-      characterLevel: totalLevel(character),
-      abilityModifier: effectiveScores(character).modifiers[profile.ability],
-      attackBonus: profile.spellAttackBonus,
-      agonizingBlast: agonizing !== null,
-    },
+    castLevel: level,
+    castOwner: castOwnerOf(character, profile, agonizing !== null),
     castAttack: makesSpellAttack(entry.details ?? {}),
   };
 }
