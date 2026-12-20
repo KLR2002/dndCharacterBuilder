@@ -1,6 +1,7 @@
 # 02: The scraper builds spell Rolls
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged with a repair; check:all 350 scraper tests and check:live 143 pass in the ticket worktree; reviewed overrides restate dice for three spells and can go stale if the source changes
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -14,7 +15,7 @@ Each catalog spell that has damage, healing or temporary hit point dice carries 
 
 ## Acceptance Criteria
 
-- [ ] AC-1: the fields above are present; scaling prose adds no extra Roll; identical dice of the same type appear once; a spell with none of these dice carries no Rolls; dice that are neither damage, healing nor temporary HP are left out.
+- [x] AC-1: the fields above are present; scaling prose adds no extra Roll; identical dice of the same type appear once; a spell with none of these dice carries no Rolls; dice that are neither damage, healing nor temporary HP are left out.
 
 ## Verification
 
