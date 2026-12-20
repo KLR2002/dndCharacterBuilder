@@ -1,6 +1,7 @@
 import type { Character, ResourceCounter } from "../types/character.ts";
 import { maxHp } from "./hp.ts";
 import { clearChangeableChoices } from "./ruleChoices.ts";
+import { endConcentration } from "./concentration.ts";
 import { isValidHitDie, recoverHitDiceLongRest } from "./hitDice.ts";
 
 export interface ShortRestOptions {
@@ -93,6 +94,7 @@ export function applyShortRest(
  * - Resets `pactSlotsUsed`, legacy `usedPactSlots`, and `usedSpellSlots`.
  * - Decrements Exhaustion condition: e.g. "Exhaustion 2" -> "Exhaustion 1", "Exhaustion 1" -> removed, "Exhaustion" -> removed.
  *   Unrelated conditions like "Poisoned", "Blinded" are preserved.
+ * - Ends concentration.
  */
 export function applyLongRest(
   character: Character,
@@ -140,5 +142,6 @@ export function applyLongRest(
     conditions: nextConditions,
     activeWildShape: null,
     mysticArcanumSpent: {},
+    concentration: endConcentration(),
   };
 }

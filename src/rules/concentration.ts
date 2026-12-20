@@ -4,6 +4,9 @@ export type ConcentrationRecord = NonNullable<Character["concentration"]>;
 
 const CONCENTRATION = "Concentration";
 
+/** Adding any of these conditions ends a held concentration (SRD). */
+const ENDING_CONDITIONS = ["Incapacitated", "Paralyzed", "Petrified", "Stunned", "Unconscious"];
+
 export function startConcentration(spell?: ConcentrationRecord): ConcentrationRecord {
   return spell ? { ...spell } : {};
 }
@@ -24,15 +27,37 @@ export function isConcentrationName(name: string): boolean {
   return name.toLowerCase() === CONCENTRATION.toLowerCase();
 }
 
-/** The patch a picker row or an active-condition removal applies: Concentration starts or ends the field, any other name toggles `conditions`. */
+function isEndingCondition(name: string): boolean {
+  return ENDING_CONDITIONS.some(ending => ending.toLowerCase() === name.toLowerCase());
+}
+
+/** The patch a picker row or an active-condition removal applies: Concentration starts or ends the field, any other name toggles `conditions`. Adding an incapacitating condition ends a held concentration; removing one does nothing. */
 export function conditionToggle(character: Character, name: string): Partial<Character> {
   if (isConcentrationName(name)) {
     return { concentration: isConcentrating(character) ? endConcentration() : startConcentration() };
   }
   const current = character.conditions || [];
+  if (current.includes(name)) return { conditions: current.filter(c => c !== name) };
   return {
-    conditions: current.includes(name) ? current.filter(c => c !== name) : [...current, name],
+    conditions: [...current, name],
+    ...(isEndingCondition(name) ? { concentration: endConcentration() } : {}),
   };
+}
+
+/**
+ * The concentration change for an HP action, given the character's patch. Damage or a set that writes
+ * current HP 0 ends it. Temp HP and healing never do. A patch with no `currentHp` (only the Wild Shape
+ * changed) does not end it either.
+ */
+export function concentrationAfterHp(
+  character: Pick<Character, "concentration">,
+  kind: "damage" | "heal" | "set" | "temp",
+  patch: { currentHp?: number },
+): Partial<Pick<Character, "concentration">> {
+  if (!isConcentrating(character)) return {};
+  if (kind !== "damage" && kind !== "set") return {};
+  if (patch.currentHp !== 0) return {};
+  return { concentration: endConcentration() };
 }
 
 /** The conditions a sheet lists: a held concentration counts once, and a stray Concentration entry in `conditions` is not counted. */
