@@ -8,7 +8,9 @@ import {
   endConcentration,
   isConcentrating,
   isConcentrationName,
+  replacedConcentration,
   startConcentration,
+  stopConcentrationQuestion,
 } from "../src/rules/concentration.ts";
 import { makeChar } from "./testUtils.ts";
 
@@ -73,4 +75,38 @@ test("the active count includes a held concentration once", () => {
 test("a stray Concentration in conditions never counts twice", () => {
   const stray = makeChar({ conditions: ["Concentration"], concentration: startConcentration() });
   assert.equal(activeConditionCount(stray), 1);
+});
+
+const concentrationSpell = { details: { concentration: true } };
+const plainSpell = { details: { concentration: false } };
+
+test("a concentration cast asks first while a spell is held, and the question names it", () => {
+  const held = startConcentration({ name: "Bless", source: "PHB", ownerKey: "Cleric__PHB", level: 1 });
+  const character = makeChar({ concentration: held });
+  assert.deepEqual(replacedConcentration(character, concentrationSpell), held);
+  assert.equal(stopConcentrationQuestion(held), "Stop concentrating on Bless?");
+});
+
+test("a concentration cast asks first while a hand-picked concentration is held, and the question has no name", () => {
+  const character = makeChar({ concentration: startConcentration() });
+  assert.deepEqual(replacedConcentration(character, concentrationSpell), {});
+  assert.equal(stopConcentrationQuestion({}), "Stop concentrating?");
+});
+
+test("re-casting the spell that is held asks too", () => {
+  const held = startConcentration({ name: "Bless", source: "PHB", ownerKey: "Cleric__PHB", level: 1 });
+  const character = makeChar({ concentration: held });
+  const again = { name: "Bless", source: "PHB", ownerKey: "Cleric__PHB", ...concentrationSpell };
+  assert.deepEqual(replacedConcentration(character, again), held);
+});
+
+test("a concentration cast does not ask when nothing is held", () => {
+  assert.equal(replacedConcentration(makeChar({ concentration: null }), concentrationSpell), null);
+  assert.equal(replacedConcentration(makeChar(), concentrationSpell), null);
+});
+
+test("a spell that is not a concentration spell never asks, even while concentrating", () => {
+  const character = makeChar({ concentration: startConcentration({ name: "Bless" }) });
+  assert.equal(replacedConcentration(character, plainSpell), null);
+  assert.equal(replacedConcentration(character, { details: undefined }), null);
 });

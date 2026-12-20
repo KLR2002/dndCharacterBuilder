@@ -17,6 +17,7 @@ import {
 } from "./characterSpells.ts";
 import { learnableSpells } from "./learnableSpells.ts";
 import {
+  applyConcentratingCast,
   castOffer,
   castSpellRolls,
   describeCastRolls,
@@ -24,7 +25,9 @@ import {
   type CastOffer,
   type CastRollOptions,
   type CastRollOwner,
+  type CastSlot,
 } from "./spellCast.ts";
+import { replacedConcentration, stopConcentrationQuestion } from "./concentration.ts";
 import { makesSpellAttack } from "./tacticalActions.ts";
 import type { RollAndPublish } from "./actionRolls.ts";
 import { effectiveScores } from "./abilities.ts";
@@ -93,6 +96,17 @@ export interface SpellPageRow {
 /** The line a cast sheet shows for a row at a cast level, e.g. "+6 to hit · 5d6 fire"; empty when it rolls nothing. */
 export function castRowLine(row: SpellPageRow, castLevel: number): string {
   return row.details ? describeCastRolls(row.details, castLevel, row.castOwner) : "";
+}
+
+/** The character after a cast of a row: the slot spent, and any concentration the row starts. */
+export function castRowCharacter(character: Character, option: CastSlot | null, row: SpellPageRow): Character {
+  return applyConcentratingCast(character, option, row);
+}
+
+/** The question a cast of a row asks first, when it would replace a held concentration; null when it casts at once. */
+export function castRowReplaceQuestion(character: Character, row: SpellPageRow): string | null {
+  const held = replacedConcentration(character, row);
+  return held ? stopConcentrationQuestion(held) : null;
 }
 
 /** Publishes a row's Rolls for a cast at `castLevel`. Rolls spend nothing: the caller spends the slot. */

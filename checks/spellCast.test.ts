@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { getSpellSlotLedger } from "../src/rules/characterSpells.ts";
 import {
   applyCast,
+  applyConcentratingCast,
   castOffer,
   wildShapeCastBlock,
   type CastOffer,
@@ -34,6 +35,41 @@ function offerFor(character: Character, name: string, spellSaveDc = 13): CastOff
   const data = spell(name);
   return castOffer(getSpellSlotLedger(character), data, { spellSaveDc });
 }
+
+const bless = spell("Bless");
+const blessRow = { name: "Bless", source: "PHB", ownerKey: "Cleric__PHB", level: 1, details: bless };
+const slotsUsed = (character: Character, level: number) =>
+  getSpellSlotLedger(character).standardSlots.find((slot) => slot.level === level)?.used ?? 0;
+
+test("a concentration cast records the spell, its owner and the slot level it was cast at", () => {
+  const cast = applyConcentratingCast(wizard3, { kind: "slot", level: 2 }, blessRow);
+  assert.deepEqual(cast.concentration, { name: "Bless", source: "PHB", ownerKey: "Cleric__PHB", level: 2 });
+  assert.equal(slotsUsed(cast, 2), 1);
+});
+
+test("a concentration cantrip starts concentration at its own level and spends no slot", () => {
+  const cantrip = {
+    name: "Glow Lantern",
+    source: "Invented",
+    ownerKey: "Wizard__PHB",
+    level: 0,
+    details: { concentration: true },
+  };
+  const cast = applyConcentratingCast(wizard3, null, cantrip);
+  assert.deepEqual(cast.concentration, { name: "Glow Lantern", source: "Invented", ownerKey: "Wizard__PHB", level: 0 });
+  assert.deepEqual(getSpellSlotLedger(cast).standardSlots, getSpellSlotLedger(wizard3).standardSlots);
+});
+
+test("a spell that is not a concentration spell leaves the held concentration alone", () => {
+  const held = makeChar({
+    classes: [{ className: "Wizard", source: "PHB", level: 5 }],
+    concentration: { name: "Bless", source: "PHB", ownerKey: "Cleric__PHB", level: 1 },
+  });
+  const fireball = { name: "Fireball", source: "PHB", ownerKey: "Wizard__PHB", level: 3, details: spell("Fireball") };
+  const cast = applyConcentratingCast(held, { kind: "slot", level: 3 }, fireball);
+  assert.deepEqual(cast.concentration, held.concentration);
+  assert.equal(slotsUsed(cast, 3), 1);
+});
 
 test("a levelled spell offers each free slot level at or above its level, lowest first", () => {
   assert.deepEqual(offerFor(wizard3, "Burning Hands"), {

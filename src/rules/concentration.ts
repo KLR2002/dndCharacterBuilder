@@ -23,6 +23,22 @@ export function concentrationLabel(concentration: ConcentrationRecord): string {
   return concentration.name ? `${CONCENTRATION} (${concentration.name})` : CONCENTRATION;
 }
 
+/**
+ * The held concentration a cast would replace, or null when the cast leaves it alone. Only a concentration spell
+ * replaces one, whatever it is: a spell that is not a concentration spell never touches the record.
+ */
+export function replacedConcentration(
+  character: Pick<Character, "concentration">,
+  spell: { details?: { concentration: boolean } },
+): ConcentrationRecord | null {
+  if (!spell.details?.concentration || !isConcentrating(character)) return null;
+  return character.concentration ?? null;
+}
+
+export function stopConcentrationQuestion(held: ConcentrationRecord): string {
+  return held.name ? `Stop concentrating on ${held.name}?` : "Stop concentrating?";
+}
+
 export function isConcentrationName(name: string): boolean {
   return name.toLowerCase() === CONCENTRATION.toLowerCase();
 }
