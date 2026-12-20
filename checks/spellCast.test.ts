@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { getSpellSlotLedger } from "../src/rules/characterSpells.ts";
-import { applyCast, castOffer, type CastOffer } from "../src/rules/spellCast.ts";
+import {
+  applyCast,
+  castOffer,
+  wildShapeCastBlock,
+  type CastOffer,
+} from "../src/rules/spellCast.ts";
 import { integratedTestCompendium, makeChar } from "./testUtils.ts";
 import type { Character } from "../src/types/character.ts";
 
@@ -121,6 +126,94 @@ test("spending the last level 3 slot leaves Fireball blocked with its reason", (
   assert.deepEqual(offerFor(none, "Fireball"), {
     state: "blocked",
     reason: "No 3rd-level or higher slots",
+    save: { ability: "DEX", dc: 13 },
+  });
+});
+
+const WILD_SHAPE = "Can't cast in Wild Shape";
+
+const shaped = (classes: Character["classes"]): Character =>
+  makeChar({
+    classes,
+    activeWildShape: { name: "Brown Bear", source: "MM", currentHp: 34, maxHp: 34, ac: 11 },
+  });
+
+test("wildShapeCastBlock blocks every cast while a Wild Shape is active, except a druid spell at Druid 18", () => {
+  const cases: { name: string; character: Character; druidSpell: boolean; expected: string | null }[] = [
+    {
+      name: "no Wild Shape: nothing is blocked",
+      character: makeChar({ classes: [{ className: "Druid", source: "PHB", level: 5 }] }),
+      druidSpell: true,
+      expected: null,
+    },
+    {
+      name: "a Wild Shape blocks a druid spell below Druid 18",
+      character: shaped([{ className: "Druid", source: "PHB", level: 17 }]),
+      druidSpell: true,
+      expected: WILD_SHAPE,
+    },
+    {
+      name: "a Druid 18 casts a druid spell in Wild Shape (Beast Spells)",
+      character: shaped([{ className: "Druid", source: "PHB", level: 18 }]),
+      druidSpell: true,
+      expected: null,
+    },
+    {
+      name: "a Druid 18 cannot cast a spell from another source in Wild Shape",
+      character: shaped([{ className: "Druid", source: "PHB", level: 18 }]),
+      druidSpell: false,
+      expected: WILD_SHAPE,
+    },
+    {
+      name: "a Druid 18 / Wizard 1 still blocks a Wizard spell, though total level is 19",
+      character: shaped([
+        { className: "Druid", source: "PHB", level: 18 },
+        { className: "Wizard", source: "PHB", level: 1 },
+      ]),
+      druidSpell: false,
+      expected: WILD_SHAPE,
+    },
+    {
+      name: "a Wizard 20 gets no Beast Spells: the total level does not count",
+      character: shaped([{ className: "Wizard", source: "PHB", level: 20 }]),
+      druidSpell: false,
+      expected: WILD_SHAPE,
+    },
+  ];
+  for (const c of cases) {
+    const druidLevel = c.character.classes.find((k) => k.className === "Druid")?.level ?? 0;
+    assert.equal(
+      wildShapeCastBlock(c.character, { druidSpell: c.druidSpell, druidLevel }),
+      c.expected,
+      c.name,
+    );
+  }
+});
+
+test("a restriction given to castOffer blocks a cantrip and a levelled spell with the reason, keeping the save", () => {
+  const ledger = getSpellSlotLedger(wizard3);
+  assert.deepEqual(castOffer(ledger, spell("Mage Hand"), { spellSaveDc: 13 }, WILD_SHAPE), {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: null,
+  });
+  assert.deepEqual(castOffer(ledger, spell("Burning Hands"), { spellSaveDc: 13 }, WILD_SHAPE), {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: { ability: "DEX", dc: 13 },
+  });
+});
+
+test("the Wild Shape block wins over an empty ledger", () => {
+  const spent = makeChar({
+    classes: [{ className: "Wizard", source: "PHB", level: 5 }],
+    usedSpellSlots: { 1: 4, 2: 3, 3: 2 },
+    activeWildShape: { name: "Brown Bear", source: "MM", currentHp: 34, maxHp: 34, ac: 11 },
+  });
+  const reason = wildShapeCastBlock(spent, { druidSpell: false, druidLevel: 0 });
+  assert.deepEqual(castOffer(getSpellSlotLedger(spent), spell("Fireball"), { spellSaveDc: 13 }, reason), {
+    state: "blocked",
+    reason: WILD_SHAPE,
     save: { ability: "DEX", dc: 13 },
   });
 });

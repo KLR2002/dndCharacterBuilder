@@ -369,3 +369,81 @@ test("a Monk's Ki spell has no cast offer", () => {
   assert.ok(darkness, "Darkness is granted by Way of Shadow");
   assert.equal(darkness.cast, null);
 });
+
+const WILD_SHAPE = "Can't cast in Wild Shape";
+const bear = { name: "Brown Bear", source: "MM", currentHp: 34, maxHp: 34, ac: 11 };
+
+test("in Wild Shape a cantrip and a prepared levelled spell both show Cast greyed with the reason", () => {
+  const shapedWizard = makeChar({
+    classes: [{ className: "Wizard", source: "PHB", level: 3 }],
+    knownSpells: [
+      { name: "Magic Missile", source: "PHB", className: "Wizard", ability: "int" },
+      { name: "Mage Hand", source: "PHB", className: "Wizard", ability: "int" },
+    ],
+    preparedSpells: ["Magic Missile__PHB__Wizard__PHB"],
+    activeWildShape: bear,
+  });
+  const page = spellPage(shapedWizard, catalogs);
+  assert.deepEqual(rowNamed(page, "Mage Hand").cast, { state: "blocked", reason: WILD_SHAPE, save: null });
+  assert.deepEqual(rowNamed(page, "Magic Missile").cast, {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: null,
+  });
+});
+
+test("the Wild Shape reason wins over a spent slot ledger on the row", () => {
+  const spent = makeChar({
+    classes: [{ className: "Wizard", source: "PHB", level: 3 }],
+    knownSpells: [{ name: "Magic Missile", source: "PHB", className: "Wizard", ability: "int" }],
+    preparedSpells: ["Magic Missile__PHB__Wizard__PHB"],
+    usedSpellSlots: { 1: 4, 2: 2 },
+    activeWildShape: bear,
+  });
+  assert.deepEqual(rowNamed(spellPage(spent, catalogs), "Magic Missile").cast, {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: null,
+  });
+});
+
+test("a Druid 18 casts a druid cantrip in Wild Shape, but a Wizard spell of the same character stays blocked", () => {
+  const druid18Wizard1 = makeChar({
+    classes: [
+      { className: "Druid", source: "PHB", level: 18 },
+      { className: "Wizard", source: "PHB", level: 1 },
+    ],
+    knownSpells: [
+      { name: "Produce Flame", source: "PHB", className: "Druid", ability: "wis" },
+      { name: "Magic Missile", source: "PHB", className: "Wizard", ability: "int" },
+    ],
+    preparedSpells: ["Magic Missile__PHB__Wizard__PHB"],
+    activeWildShape: bear,
+  });
+  const druidOwner = spellPage(druid18Wizard1, catalogs).owners.find((o) => o.label.startsWith("Druid"));
+  assert.ok(druidOwner, "the Druid has an owner pill");
+  const druidPage = spellPage(druid18Wizard1, catalogs, druidOwner.ownerKey);
+  assert.deepEqual(rowNamed(druidPage, "Produce Flame").cast, { state: "free", save: null });
+
+  const wizardOwner = spellPage(druid18Wizard1, catalogs).owners.find((o) => o.label.startsWith("Wizard"));
+  assert.ok(wizardOwner, "the Wizard has an owner pill");
+  const wizardPage = spellPage(druid18Wizard1, catalogs, wizardOwner.ownerKey);
+  assert.deepEqual(rowNamed(wizardPage, "Magic Missile").cast, {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: null,
+  });
+});
+
+test("a Druid below 18 gets no Beast Spells: a druid cantrip is blocked in Wild Shape", () => {
+  const druid17 = makeChar({
+    classes: [{ className: "Druid", source: "PHB", level: 17 }],
+    knownSpells: [{ name: "Produce Flame", source: "PHB", className: "Druid", ability: "wis" }],
+    activeWildShape: bear,
+  });
+  assert.deepEqual(rowNamed(spellPage(druid17, catalogs), "Produce Flame").cast, {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: null,
+  });
+});
