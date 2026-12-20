@@ -1179,6 +1179,31 @@ function castWizardCharacter({ id, name, used }) {
   });
 }
 
+// A level 3 Wizard concentrating on Hold Person, which is prepared. Casting it again asks before it replaces the spell.
+export const CONCENTRATING_CAST_ID = "char_cast_concentrating";
+function concentratingCastCharacter() {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  const spellSource = catalogSource("spells", "Hold Person");
+  return makeChar({
+    id: CONCENTRATING_CAST_ID,
+    name: "Nell",
+    createdAt: 98,
+    updatedAt: 98,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    knownSpells: [{ name: "Hold Person", source: spellSource, ownerKey }],
+    preparedSpells: [`Hold Person__${spellSource}__${ownerKey}`],
+    concentration: { name: "Hold Person", source: spellSource, ownerKey, level: 2 },
+  });
+}
+
 // A level 11 Warlock who is also a level 1 Wizard, with a Mystic Arcanum chosen. Its Wizard page shows the arcanum
 // row with the Warlock's DC and attack bonus (Charisma 18 at total level 12: DC 16, +8).
 const ARCANUM_OTHER_ID = "char_arcanum_other";
@@ -1583,6 +1608,7 @@ export function buildSeed({ root, integrated }) {
       levelUpSorcererCharacter(),
       castWizardCharacter({ id: CAST_WIZARD_ID, name: "Cass", used: { 1: 1 } }),
       castWizardCharacter({ id: CAST_EMPTY_ID, name: "Emil", used: { 1: 4, 2: 2 } }),
+      concentratingCastCharacter(),
       actionsCharacter(),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
@@ -1877,6 +1903,17 @@ export function buildScreens({ integrated }) {
         tabs: ["Spells"],
         ready: /add spells/i,
         expect: { texts: ["No 1st-level or higher slots"], fitsWidth: true },
+      },
+      // Concentrating on Hold Person: Cast on it again offers one slot, so it casts at once and asks before replacing.
+      {
+        shot: true,
+        name: "Spells concentration replace",
+        route: `/character/${CONCENTRATING_CAST_ID}`,
+        tabs: ["Spells"],
+        ready: /add spells/i,
+        open: [{ tap: { label: "Cast Hold Person", exact: true } }],
+        modal: "Stop concentrating on Hold Person?",
+        expect: { texts: ["Stop concentrating on Hold Person?", "Cancel", "Cast"], fitsWidth: true },
       },
       // A character with no spellcasting at all: the empty state is its label only, no class list, no rule restatement.
       { name: "Spells no spellcasting empty", route: `/character/${FIGHTER_ID}`, tabs: ["Spells"], ready: "No Spellcasting Features", expect: { texts: ["No Spellcasting Features"], absentMatching: [/Add levels in a spellcasting class/, /does not currently have/], fitsWidth: true } },
