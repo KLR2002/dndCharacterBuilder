@@ -1179,6 +1179,31 @@ function castWizardCharacter({ id, name, used }) {
   });
 }
 
+// A level 3 Wizard with Fire Bolt (a cantrip, rolled at the character's level) and Burning Hands prepared. The
+// Actions tab lists both, and each row's Cast sits beside its roll badges.
+export const ACTIONS_CAST_ID = "char_actions_cast";
+function actionsCastCharacter() {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  const spellSource = (spell) => catalogSource("spells", spell);
+  return makeChar({
+    id: ACTIONS_CAST_ID,
+    name: "Ada",
+    createdAt: 99,
+    updatedAt: 99,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    knownSpells: ["Fire Bolt", "Burning Hands"].map((spell) => ({ name: spell, source: spellSource(spell), ownerKey })),
+    preparedSpells: [`Burning Hands__${spellSource("Burning Hands")}__${ownerKey}`],
+  });
+}
+
 // A level 3 Wizard concentrating on Hold Person, which is prepared. Casting it again asks before it replaces the spell.
 export const CONCENTRATING_CAST_ID = "char_cast_concentrating";
 function concentratingCastCharacter() {
@@ -1648,6 +1673,7 @@ export function buildSeed({ root, integrated }) {
       castWizardCharacter({ id: CAST_WIZARD_ID, name: "Cass", used: { 1: 1 } }),
       castWizardCharacter({ id: CAST_EMPTY_ID, name: "Emil", used: { 1: 4, 2: 2 } }),
       concentratingCastCharacter(),
+      actionsCastCharacter(),
       actionsCharacter(),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
@@ -2142,6 +2168,10 @@ export function buildScreens({ integrated }) {
       { name: "Stats battle master superiority dice", route: BATTLE_MASTER_ROUTE, tabs: ["Stats"], ready: /hit points/i, scrollTo: "Superiority Dice: 4d8 + 2d6", expect: { texts: ["Superiority Dice: 4d8 + 2d6"], fitsWidth: true } },
       { name: "Features battle master superiority counters", route: BATTLE_MASTER_ROUTE, tabs: ["Features"], ready: /resource trackers/i, scrollTo: "Superiority Dice [d6]", expect: { texts: ["Superiority Dice [d8]", "Superiority Dice [d6]"], fitsWidth: true } },
       { name: "Actions battle master maneuver dice", route: BATTLE_MASTER_ROUTE, tabs: ["Actions"], ready: /battle master maneuvers/i, scrollTo: "BATTLE MASTER MANEUVERS", expect: { texts: ["Die: d8 / d6", "+d8 / d6"], fitsWidth: true } },
+      // Cast on the Actions tab: a cantrip row shows its dice beside a Cast, and a spent slot level blocks the Cast with its reason.
+      { shot: true, name: "Spell attack cast row", route: `/character/${ACTIONS_CAST_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["1d10 fire", "Cast"], fitsWidth: true } },
+      { shot: true, name: "Spell attack cast sheet", route: `/character/${CAST_WIZARD_ID}`, tabs: ["Actions"], ready: /attack action/i, open: [{ tap: { label: "Cast Burning Hands", exact: true } }], modal: "Cast Burning Hands", expect: { texts: ["DC 13 DEX save", "1st level", "2nd level", "Cast"], fitsWidth: true } },
+      { shot: true, name: "Spell attack cast blocked", route: `/character/${CAST_EMPTY_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["No 1st-level or higher slots"], fitsWidth: true } },
       { shot: true, name: "Rest modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Take Rest" } }], modal: "Rest & Recovery" },
       { name: "Conditions modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Conditions \\(" } }], modal: "Toggle Conditions" },
       { shot: true, name: "Home", route: "/", ready: /5e Character Builder/ },

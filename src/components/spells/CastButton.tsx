@@ -45,7 +45,11 @@ export const CastButton: React.FC<CastButtonProps> = ({ name, cast, attack, atta
         accessibilityActions={holdable ? CAST_MODE_ACTIONS.map(({ name: actionName }) => ({ name: actionName, label: actionName })) : undefined}
         onAccessibilityAction={holdable ? onCastAccessibilityAction : undefined}
         disabled={blocked}
-        onPress={() => onCast()}
+        onPress={(event?: { stopPropagation?: () => void }) => {
+          // Inside a tappable row on the Actions tab, the row's own tap must not also open its detail on web.
+          event?.stopPropagation?.();
+          onCast();
+        }}
         onLongPress={holdable ? () => setModeOpen(true) : undefined}
         delayLongPress={350}
         style={[styles.castButton, { borderColor: blocked ? theme.border : theme.accentBorder }]}>

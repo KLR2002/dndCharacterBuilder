@@ -9,6 +9,8 @@ export interface AttackRowProps {
   toHit?: React.ReactNode;
   /** The damage badge. */
   damage: React.ReactNode;
+  /** The spell's Cast button, beside the badges. */
+  cast?: React.ReactNode;
   onPress?: () => void;
   borderBottomColor?: string;
   borderBottomWidth?: number;
@@ -25,6 +27,7 @@ export const AttackRow: React.FC<AttackRowProps> = ({
   children,
   toHit,
   damage,
+  cast,
   onPress,
   borderBottomColor,
   borderBottomWidth = 0,
@@ -50,6 +53,7 @@ export const AttackRow: React.FC<AttackRowProps> = ({
       <View style={badgesStyle}>
         {toHit}
         {damage}
+        {cast}
       </View>
     </>
   );
