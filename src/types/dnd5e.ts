@@ -1,4 +1,5 @@
 import type { InitiativeBonus, ProficiencyGrant } from "../../dnd5eToolsScrap/src/types/proficiency.ts";
+import type { SpellRoll } from "../../dnd5eToolsScrap/src/types/models.ts";
 import type { StartingEquipmentSlot } from "../../dnd5eToolsScrap/src/types/startingEquipment.ts";
 import type { AbilityKey } from "./character.ts";
 
@@ -320,6 +321,8 @@ export interface SpellData {
   higherLevels: string | null;
   /** The kinds of attack roll the spell needs: "M" melee, "R" ranged, "O" other. Absent when it needs none. */
   spellAttack?: string[];
+  /** The dice the spell rolls: damage, healing and temporary hit points. Absent when it rolls none. */
+  rolls?: SpellRoll[];
   /** The name the SRD gives this record, when the source marks it as an SRD record under another name. */
   srdName?: string;
   rawEntries?: any[];
