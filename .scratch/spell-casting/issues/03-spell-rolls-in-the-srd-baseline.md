@@ -1,6 +1,7 @@
 # 03: The SRD Baseline carries spell Rolls
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged; 94 SRD spells carry rolls and the files are otherwise unchanged; check:all and check:live (143) exit 0 on the ticket branch; the attack enrichment no longer reorders three SRD-named spells
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -14,7 +15,7 @@ The bundled SRD spells get the same Rolls field through the grant enrichment ste
 
 ## Acceptance Criteria
 
-- [ ] AC-2: every SRD spell with such dice carries the field, and nothing else in the file changes.
+- [x] AC-2: every SRD spell with such dice carries the field, and nothing else in the file changes.
 
 ## Verification
 
