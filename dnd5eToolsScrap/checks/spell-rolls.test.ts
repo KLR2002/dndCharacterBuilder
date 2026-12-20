@@ -32,6 +32,70 @@ test("a dice tag in a healing spell gives a healing roll, and the modifier after
   assert.deepStrictEqual(rolls, [{ kind: "healing", dice: "1d8", addModifier: true }]);
 });
 
+test("a dice tag in a healing spell is healing only when its sentence restores hit points", () => {
+  assert.equal(
+    spellRollsOf({ name: "Sample Servant", source: "AAA", miscTags: ["HL"], entries: ["The servant serves you for {@dice 2d4} days."] }),
+    undefined,
+  );
+  assert.equal(
+    spellRollsOf({ name: "Sample Table", source: "AAA", miscTags: ["HL"], entries: ["The DM rolls a {@dice d100} and consults the table below."] }),
+    undefined,
+  );
+  assert.equal(
+    spellRollsOf({
+      name: "Sample Shrine",
+      source: "AAA",
+      miscTags: ["HL"],
+      entries: ["Each creature must roll a {@dice d4} and subtract the number rolled from its attack roll."],
+    }),
+    undefined,
+  );
+});
+
+test("a healing dice tag whose sentence says regains, restores or gains hit points is healing", () => {
+  assert.deepStrictEqual(
+    spellRollsOf({
+      name: "Sample Touch",
+      source: "AAA",
+      miscTags: ["HL"],
+      entries: ["A creature you touch regains {@dice 2d8} {@variantrule Hit Points|XPHB} at once."],
+    }),
+    [{ kind: "healing", dice: "2d8" }],
+  );
+  assert.deepStrictEqual(
+    spellRollsOf({ name: "Sample Restoring", source: "AAA", miscTags: ["HL"], entries: ["Each ally in the area restores {@dice 3d6} hit points."] }),
+    [{ kind: "healing", dice: "3d6" }],
+  );
+  assert.deepStrictEqual(
+    spellRollsOf({
+      name: "Sample Feast",
+      source: "AAA",
+      miscTags: ["HL"],
+      entries: ["Its hit point maximum also increases by {@dice 2d10}, and it gains the same number of hit points."],
+    }),
+    [{ kind: "healing", dice: "2d10" }],
+  );
+});
+
+test("a reviewed override with no rolls gives its spell none, and one with rolls replaces the extracted rolls", () => {
+  const scaled = {
+    name: "Sample Ward Rise",
+    source: "AAA",
+    entries: ["The target takes {@damage 1d4} fire damage."],
+    entriesHigherLevel: higher("The damage increases by {@scaledamage 1d4|3-9|2d4} for each slot level above 4th."),
+  };
+  assert.equal(spellRollsOf({ name: "Sample Object", source: "AAA", entries: ["It strikes for {@damage 1d6} bludgeoning damage."] }, [
+    { name: "Sample Object", source: "AAA", reason: "its dice are attacks, not a roll made when casting", rolls: [] },
+  ]), undefined);
+  assert.deepStrictEqual(
+    spellRollsOf(scaled, [
+      { name: "Sample Ward Rise", source: "BBB", reason: "names another source", rolls: [] },
+      { name: "Sample Ward Rise", source: "AAA", reason: "the upcast tag gives totals, not increments", rolls: [{ kind: "damage", dice: "1d4", type: "fire" }] },
+    ]),
+    [{ kind: "damage", dice: "1d4", type: "fire" }],
+  );
+});
+
 test("a dice tag in a temporary hit point spell gives a temp HP roll", () => {
   const rolls = spellRollsOf({
     name: "Sample Ward Up",

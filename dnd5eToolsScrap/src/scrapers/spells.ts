@@ -4,6 +4,7 @@ import { renderEntries } from "../parser/entry-renderer.ts";
 import { cleanTags } from "../parser/tag-cleaner.ts";
 import { SCHOOL_MAP } from "../parser/spell-schools.ts";
 import { srdNameOf } from "../parser/srd-name.ts";
+import { SPELL_ROLL_OVERRIDES, type SpellRollOverride } from "../overrides/spell-rolls.ts";
 
 /** The spell records of every source in the 5e.tools index, copies resolved, as the raw file gives them. */
 export async function fetchResolvedSpells(client: ToolsClient): Promise<any[]> {
@@ -166,9 +167,14 @@ const DAMAGE_TYPE_ALTERNATION = DAMAGE_TYPES.join("|");
 const TAG_PATTERN = /\{@(damage|dice|scaledamage|scaledice) ([^}]*)\}/g;
 const MODIFIER_AFTER = /^\s*(?:\+|plus)\s+your spellcasting ability modifier/i;
 const SPELLCASTING_MOD = /\{\{spellcasting_mod\}\}/g;
+/** A sentence about gaining or restoring hit points. A dice tag in a healing spell counts only inside one. */
+const HEALING_SENTENCE = /\b(regain\w*|restor\w*|heal\w*|hit points?)\b/i;
 
-/** The dice a raw spell rolls (ADR 0028), or undefined when it rolls none. */
-export function spellRollsOf(raw: any): SpellRoll[] | undefined {
+/** The dice a raw spell rolls (ADR 0028), or undefined when it rolls none. A reviewed override for the spell replaces them. */
+export function spellRollsOf(raw: any, overrides: SpellRollOverride[] = SPELL_ROLL_OVERRIDES): SpellRoll[] | undefined {
+  const override = overrides.find((o) => spellKey(o.name, o.source) === spellKey(cleanTags(raw.name, "plain"), raw.source));
+  if (override) return override.rolls.length > 0 ? structuredClone(override.rolls) : undefined;
+
   const rolls = raw.scalingLevelDice ? cantripRolls(raw.scalingLevelDice) : entryRolls(raw);
   applyUpcasts(rolls, raw.entriesHigherLevel);
   return rolls.length > 0 ? rolls : undefined;
@@ -222,11 +228,12 @@ function entryRolls(raw: any): SpellRoll[] {
       const dice = body.split("|")[0].trim();
       const end = match.index + match[0].length;
 
+      const sentence = sentenceAround(text, match.index, end);
       let kind: SpellRoll["kind"] | undefined;
       if (tag === "damage") kind = "damage";
-      else if (healing && tempHp) kind = /temporary/i.test(sentenceAround(text, match.index, end)) ? "tempHp" : "healing";
-      else if (healing) kind = "healing";
-      else if (tempHp) kind = "tempHp";
+      else if (healing) {
+        if (HEALING_SENTENCE.test(sentence)) kind = tempHp && /temporary/i.test(sentence) ? "tempHp" : "healing";
+      } else if (tempHp) kind = "tempHp";
       if (!kind) continue;
 
       const type = kind === "damage" ? damageTypeAt(text, match.index, end) : undefined;
