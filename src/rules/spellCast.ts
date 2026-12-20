@@ -14,7 +14,17 @@ import { startConcentration } from "./concentration.ts";
 import type { RollAndPublish } from "./actionRolls.ts";
 import { isNatural20, parseDicePool, rollD20, rollDamage, type D20Mode, type RandomSource } from "./dice.ts";
 import type { RollLogEntryInput } from "./rollLog.ts";
-import { makesSpellAttack } from "./tacticalActions.ts";
+
+/**
+ * Whether a spell calls for a spell attack roll: its Catalog record's structured attack-type field
+ * ("M" melee, "R" ranged, "O" other) when present, else its text naming a melee or ranged spell attack.
+ * Save-based and utility spells make no attack, so their rows carry no attack bonus.
+ */
+export function makesSpellAttack(sp: { spellAttack?: string[]; description?: string }): boolean {
+  if (sp.spellAttack && sp.spellAttack.length > 0) return true;
+  const text = (sp.description || "").toLowerCase();
+  return text.includes("melee spell attack") || text.includes("ranged spell attack");
+}
 
 /**
  * One cost a spell can spend, at the level it is cast at: a standard spell slot, a pact slot or a Mystic Arcanum
@@ -285,8 +295,17 @@ export function describeCastRolls(spell: CastRollSpell, castLevel: number, owner
   const plan = planCastRolls(spell, castLevel, owner);
   const parts: string[] = [];
   if (plan.attack) parts.push(`${formatModifier(plan.attack.modifier)} to hit`);
-  for (const pool of plan.pools) parts.push([pool.pool, pool.type ?? KIND_WORD[pool.kind]].filter(Boolean).join(" "));
+  parts.push(...plan.pools.map(poolText));
   return parts.join(" · ");
+}
+
+/** The dice a cast rolls without the attack bonus, e.g. "1d10 fire"; empty when it rolls no dice. */
+export function describeCastDamage(spell: CastRollSpell, castLevel: number, owner: CastRollOwner): string {
+  return planCastRolls(spell, castLevel, owner).pools.map(poolText).join(" · ");
+}
+
+function poolText(pool: CastRollPool): string {
+  return [pool.pool, pool.type ?? KIND_WORD[pool.kind]].filter(Boolean).join(" ");
 }
 
 const KIND_WORD: Record<SpellRoll["kind"], string> = {
