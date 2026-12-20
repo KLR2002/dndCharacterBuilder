@@ -69,6 +69,22 @@ test("a valid file round-trips through build and parse with portraits null", () 
   assert.deepEqual(result.folders, sampleFolders());
 });
 
+test("a concentration, named or hand-picked, survives a round trip and the format stays 1", () => {
+  const concentrating = [
+    makeChar({ id: "bless", name: "Bless Keeper", conditions: ["Blinded"], concentration: { name: "Bless", source: "PHB", ownerKey: "Cleric__PHB", level: 1 } }),
+    makeChar({ id: "hand", name: "Hand Keeper", conditions: [], concentration: {} }),
+  ];
+  const file = buildCharacterExport(concentrating, [], NOW) as unknown as { format: number };
+  assert.equal(file.format, 1);
+  const result = parseCharacterExport(JSON.stringify(file));
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.characters.map(c => c.concentration), [
+    { name: "Bless", source: "PHB", ownerKey: "Cleric__PHB", level: 1 },
+    {},
+  ]);
+});
+
 const refusals: { name: string; text: string; reason: string }[] = [
   { name: "text that is not JSON", text: "{ not json", reason: "Not a Character Export file" },
   { name: "JSON that is not an object", text: "[]", reason: "Not a Character Export file" },
