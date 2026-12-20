@@ -10,7 +10,7 @@ import { featKey } from "../scrapers/feats.ts";
 import { spellKey } from "../scrapers/spells.ts";
 import { raceKey, subraceKey } from "../scrapers/races.ts";
 import { backgroundKey } from "../scrapers/backgrounds.ts";
-import type { AdditionalSpells } from "../types/models.ts";
+import type { AdditionalSpells, SpellRoll } from "../types/models.ts";
 import {
   allRefs,
   classFeatureOnlyRefs,
@@ -218,16 +218,51 @@ function writeTracked(data: TrackedData): TrackedFiles {
 
 /**
  * Writes each tracked spell's attack-roll kinds from the raw spells (the scraper's `spellAttackMap`), or removes a stale one.
- * The field sits before the spell's raw entries, where the scraper puts it. Returns the text unchanged when nothing changes.
+ * The field sits before the spell's Rolls, SRD name or raw entries, where the scraper puts it. Returns the text unchanged when nothing changes.
  */
 export function enrichSpellAttacks(spellsText: string, attacks: Map<string, string[]>): string {
-  const spells = parseCanonical(spellsText, "spells.json") as Array<Record<string, unknown>>;
+  const spells = parseCanonical(spellsText, "spells.json") as Record<string, unknown>[];
   const enriched = spells.map((spell) => {
-    const { spellAttack: _stale, rawEntries, ...rest } = spell;
+    const { spellAttack: _stale, ...rest } = spell;
     const kinds = attacks.get(spellKey(String(spell.name), String(spell.source)));
-    return { ...rest, ...(kinds ? { spellAttack: kinds } : {}), ...(rawEntries !== undefined ? { rawEntries } : {}) };
+    return kinds ? withFieldBefore(rest, "spellAttack", kinds, ["rolls", "srdName", "rawEntries"]) : rest;
   });
   return canonical(enriched);
+}
+
+/**
+ * Writes each tracked spell's Rolls from `rolls`, keyed by spellKey, or removes a stale one (ADR 0028). The field sits
+ * after the spell's attack-roll kinds, or else before its SRD name and raw entries, where the scraper puts it. Every
+ * other field keeps its place. Returns the text unchanged when nothing changes.
+ */
+export function enrichSpellRolls(spellsText: string, rolls: Map<string, SpellRoll[]>): string {
+  const spells = parseCanonical(spellsText, "spells.json") as Record<string, unknown>[];
+  const enriched = spells.map((spell) => {
+    const { rolls: _stale, ...rest } = spell;
+    const kinds = rolls.get(spellKey(String(spell.name), String(spell.source)));
+    if (!kinds) return rest;
+    const attack = Object.keys(rest).indexOf("spellAttack");
+    return attack !== -1
+      ? insertAt(rest, attack + 1, "rolls", kinds)
+      : withFieldBefore(rest, "rolls", kinds, ["srdName", "rawEntries"]);
+  });
+  return canonical(enriched);
+}
+
+/** Inserts `key` before the first of `anchors` the spell has, else last. Every other field keeps its place. */
+function withFieldBefore(spell: Record<string, unknown>, key: string, value: unknown, anchors: string[]): Record<string, unknown> {
+  const found = Object.keys(spell).findIndex((k) => anchors.includes(k));
+  return insertAt(spell, found === -1 ? Object.keys(spell).length : found, key, value);
+}
+
+function insertAt(spell: Record<string, unknown>, at: number, key: string, value: unknown): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  Object.keys(spell).forEach((k, i) => {
+    if (i === at) out[key] = value;
+    out[k] = spell[k];
+  });
+  if (at >= Object.keys(spell).length) out[key] = value;
+  return out;
 }
 
 function parseCanonical(text: string, name: string): unknown {
