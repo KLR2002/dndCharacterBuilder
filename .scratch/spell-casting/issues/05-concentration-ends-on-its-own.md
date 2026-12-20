@@ -1,6 +1,7 @@
 # 05: Concentration ends on its own
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged; red-green and mutation checks on the three wired places, check:all exit 0 on the ticket branch; no automated test covers the screens passing the patch on
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -14,7 +15,7 @@ Concentration ends, with no prompt, when the character's HP reaches 0, when Inca
 
 ## Acceptance Criteria
 
-- [ ] AC-16: each of the triggers above ends it (HP 0 from damage or from setting HP to 0, through every HP control); a Short Rest, a beast form ending with the character above 0 HP, and damage to a form that leaves the character above 0 do not.
+- [x] AC-16: each of the triggers above ends it (HP 0 from damage or from setting HP to 0, through every HP control); a Short Rest, a beast form ending with the character above 0 HP, and damage to a form that leaves the character above 0 do not.
 
 ## Verification
 
