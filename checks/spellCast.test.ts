@@ -1,0 +1,126 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { getSpellSlotLedger } from "../src/rules/characterSpells.ts";
+import { applyCast, castOffer, type CastOffer } from "../src/rules/spellCast.ts";
+import { integratedTestCompendium, makeChar } from "./testUtils.ts";
+import type { Character } from "../src/types/character.ts";
+
+const compendium = integratedTestCompendium();
+
+function spell(name: string) {
+  const found = compendium.findSpell(name);
+  assert.ok(found, `${name} is in the catalog`);
+  return found;
+}
+
+const wizard3: Character = makeChar({
+  classes: [{ className: "Wizard", source: "PHB", level: 3 }],
+});
+
+// Wizard 3 spellcasting and Warlock 3 pact magic together: standard level 2 slots and two level 2 pact slots.
+const wizard3Warlock3: Character = makeChar({
+  classes: [
+    { className: "Wizard", source: "PHB", level: 3 },
+    { className: "Warlock", source: "PHB", level: 3 },
+  ],
+});
+
+function offerFor(character: Character, name: string, spellSaveDc = 13): CastOffer {
+  const data = spell(name);
+  return castOffer(getSpellSlotLedger(character), data, { spellSaveDc });
+}
+
+test("a levelled spell offers each free slot level at or above its level, lowest first", () => {
+  assert.deepEqual(offerFor(wizard3, "Burning Hands"), {
+    state: "spend",
+    options: [
+      { kind: "slot", level: 1 },
+      { kind: "slot", level: 2 },
+    ],
+    save: { ability: "DEX", dc: 13 },
+  });
+
+  const level1Empty = makeChar({
+    classes: [{ className: "Wizard", source: "PHB", level: 3 }],
+    usedSpellSlots: { 1: 4 },
+  });
+  const remaining = offerFor(level1Empty, "Burning Hands");
+  assert.deepEqual(remaining.state === "spend" ? remaining.options : [], [{ kind: "slot", level: 2 }]);
+});
+
+test("at one level a pact slot is offered before a standard slot", () => {
+  const offer = offerFor(wizard3Warlock3, "Hold Person");
+  assert.equal(offer.state, "spend");
+  assert.deepEqual(offer.state === "spend" ? offer.options : [], [
+    { kind: "pact", level: 2 },
+    { kind: "slot", level: 2 },
+  ]);
+});
+
+test("a cantrip is free, with no slot and no options", () => {
+  assert.deepEqual(offerFor(wizard3, "Mage Hand"), { state: "free", save: null });
+});
+
+test("a cantrip that calls for a save reports the owner's DC and ability", () => {
+  assert.deepEqual(offerFor(wizard3, "Sacred Flame", 15), {
+    state: "free",
+    save: { ability: "DEX", dc: 15 },
+  });
+});
+
+test("with no free slot at or above the spell's level, Cast is blocked with one line", () => {
+  assert.deepEqual(offerFor(wizard3, "Fireball"), {
+    state: "blocked",
+    reason: "No 3rd-level or higher slots",
+    save: { ability: "DEX", dc: 13 },
+  });
+
+  const pactSpent = makeChar({
+    classes: [{ className: "Warlock", source: "PHB", level: 3 }],
+    pactSlotsUsed: 2,
+  });
+  assert.deepEqual(offerFor(pactSpent, "Hold Person"), {
+    state: "blocked",
+    reason: "No 2nd-level or higher slots",
+    save: { ability: "WIS", dc: 13 },
+  });
+});
+
+test("applying a standard slot spends exactly one slot of that level", () => {
+  const before = getSpellSlotLedger(wizard3);
+  const after = getSpellSlotLedger(applyCast(wizard3, { kind: "slot", level: 1 }));
+  assert.equal(after.standardSlots.find((s) => s.level === 1)?.used, 1);
+  assert.equal(after.standardSlots.find((s) => s.level === 2)?.used, before.standardSlots.find((s) => s.level === 2)?.used);
+  assert.equal(after.standardSlots.find((s) => s.level === 1)?.remaining, 3);
+});
+
+test("applying a pact slot spends exactly one pact slot and leaves standard slots alone", () => {
+  const before = getSpellSlotLedger(wizard3Warlock3);
+  const after = getSpellSlotLedger(applyCast(wizard3Warlock3, { kind: "pact", level: 2 }));
+  assert.equal(after.pactSlots?.used, 1);
+  assert.equal(after.pactSlots?.remaining, 1);
+  assert.deepEqual(after.standardSlots, before.standardSlots);
+});
+
+test("once the pact slots are spent the offer falls back to a standard slot", () => {
+  const once = applyCast(wizard3Warlock3, { kind: "pact", level: 2 });
+  const twice = applyCast(once, { kind: "pact", level: 2 });
+  assert.equal(getSpellSlotLedger(twice).pactSlots?.remaining, 0);
+  assert.deepEqual(offerFor(twice, "Hold Person"), {
+    state: "spend",
+    options: [{ kind: "slot", level: 2 }],
+    save: { ability: "WIS", dc: 13 },
+  });
+});
+
+test("spending the last level 3 slot leaves Fireball blocked with its reason", () => {
+  const wizard5 = makeChar({ classes: [{ className: "Wizard", source: "PHB", level: 5 }] });
+  const oneLeft = applyCast(wizard5, { kind: "slot", level: 3 });
+  assert.equal(offerFor(oneLeft, "Fireball").state, "spend");
+  const none = applyCast(oneLeft, { kind: "slot", level: 3 });
+  assert.deepEqual(offerFor(none, "Fireball"), {
+    state: "blocked",
+    reason: "No 3rd-level or higher slots",
+    save: { ability: "DEX", dc: 13 },
+  });
+});

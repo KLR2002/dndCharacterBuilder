@@ -12,9 +12,11 @@ import {
   isPrepared,
   type PactSlotLedger,
   type SorceryPointsLedger,
+  type SpellbookLedger,
   type SpellSlotLedgerEntry,
 } from "./characterSpells.ts";
 import { learnableSpells } from "./learnableSpells.ts";
+import { castOffer, type CastOffer } from "./spellCast.ts";
 import { spellCounts, type SpellCounts } from "./spellCounts.ts";
 import {
   getAtWillInvocationSpells,
@@ -68,6 +70,8 @@ export interface SpellPageRow {
   prepared: boolean;
   canForget: boolean;
   swap: { canSwap: boolean; canReset: boolean; originalName: string } | null;
+  /** The cast offer, or null when the row cannot be cast: unprepared, Ki, or an at-will invocation. */
+  cast: CastOffer | null;
 }
 
 export interface SpellPageLevel {
@@ -195,7 +199,8 @@ export function spellPage(character: Character, catalogs: CharacterCatalogs, own
   const evaluated = evaluateCharacter(character, catalogs);
   const profiles = evaluated.spellProfiles;
   const open = profiles.find((p) => p.ownerKey === ownerKey) ?? profiles[0] ?? null;
-  const resources = spellPageResources(character, evaluated, catalogs, compendium);
+  const ledger = getSpellSlotLedger(character, evaluated);
+  const resources = spellPageResources(character, ledger, evaluated, catalogs, compendium);
 
   if (!open) {
     return {
@@ -233,7 +238,7 @@ export function spellPage(character: Character, catalogs: CharacterCatalogs, own
     listSubtitle: listSubtitle(character, open, compendium, alwaysPrepared, knownCount, subclassKnownCount),
     counts: countLabels(spellCounts(character, open, catalogs)),
     canAddSpells: !isMonk,
-    levels: buildLevels(character, open, profiles, catalogs, compendium),
+    levels: buildLevels(character, open, profiles, catalogs, compendium, ledger),
     profile: open,
     ...resources,
   };
@@ -245,11 +250,11 @@ export function spellPage(character: Character, catalogs: CharacterCatalogs, own
  */
 function spellPageResources(
   character: Character,
+  ledger: SpellbookLedger,
   evaluated: EvaluatedCharacter,
   catalogs: CharacterCatalogs,
   compendium: Compendium,
 ): SpellPageResources {
-  const ledger = getSpellSlotLedger(character, evaluated);
   const warlock = evaluated.spellProfiles.find((p) => p.className === "Warlock");
   const warlockLevel = classLevel(character, "warlock");
   const allowance = metamagicAllowance(character);
@@ -563,6 +568,7 @@ function buildLevels(
   profiles: ClassSpellProfile[],
   catalogs: CharacterCatalogs,
   compendium: Compendium,
+  ledger: SpellbookLedger,
 ): SpellPageLevel[] {
   const entriesByLevel = mergeEntries(character, profile, profiles, compendium);
   const restrictedSchools = learnableSpells(character, profile, {
@@ -576,7 +582,7 @@ function buildLevels(
     if (entries.length === 0) continue;
     const hasAtWill = entries.some((e) => e.isAtWillInvocation);
     const title = level === 0 && hasAtWill ? "CANTRIPS & AT-WILL" : SPELL_LEVEL_NAMES[level].toUpperCase();
-    const rows = entries.map((entry) => buildRow(character, profile, level, entry, restrictedSchools));
+    const rows = entries.map((entry) => buildRow(character, profile, level, entry, restrictedSchools, ledger));
     levels.push({ level, title, rows });
   }
   return levels;
@@ -588,6 +594,7 @@ function buildRow(
   level: number,
   entry: SpellEntry,
   restrictedSchools: string[],
+  ledger: SpellbookLedger,
 ): SpellPageRow {
   const school = entry.details?.school;
   const agonizing = agonizingBlast(character, entry.name);
@@ -644,6 +651,7 @@ function buildRow(
     level > 0 &&
     isSubclassSpellReplaceable(profile.className, profile.subclass, level);
 
+  const prepared = isPrepared(character, profile, { name: entry.name, source: entry.source, ownerKey: entry.ownerKey });
   return {
     name: entry.name,
     source: entry.source,
@@ -653,7 +661,7 @@ function buildRow(
     subtitle,
     badges,
     prepare,
-    prepared: isPrepared(character, profile, { name: entry.name, source: entry.source, ownerKey: entry.ownerKey }),
+    prepared,
     canForget,
     swap: swappable
       ? {
@@ -662,5 +670,20 @@ function buildRow(
           originalName: entry.originalName || entry.name,
         }
       : null,
+    cast: isCastable(profile, level, entry, prepared)
+      ? castOffer(ledger, { level, savingThrows: entry.details?.savingThrows }, profile)
+      : null,
   };
+}
+
+/**
+ * Whether a row can be cast from its slots. Cantrips always can; a levelled spell can when it is always prepared,
+ * or known by a caster with no prepared limit, or prepared. Ki spells cost Ki, and at-will invocations are not
+ * cast yet.
+ */
+function isCastable(profile: ClassSpellProfile, level: number, entry: SpellEntry, prepared: boolean): boolean {
+  if (entry.isAtWillInvocation) return false;
+  if (level === 0) return true;
+  if (profile.className === "Monk" || (entry.details?.kiCost ?? 0) > 0) return false;
+  return Boolean(entry.isAlwaysPrepared) || profile.preparedLimit === undefined || prepared;
 }
