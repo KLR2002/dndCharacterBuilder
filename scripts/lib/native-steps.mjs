@@ -255,7 +255,7 @@ async function tapTarget({ dump, tap, call, view, sleep, now, deadline, pollMs, 
 // once stable and uncovered (tapTarget). Returns
 // { error, warnings }: error is null when the screen is ready for its screenshot, else a message naming the
 // step that failed; warnings lists what the run should say without failing (an absent scrollTo needle).
-export async function playScreen({ screen, dump, tap, swipe, view, sleep, now, timeoutMs, pollMs }) {
+export async function playScreen({ screen, dump, tap, swipe, type = null, view, sleep, now, timeoutMs, pollMs }) {
   const seconds = Math.round(timeoutMs / 1000);
   const deadlineFor = () => now() + timeoutMs;
   const warnings = [];
@@ -308,6 +308,11 @@ export async function playScreen({ screen, dump, tap, swipe, view, sleep, now, t
     if (!fallback) return { error: `${what} matched a node with no on-screen bounds`, warnings };
     const point = await tapTarget({ dump, tap, call, view, sleep, now, deadline: deadlineFor(), pollMs, fallback });
     if (!point) return { error: `${what} matched a node with no on-screen bounds`, warnings };
+    if (call.type !== undefined) {
+      if (!type) return { error: `${what} types text, and this runner cannot type`, warnings };
+      type(call.type);
+      await sleep(SETTLE_WAIT_MS);
+    }
   }
   // The ready text: a modal scenario waits for the dialog's title string; it is never tapped. Ready means
   // present in the dump at any scroll position, as on the web, where waitFor({ state: "visible" }) needs a

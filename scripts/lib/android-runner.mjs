@@ -35,6 +35,8 @@ export const BOOT_TIMEOUT_MS = 180_000;
 export const ADB_TIMEOUT_MS = 60_000;
 export const INSTALL_TIMEOUT_MS = 180_000;
 export const DUMP_TIMEOUT_MS = 30_000;
+// Backspaces sent before a typed value, enough to clear a short numeric field.
+const TYPE_CLEAR_DELETES = 12;
 export const SCREENCAP_TIMEOUT_MS = 60_000;
 export const PULL_TIMEOUT_MS = 60_000;
 // The widths of the run: unset or blank WIDTHS means this default list, and every entry must be a
@@ -402,7 +404,13 @@ async function runScenario({ adbCall, screen, width, shots, seedPath, state, fir
   };
   const tap = (point) => adbCall(["shell", "input", "tap", String(point.x), String(point.y)]);
   const swipe = (args) => adbCall(["shell", "input", "swipe", ...args.map(String)]);
-  const { error, warnings } = await playScreen({ screen, dump, tap, swipe, view, sleep, now, timeoutMs: readyTimeoutMs, pollMs: readyPollMs });
+  // Replaces the focused field's text: the cursor goes to the end and the old text is deleted first. The
+  // text is digits, which `input text` takes as they are.
+  const type = (text) => {
+    adbCall(["shell", "input", "keyevent", "KEYCODE_MOVE_END", ...Array(TYPE_CLEAR_DELETES).fill("KEYCODE_DEL")]);
+    adbCall(["shell", "input", "text", text]);
+  };
+  const { error, warnings } = await playScreen({ screen, dump, tap, swipe, type, view, sleep, now, timeoutMs: readyTimeoutMs, pollMs: readyPollMs });
   for (const warning of warnings) log(`${label}: warning: ${warning}`);
   if (error) {
     // A failure caused by a lost device is not a failed scenario: no stuck screen is saved for it.

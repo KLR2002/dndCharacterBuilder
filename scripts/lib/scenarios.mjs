@@ -1906,6 +1906,22 @@ export function buildScreens({ integrated }) {
       { shot: true, name: "Stats Wild Shape HP", route: DRUID_ROUTE, tabs: ["Stats"], ready: /wild shape hp/i, expect: { texts: ["HIT POINTS", "WILD SHAPE HP", "14", "Temp HP:", "Apply"], placeholders: ["New Temp"], absent: ["Wild Shape Temp HP:"], fitsWidth: true } },
       { name: "Stats add tool modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { label: "Add tool proficiency" } }], modal: "Add Tool Proficiency" },
       { name: "Stats add language modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { label: "Add language" } }], modal: "Add Language" },
+      // Concentrating on Hold Person at 15 HP: 12 damage typed into the HP box asks for a Concentration Save, DC 10.
+      {
+        shot: true,
+        name: "Stats concentration save",
+        route: `/character/${CONCENTRATING_CAST_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [
+          { tap: { label: "Change hit points" } },
+          { tap: { label: "Amount", exact: true }, type: "12" },
+          // The HP box's own Damage button comes after the Stats card's inline one in the page.
+          { tap: { text: "Damage", exact: true, index: 1 } },
+        ],
+        modal: "Concentration Save",
+        expect: { texts: ["Concentration Save", "DC 10 Constitution save", "Concentration (Hold Person)", "Roll"], fitsWidth: true },
+      },
       // The Initiative box opens its breakdown (integrated mode only, where the Rogue's and the Wizard's Initiative Bonuses exist).
       ...(INTEGRATED
         ? [

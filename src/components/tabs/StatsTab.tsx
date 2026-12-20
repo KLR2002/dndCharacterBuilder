@@ -42,6 +42,7 @@ import { HpQuickEditModal } from "../HpQuickEditModal";
 import { HitPointBlock } from "../HitPointBlock";
 import { ActiveWildShapeCard } from "../ActiveWildShapeCard";
 import { useHpQuickEdit } from "../../hooks/useHpQuickEdit";
+import { useConcentrationSave } from "../../context/ConcentrationSaveContext";
 import { useResponsiveLayout } from "../../hooks/useResponsiveLayout";
 import {
   activeConditionCount,
@@ -152,6 +153,7 @@ export const StatsTab: React.FC = () => {
 
   const activeForm = currentCharacter?.activeWildShape ?? null;
   const hpQuickEdit = useHpQuickEdit(currentCharacter, evaluated?.hp.max ?? 0);
+  const { applyHitPoints } = useConcentrationSave();
 
   if (!currentCharacter || !evaluated) return null;
 
@@ -185,7 +187,7 @@ export const StatsTab: React.FC = () => {
 
   // HP Handlers: with no target the router picks the form while one is active (see hitPointPool.ts).
   const applyHp = (kind: "damage" | "heal", amount: number) => {
-    updateCharacter(currentCharacter.id, hitPointPatch(currentCharacter, { kind, amount }, calculatedMaxHp));
+    applyHitPoints(currentCharacter, { kind, amount }, calculatedMaxHp);
   };
 
   const setTempHp = () => {
