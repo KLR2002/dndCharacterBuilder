@@ -125,19 +125,19 @@ test("tapPoint ignores a real ancestor: a clickable parent holding the node does
 
 test("tapPoint is null when non-ancestor clickables cover every point of the node", () => {
   const target = node({ x1: 100, y1: 100, x2: 140, y2: 140 }, true);
-  // Two sibling buttons covering the left and the right half: every grid point is covered, and neither
-  // is an ancestor of the target.
+  // Two sibling buttons drawn over the left and the right half (listed after the target): every grid
+  // point is covered, and neither is an ancestor of the target.
   const left = node({ x1: 90, y1: 90, x2: 125, y2: 150 }, true);
   const right = node({ x1: 115, y1: 90, x2: 150, y2: 150 }, true);
-  assert.equal(tapPoint(target, VIEW, [left, right, target]), null);
+  assert.equal(tapPoint(target, VIEW, [target, left, right]), null);
 });
 
 test("tapPoint moves off a partly covering clickable, and is null when the node has no visible part", () => {
   const target = node({ x1: 100, y1: 100, x2: 140, y2: 140 }, true);
-  // A clickable that covers the centre but not the whole node box (so not an ancestor): the grid's edge
+  // A clickable drawn over the centre but not the whole node box (so not an ancestor): the grid's edge
   // points are uncovered.
   const partial = node({ x1: 90, y1: 90, x2: 125, y2: 125 }, true);
-  const point = tapPoint(target, VIEW, [partial, target]);
+  const point = tapPoint(target, VIEW, [target, partial]);
   assert.ok(point);
   assert.notDeepEqual(point, { x: 120, y: 120 });
   assert.ok(point.x >= 100 && point.x <= 140 && point.y >= 100 && point.y <= 140, "still inside the target");

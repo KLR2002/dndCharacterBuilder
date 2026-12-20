@@ -716,3 +716,44 @@ test("an open step whose dump has no vertical scroller gets the same page fallba
   assert.deepEqual(world.swipes[0], swipeDownArgs(VIEW).map(String));
   assert.deepEqual(world.swipes[1], swipeUpArgs(VIEW).map(String));
 });
+
+// The Hit Points sheet open over the Stats page at 720x1280, as the emulator dumps it: the page's clickable
+// backdrop is listed before the sheet (drawn beneath it), the Amount field is clickable and the sheet's
+// Damage button holds the text "Damage" in a child. The dump lists the sheet only, not the page under it.
+const HP_SHEET = parseDump(
+  `<hierarchy><node class="FrameLayout" bounds="[0,0][720,1280]" />` +
+    `<node class="ViewGroup" content-desc="" bounds="[0,0][720,1280]" clickable="true" />` +
+    `<node class="ViewGroup" bounds="[0,424][720,1172]">` +
+    `<node class="TextView" text="Hit Points" bounds="[47,525][673,581]" />` +
+    `<node class="TextView" text="Amount" bounds="[47,814][154,855]" />` +
+    `<node class="EditText" text="1" content-desc="Amount" bounds="[176,785][672,884]" clickable="true" />` +
+    `<node class="ViewGroup" content-desc="Damage" bounds="[47,911][351,1010]" clickable="true">` +
+    `<node class="TextView" text="Damage" bounds="[139,939][258,982]" />` +
+    `</node></node></hierarchy>`,
+);
+
+test("a field under a page backdrop listed before it is tapped at its centre: the backdrop is drawn beneath", async () => {
+  // The Amount field: the backdrop covers every point of the screen, but it is listed before the field and so
+  // does not take the tap. Before the fix the field had no uncovered point and the open step never showed.
+  const world = playerWorld([HP_SHEET]);
+  const result = await play(world, { name: "t", route: "/x", open: [{ tap: { label: "Amount", exact: true } }], ready: "Hit Points" });
+  assert.equal(result.error, null);
+  // The field's centre is (424, 834.5), rounded to (424, 835).
+  assert.deepEqual(world.taps, [{ x: 424, y: 835 }]);
+  assert.deepEqual(world.swipes, []);
+});
+
+test("a native tap override picks the sheet's own Damage button, where the page's inline button is not in the dump", async () => {
+  // The web lists the page's inline Damage button first, so the shared step taps index 1; the Android dump
+  // lists the sheet only, so the native override taps index 0, the sheet's button text.
+  const world = playerWorld([HP_SHEET]);
+  const result = await play(world, {
+    name: "t",
+    route: "/x",
+    open: [{ tap: { text: "Damage", exact: true, index: 1 }, nativeTap: { text: "Damage", exact: true, index: 0 } }],
+    ready: "Hit Points",
+  });
+  assert.equal(result.error, null);
+  // The label's centre is (198.5, 960.5), rounded to (199, 961).
+  assert.deepEqual(world.taps, [{ x: 199, y: 961 }]);
+});

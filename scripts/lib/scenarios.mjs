@@ -1916,8 +1916,9 @@ export function buildScreens({ integrated }) {
         open: [
           { tap: { label: "Change hit points" } },
           { tap: { label: "Amount", exact: true }, type: "12" },
-          // The HP box's own Damage button comes after the Stats card's inline one in the page.
-          { tap: { text: "Damage", exact: true, index: 1 } },
+          // The HP box's own Damage button comes after the Stats card's inline one in the page. The Android
+          // dump lists the open sheet alone, so its Damage button is the only match there.
+          { tap: { text: "Damage", exact: true, index: 1 }, nativeTap: { text: "Damage", exact: true, index: 0 } },
         ],
         modal: "Concentration Save",
         expect: { texts: ["Concentration Save", "DC 10 Constitution save", "Concentration (Hold Person)", "Roll"], fitsWidth: true },
