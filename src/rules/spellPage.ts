@@ -21,6 +21,7 @@ import {
   arcanumOffer,
   atWillOffer,
   castOffer,
+  innateOffer,
   castSpellRolls,
   describeCastRolls,
   wildShapeCastBlock,
@@ -210,6 +211,8 @@ export interface SpellPageGrantedSpell extends InnateSpellEntry {
   details?: SpellData;
   /** Uses left on the spell's resource counter, or its maximum when it has none. */
   remaining: number;
+  /** The spell as a castable spell, cast with its source's ability. */
+  castable: CastableSpell;
   blast?: AgonizingBlastText;
 }
 
@@ -363,7 +366,7 @@ function spellPageResources(
       : null,
     grantedCards: (evaluated.grantedSpellSources ?? []).map((source) => ({
       ...source,
-      spells: source.spells.map((spell) => grantedSpell(character, spell, compendium)),
+      spells: source.spells.map((spell) => grantedSpell(character, source, spell, compendium)),
     })),
     lockedCards: evaluated.lockedPreparedCards ?? [],
     atWillCards: getAtWillInvocationSpells(character).map(({ invocationName, spellName }) => {
@@ -437,14 +440,58 @@ function atWillCastable(
   };
 }
 
-function grantedSpell(character: Character, spell: InnateSpellEntry, compendium: Compendium): SpellPageGrantedSpell {
+function grantedSpell(
+  character: Character,
+  source: InnateSpellProfile,
+  spell: InnateSpellEntry,
+  compendium: Compendium,
+): SpellPageGrantedSpell {
   const agonizing = agonizingBlast(character, spell.name);
   const counter = spell.resourceCounterId ? character.resourceCounters?.[spell.resourceCounterId] : undefined;
+  const remaining = counter !== undefined ? counter.current : (spell.maxUses ?? 1);
+  const details = compendium.findSpell(spell.name, spell.source);
   return {
     ...spell,
-    details: compendium.findSpell(spell.name, spell.source),
-    remaining: counter !== undefined ? counter.current : (spell.maxUses ?? 1),
+    details,
+    remaining,
+    castable: innateCastable(character, source, spell, details, remaining, agonizing !== null),
     ...(agonizing === null ? {} : { blast: agonizing }),
+  };
+}
+
+/**
+ * An Innate Magic spell as a castable spell, rolled with its source's own ability, save DC and attack bonus. Its
+ * level is the level its entry casts it at. A source whose casting ability is not picked yet blocks the cast.
+ */
+function innateCastable(
+  character: Character,
+  source: InnateSpellProfile,
+  spell: InnateSpellEntry,
+  details: SpellData | undefined,
+  remaining: number,
+  agonizing: boolean,
+): CastableSpell {
+  const abilityNotSet = source.ability === undefined || source.spellSaveDc === undefined ? "Casting ability not set" : null;
+  return {
+    name: spell.name,
+    source: spell.source,
+    ownerKey: `${source.origin}__${source.title}`,
+    details,
+    castLevel: spell.level,
+    cast: innateOffer(
+      spell,
+      remaining,
+      details ?? {},
+      { spellSaveDc: source.spellSaveDc ?? 0 },
+      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }) ?? abilityNotSet,
+    ),
+    castOwner: {
+      characterLevel: totalLevel(character),
+      abilityModifier: source.ability ? effectiveScores(character).modifiers[source.ability] : 0,
+      attackBonus: source.spellAttackBonus ?? 0,
+      agonizingBlast: agonizing,
+    },
+    castAttack: makesSpellAttack(details ?? {}),
   };
 }
 

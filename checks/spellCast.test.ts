@@ -7,6 +7,7 @@ import {
   arcanumOffer,
   atWillOffer,
   castOffer,
+  innateOffer,
   wildShapeCastBlock,
   type CastOffer,
 } from "../src/rules/spellCast.ts";
@@ -306,4 +307,49 @@ test("an at-will spell is free at any level, and Wild Shape blocks it with the W
     reason: WILD_SHAPE,
     save: { ability: "WIS", dc: 14 },
   });
+});
+
+// Innate Magic: a cantrip or a spell with no use counter is free. One with a counter spends its use, at the level the
+// entry casts it at (a grant can cast above the spell's own level).
+const veilEntry = { name: "Sample Veil", level: 2, resourceCounterId: "innate_veil", maxUses: 1 };
+const veilDetails = { savingThrows: ["dexterity"] };
+const innateOwner = { spellSaveDc: 12 };
+
+test("an innate cantrip or spell with no use counter is free, with the source's save", () => {
+  assert.deepEqual(innateOffer({ name: "Sample Ember", level: 0 }, 1, { savingThrows: ["dexterity"] }, innateOwner), {
+    state: "free",
+    save: { ability: "DEX", dc: 12 },
+  });
+});
+
+test("an innate spell with a use spends it at the level its entry casts it at", () => {
+  assert.deepEqual(innateOffer({ ...veilEntry, level: 3 }, 1, veilDetails, innateOwner), {
+    state: "spend",
+    options: [{ kind: "use", level: 3, use: { name: "Sample Veil", resourceCounterId: "innate_veil", maxUses: 1 } }],
+    save: { ability: "DEX", dc: 12 },
+  });
+});
+
+test("an innate spell whose use is spent is blocked with the reason Used", () => {
+  assert.deepEqual(innateOffer(veilEntry, 0, veilDetails, innateOwner), {
+    state: "blocked",
+    reason: "Used",
+    save: { ability: "DEX", dc: 12 },
+  });
+});
+
+test("Wild Shape blocks an innate spell, free or counted", () => {
+  assert.equal(innateOffer({ name: "Sample Ember", level: 0 }, 1, {}, innateOwner, WILD_SHAPE).state, "blocked");
+  assert.equal(innateOffer(veilEntry, 1, {}, innateOwner, WILD_SHAPE).state, "blocked");
+});
+
+test("applying an innate use spends that counter, names it for the Innate spell, and spends no slot", () => {
+  const offer = innateOffer(veilEntry, 1, veilDetails, innateOwner);
+  assert.equal(offer.state, "spend");
+  const option = offer.state === "spend" ? offer.options[0] : null;
+  assert.ok(option);
+  const cast = applyCast(wizard3, option);
+  assert.equal(cast.resourceCounters?.innate_veil?.current, 0);
+  assert.equal(cast.resourceCounters?.innate_veil?.name, "Innate: Sample Veil");
+  assert.deepEqual(cast.usedSpellSlots, wizard3.usedSpellSlots);
 });

@@ -33,10 +33,12 @@ interface GrantedSpellCardProps {
   profile: SpellPageGrantedCard;
   onToggleUse: (spell: SpellPageGrantedSpell) => void;
   onShowSpell: (spell: SpellData | undefined) => void;
+  /** Casts a spell from its source; a held Cast passes the d20 mode. */
+  onCast: (spell: CastableSpell, mode?: D20Mode) => void;
 }
 
 /** A race's or feat's Innate Magic: the ability, save DC and attack bonus, and each spell with its uses. */
-export const GrantedSpellCard: React.FC<GrantedSpellCardProps> = ({ profile, onToggleUse, onShowSpell }) => {
+export const GrantedSpellCard: React.FC<GrantedSpellCardProps> = ({ profile, onToggleUse, onShowSpell, onCast }) => {
   const { theme } = useAppTheme();
   if (profile.spells.length === 0 && !profile.notices?.length) return null;
 
@@ -167,6 +169,18 @@ export const GrantedSpellCard: React.FC<GrantedSpellCardProps> = ({ profile, onT
                     {isUsed && <Ionicons name="checkmark" size={14} color={theme.accentHover} />}
                   </TouchableOpacity>
                 </View>
+              )}
+              {spell.castable.cast && (
+                <CastButton
+                  name={spell.name}
+                  cast={spell.castable.cast}
+                  attack={spell.castable.castAttack}
+                  attackBonus={spell.castable.castOwner.attackBonus}
+                  onCast={(mode) => onCast(spell.castable, mode)}
+                />
+              )}
+              {spell.castable.cast?.state === "blocked" && (
+                <Text style={{ width: "100%", color: theme.textMuted, fontSize: 11 }}>{spell.castable.cast.reason}</Text>
               )}
             </View>
           );

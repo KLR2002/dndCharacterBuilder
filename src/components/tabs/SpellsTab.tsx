@@ -224,6 +224,7 @@ export const SpellsTab: React.FC = () => {
               profile={profile}
               onToggleUse={toggleInnateSpellUse}
               onShowSpell={showSpellDetail}
+              onCast={castRow}
             />
           ))}
           {lockedCards.map((card, index) => (
@@ -474,6 +475,7 @@ export const SpellsTab: React.FC = () => {
           profile={profile}
           onToggleUse={toggleInnateSpellUse}
           onShowSpell={showSpellDetail}
+          onCast={castRow}
         />
       ))}
 
