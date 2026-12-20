@@ -2,11 +2,15 @@
 // Lives beside hitPoints.ts and wildShapeHp.ts because wildShapeHp.ts already imports hitPoints.ts.
 // Returns the patch to store. Nothing here touches storage.
 
+import type { Character } from "../types/character.ts";
+import { concentrationAfterHp } from "./concentration.ts";
 import { damage, heal, setCurrentHp } from "./hitPoints.ts";
 import { damageWildShape, healWildShape, setWildShapeHp, setWildShapeTempHp, type WildShapeCharacter, type WildShapeHpPatch } from "./wildShapeHp.ts";
 
 export type HitPointAction = { kind: "damage" | "heal" | "set" | "temp"; amount: number };
 export type HitPointTarget = "character" | "wildShape";
+/** The patch for an HP action. It also ends a held concentration when current HP reaches 0. */
+export type HitPointPoolPatch = WildShapeHpPatch & { concentration?: Character["concentration"] };
 
 /** Without a target, the form is the pool while one is active, otherwise the character. */
 function defaultTarget(character: WildShapeCharacter): HitPointTarget {
@@ -36,10 +40,11 @@ function wildShapePatch(character: WildShapeCharacter, action: HitPointAction): 
  * active. A "wildShape" target with no form active changes nothing.
  */
 export function hitPointPatch(
-  character: WildShapeCharacter,
+  character: WildShapeCharacter & Pick<Character, "concentration">,
   action: HitPointAction,
   maxHp: number,
   target: HitPointTarget = defaultTarget(character),
-): WildShapeHpPatch {
-  return target === "wildShape" ? wildShapePatch(character, action) : characterPatch(character, action, maxHp);
+): HitPointPoolPatch {
+  const patch = target === "wildShape" ? wildShapePatch(character, action) : characterPatch(character, action, maxHp);
+  return { ...patch, ...concentrationAfterHp(character, action.kind, patch) };
 }
