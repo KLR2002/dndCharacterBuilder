@@ -16,7 +16,18 @@ import {
   type SpellSlotLedgerEntry,
 } from "./characterSpells.ts";
 import { learnableSpells } from "./learnableSpells.ts";
-import { castOffer, type CastOffer } from "./spellCast.ts";
+import {
+  castOffer,
+  castSpellRolls,
+  describeCastRolls,
+  type CastOffer,
+  type CastRollOptions,
+  type CastRollOwner,
+} from "./spellCast.ts";
+import { makesSpellAttack } from "./tacticalActions.ts";
+import type { RollAndPublish } from "./actionRolls.ts";
+import { effectiveScores } from "./abilities.ts";
+import { totalLevel } from "./proficiencies.ts";
 import { spellCounts, type SpellCounts } from "./spellCounts.ts";
 import {
   getAtWillInvocationSpells,
@@ -72,6 +83,26 @@ export interface SpellPageRow {
   swap: { canSwap: boolean; canReset: boolean; originalName: string } | null;
   /** The cast offer, or null when the row cannot be cast: unprepared, Ki, or an at-will invocation. */
   cast: CastOffer | null;
+  /** What the caster adds to this row's Rolls when it is cast. */
+  castOwner: CastRollOwner;
+  /** Whether the spell makes an attack roll, so a held Cast offers Advantage or Disadvantage. */
+  castAttack: boolean;
+}
+
+/** The line a cast sheet shows for a row at a cast level, e.g. "+6 to hit · 5d6 fire"; empty when it rolls nothing. */
+export function castRowLine(row: SpellPageRow, castLevel: number): string {
+  return row.details ? describeCastRolls(row.details, castLevel, row.castOwner) : "";
+}
+
+/** Publishes a row's Rolls for a cast at `castLevel`. Rolls spend nothing: the caller spends the slot. */
+export function castRowRolls(
+  row: SpellPageRow,
+  castLevel: number,
+  options: Omit<CastRollOptions, "name">,
+  rollAndPublish: RollAndPublish,
+): void {
+  if (!row.details) return;
+  castSpellRolls(row.details, castLevel, row.castOwner, { name: row.name, ...options }, rollAndPublish);
 }
 
 export interface SpellPageLevel {
@@ -673,6 +704,13 @@ function buildRow(
     cast: isCastable(profile, level, entry, prepared)
       ? castOffer(ledger, { level, savingThrows: entry.details?.savingThrows }, profile)
       : null,
+    castOwner: {
+      characterLevel: totalLevel(character),
+      abilityModifier: effectiveScores(character).modifiers[profile.ability],
+      attackBonus: profile.spellAttackBonus,
+      agonizingBlast: agonizing !== null,
+    },
+    castAttack: makesSpellAttack(entry.details ?? {}),
   };
 }
 
