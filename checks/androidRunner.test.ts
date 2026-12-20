@@ -39,10 +39,23 @@ import {
   screenshotName,
   sdkPaths,
   selected,
+  typeIntoFocusedField,
   unmatchedOnlyTerms,
 } from "../scripts/lib/android-runner.mjs";
 import { buildScreens, buildSeed } from "../scripts/lib/scenarios.mjs";
 import { parseE2eSeed } from "../src/services/e2eSeedImport.ts";
+
+// Typing into the focused field replaces its text, then sends Enter, the done key of a numeric keypad: the
+// keyboard closes, so it does not cover the sheet's buttons the next step taps.
+test("typing into the focused field clears it, types the digits and sends Enter to close the keyboard", () => {
+  const sent: string[][] = [];
+  typeIntoFocusedField((args: string[]) => void sent.push(args), "12");
+  assert.deepEqual(sent, [
+    ["shell", "input", "keyevent", "KEYCODE_MOVE_END", ...Array(12).fill("KEYCODE_DEL")],
+    ["shell", "input", "text", "12"],
+    ["shell", "input", "keyevent", "KEYCODE_ENTER"],
+  ]);
+});
 
 // The native screenshot runner core (scripts/lib/android-runner.mjs, driven by scripts/layout-android.mjs).
 // Every device interaction goes through one injectable executor `run(command, args, options)`, so these

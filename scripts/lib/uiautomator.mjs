@@ -114,14 +114,18 @@ function isAncestorOf(ancestor, node) {
 // node covers that point, else the nearest uncovered point of a grid over the visible part, or null
 // when every point is covered. A tap goes to the topmost view at the point, and the dump lists every
 // view — so a floating button overlapping the node (the dice tray over a row button revealed to the
-// bottom of the page, say) would take the tap instead. Only true ancestors of the node never count as
-// covers.
+// bottom of the page, say) would take the tap instead. The dump lists nodes in drawing order, so the tap at a
+// point goes to the last clickable node listed there: when that is the node, an ancestor or a descendant of
+// it, the tap lands on the node (the backdrop of an open sheet, listed before the sheet, is not a cover).
 export function tapPoint(node, view, nodes) {
   const b = visibleBounds(node, view);
   if (!b || !node.bounds) return null;
   const containsPoint = (box, p) => p.x >= box.x1 && p.x <= box.x2 && p.y >= box.y1 && p.y <= box.y2;
-  const covers = (p) =>
-    nodes.some((n) => n !== node && n.clickable && n.bounds && !isAncestorOf(n, node) && containsPoint(n.bounds, p));
+  const covers = (p) => {
+    let top = null;
+    for (const n of nodes) if (n.clickable && n.bounds && containsPoint(n.bounds, p)) top = n;
+    return top !== null && top !== node && !isAncestorOf(top, node) && !isAncestorOf(node, top);
+  };
   const centre = { x: Math.round((b.x1 + b.x2) / 2), y: Math.round((b.y1 + b.y2) / 2) };
   if (!covers(centre)) return centre;
   // A 5x5 grid over the visible part, nearest to the centre first, so the tap stays as close to the

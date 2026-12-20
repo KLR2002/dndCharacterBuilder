@@ -42,6 +42,12 @@ const SWIPE_PAD_PX = 8;
 // above the bottom fired home, 80 px did not. 96 px clears all of those zones with room to spare.
 const EDGE_GUARD_PX = 96;
 
+// The step as the device plays it: a `nativeTap` locator replaces `tap` where the dump lists the matches
+// differently from the web page, such as the page under an open sheet, which the dump does not list.
+function nativeStep(step) {
+  return step.nativeTap === undefined ? step : { ...step, tap: step.nativeTap };
+}
+
 // The value a locator call matches against: the element's text, or its accessibility label, which on Android
 // is the node's content-desc attribute in the dump.
 function matchedValue(node, call) {
@@ -289,9 +295,9 @@ export async function playScreen({ screen, dump, tap, swipe, type = null, view, 
     await sleep(TAB_WAIT_MS);
   }
   for (const step of screen.open ?? []) {
-    const call = describeStep(step);
+    const call = describeStep(nativeStep(step));
     if (call.name !== undefined) return { error: `open step "${call.name}" has no native form`, warnings };
-    const what = `open step ${JSON.stringify(step.tap)}`;
+    const what = `open step ${JSON.stringify(nativeStep(step).tap)}`;
     const { found, bound } = await pollRevealing({
       dump,
       swipe,
