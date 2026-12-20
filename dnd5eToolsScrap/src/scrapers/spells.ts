@@ -1,4 +1,4 @@
-import type { SpellModel, ToolsClient } from "../types/models.ts";
+import type { SpellModel, SpellRoll, ToolsClient } from "../types/models.ts";
 import { resolveAllCopies } from "../parser/copy-resolver.ts";
 import { renderEntries } from "../parser/entry-renderer.ts";
 import { cleanTags } from "../parser/tag-cleaner.ts";
@@ -117,6 +117,7 @@ export async function scrapeSpells(client: ToolsClient): Promise<SpellModel[]> {
     }
 
     const spellAttack = spellAttackOf(raw);
+    const rolls = spellRollsOf(raw);
     const srdName = srdNameOf(raw);
 
     // Higher Levels description
@@ -145,6 +146,7 @@ export async function scrapeSpells(client: ToolsClient): Promise<SpellModel[]> {
       description: renderEntries(raw.entries, "markdown"),
       higherLevels,
       ...(spellAttack ? { spellAttack } : {}),
+      ...(rolls ? { rolls } : {}),
       ...(srdName ? { srdName } : {}),
       rawEntries: raw.entries,
     });
@@ -157,6 +159,149 @@ export async function scrapeSpells(client: ToolsClient): Promise<SpellModel[]> {
   });
 
   return spells;
+}
+
+const DAMAGE_TYPES = ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"];
+const DAMAGE_TYPE_ALTERNATION = DAMAGE_TYPES.join("|");
+const TAG_PATTERN = /\{@(damage|dice|scaledamage|scaledice) ([^}]*)\}/g;
+const MODIFIER_AFTER = /^\s*(?:\+|plus)\s+your spellcasting ability modifier/i;
+const SPELLCASTING_MOD = /\{\{spellcasting_mod\}\}/g;
+
+/** The dice a raw spell rolls (ADR 0028), or undefined when it rolls none. */
+export function spellRollsOf(raw: any): SpellRoll[] | undefined {
+  const rolls = raw.scalingLevelDice ? cantripRolls(raw.scalingLevelDice) : entryRolls(raw);
+  applyUpcasts(rolls, raw.entriesHigherLevel);
+  return rolls.length > 0 ? rolls : undefined;
+}
+
+/** Every string of a text tree, in reading order. */
+function textStrings(node: unknown, out: string[] = []): string[] {
+  if (typeof node === "string") out.push(node);
+  else if (Array.isArray(node)) for (const child of node) textStrings(child, out);
+  else if (node && typeof node === "object") for (const child of Object.values(node)) textStrings(child, out);
+  return out;
+}
+
+/** The sentence of one string that holds the span from `start` to `end`. */
+function sentenceAround(text: string, start: number, end: number): string {
+  const before = text.lastIndexOf(". ", start);
+  const after = text.indexOf(". ", end);
+  return text.slice(before === -1 ? 0 : before + 2, after === -1 ? text.length : after + 1);
+}
+
+function damageTypeWord(word: string): string | undefined {
+  const lower = word.toLowerCase();
+  return DAMAGE_TYPES.includes(lower) ? lower : undefined;
+}
+
+/** The damage type of a roll: the word right after its tag, else the one type the sentence names. */
+function damageTypeAt(text: string, index: number, end: number): string | undefined {
+  const immediate = /^\s+([A-Za-z]+)\s+damage/.exec(text.slice(end));
+  if (immediate) return damageTypeWord(immediate[1]);
+  const named = new Set<string>();
+  const sentence = sentenceAround(text, index, end);
+  for (const match of sentence.matchAll(new RegExp(`\\b(${DAMAGE_TYPE_ALTERNATION})\\s+damage\\b`, "gi"))) {
+    named.add(match[1].toLowerCase());
+  }
+  return named.size === 1 ? [...named][0] : undefined;
+}
+
+/** The rolls a spell's own text tags: damage, and healing or temporary HP dice on a spell the source tags as one (HL, THP). */
+function entryRolls(raw: any): SpellRoll[] {
+  const tags: string[] = Array.isArray(raw.miscTags) ? raw.miscTags : [];
+  const healing = tags.includes("HL");
+  const tempHp = tags.includes("THP");
+  const rolls: SpellRoll[] = [];
+  const seen = new Set<string>();
+
+  for (const text of textStrings(raw.entries)) {
+    for (const match of text.matchAll(TAG_PATTERN)) {
+      const tag = match[1];
+      const body = match[2];
+      if (tag !== "damage" && tag !== "dice") continue;
+      const dice = body.split("|")[0].trim();
+      const end = match.index + match[0].length;
+
+      let kind: SpellRoll["kind"] | undefined;
+      if (tag === "damage") kind = "damage";
+      else if (healing && tempHp) kind = /temporary/i.test(sentenceAround(text, match.index, end)) ? "tempHp" : "healing";
+      else if (healing) kind = "healing";
+      else if (tempHp) kind = "tempHp";
+      if (!kind) continue;
+
+      const type = kind === "damage" ? damageTypeAt(text, match.index, end) : undefined;
+      const key = `${kind}|${type ?? ""}|${dice}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const roll: SpellRoll = { kind, dice };
+      if (type) roll.type = type;
+      if (MODIFIER_AFTER.test(text.slice(end))) roll.addModifier = true;
+      rolls.push(roll);
+    }
+  }
+  return rolls;
+}
+
+/** Cantrip rolls from the source's scaling table: one roll per set, dice by character level. */
+function cantripRolls(scaling: any): SpellRoll[] {
+  const sets: any[] = Array.isArray(scaling) ? scaling : [scaling];
+  const rolls: SpellRoll[] = [];
+  for (const set of sets) {
+    const cantrip: Record<number, string> = {};
+    let addModifier = false;
+    for (const [level, text] of Object.entries<string>(set.scaling ?? {})) {
+      if (String(text).includes("{{spellcasting_mod}}")) addModifier = true;
+      const dice = String(text).replace(/\s*\+\s*\{\{spellcasting_mod\}\}/g, "").replace(SPELLCASTING_MOD, "").trim();
+      if (dice) cantrip[Number(level)] = dice;
+    }
+    const levels = Object.keys(cantrip).map(Number).sort((a, b) => a - b);
+    if (levels.length === 0) continue;
+
+    const roll: SpellRoll = { kind: "damage", dice: cantrip[levels[0]] };
+    const type = damageTypeFromLabel(String(set.label ?? ""));
+    if (type) roll.type = type;
+    roll.cantrip = cantrip;
+    if (addModifier) roll.addModifier = true;
+    rolls.push(roll);
+  }
+  return rolls;
+}
+
+function damageTypeFromLabel(label: string): string | undefined {
+  const match = new RegExp(`\\b(${DAMAGE_TYPE_ALTERNATION})\\b`, "i").exec(label);
+  return match ? damageTypeWord(match[1]) : undefined;
+}
+
+/**
+ * Upcast growth from `entriesHigherLevel`. Each tag grows the first roll whose dice it names and that has no growth yet:
+ * damage for a scaled damage tag, healing or temporary HP for a scaled dice tag. A tag may name several bases with `;`.
+ */
+function applyUpcasts(rolls: SpellRoll[], higherLevel: unknown): void {
+  for (const text of textStrings(higherLevel)) {
+    for (const match of text.matchAll(TAG_PATTERN)) {
+      const tag = match[1];
+      const body = match[2];
+      if (tag !== "scaledamage" && tag !== "scaledice") continue;
+      const [bases, range, increase] = body.split("|").map((part) => part.trim());
+      if (!bases || !range || !increase) continue;
+      const every = stepOf(range);
+      if (every === undefined) continue;
+      const kinds: SpellRoll["kind"][] = tag === "scaledamage" ? ["damage"] : ["healing", "tempHp"];
+      for (const base of bases.split(";").map((part) => part.trim())) {
+        const roll = rolls.find((r) => r.dice === base && kinds.includes(r.kind) && !r.perSlot);
+        if (roll) roll.perSlot = { dice: increase, every };
+      }
+    }
+  }
+}
+
+/** The slot levels between one upcast step and the next: 1 for a range ("3-9"), the gap of a list ("2,4,6,8" gives 2). */
+function stepOf(range: string): number | undefined {
+  if (range.includes("-")) return 1;
+  const levels = range.split(",").map(Number);
+  const step = levels.length > 1 ? levels[1] - levels[0] : 1;
+  return Number.isInteger(step) && step > 0 ? step : undefined;
 }
 
 /** The kinds of attack roll a spell needs as the source names them ("M" melee, "R" ranged, "O" other), or undefined. */

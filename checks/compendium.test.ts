@@ -91,6 +91,25 @@ test("per-collection SRD fallback fills collections missing from an integrated c
   assert.deepEqual(names(compendium.for(["XGE"]).spells()), ["Toll the Dead"], "present collection is not replaced");
 });
 
+test("the condition listing shows each name once as its 2014 record and drops 2024-only records", () => {
+  const compendium = createCompendium(
+    bundle({
+      conditions: [
+        condition("Tangled", "XPHB"),
+        condition("Tangled", "PHB"),
+        condition("Brittle", "XDMG"),
+        condition("Dazed", "PHB"),
+        condition("Dazed", "XMM"),
+      ],
+    }),
+  );
+
+  const listed = compendium.for().conditions();
+  assert.deepEqual(names(listed), ["Tangled", "Dazed"], "each name once, and the 2024-only Brittle is dropped");
+  assert.equal(listed[0].source, "PHB", "a name printed in both editions keeps its 2014 record");
+  assert.deepEqual(names(compendium.for(["XGE"]).conditions()), ["Tangled", "Dazed"], "conditions are never scoped by books");
+});
+
 test("integrate and revertToSrd move the process default that currentCompendium reads", () => {
   try {
     integrate(bundle({ spells: [spell("Toll the Dead", "XGE")] }));
@@ -165,10 +184,10 @@ test("the Compendium reports stale only for an integrated catalog below the requ
   assert.equal(createCompendium(bundle({ hasIntegratedCatalog: false })).stale, false, "the SRD Baseline is never stale");
 });
 
-test("the release bumps the catalog format by one: a catalog saved at format 17 is stale, one at 18 is current", () => {
-  assert.equal(REQUIRED_CATALOG_FORMAT, 18, "the required format is 18 for this release");
-  assert.equal(createCompendium(bundle({ catalogFormat: 17 })).stale, true, "the previous release's catalog must re-sync");
-  assert.equal(createCompendium(bundle({ catalogFormat: 18 })).stale, false, "a catalog at the new format is current");
+test("the release bumps the catalog format by one: a catalog saved at format 18 is stale, one at 19 is current", () => {
+  assert.equal(REQUIRED_CATALOG_FORMAT, 19, "the required format is 19 for this release");
+  assert.equal(createCompendium(bundle({ catalogFormat: 18 })).stale, true, "the previous release's catalog must re-sync");
+  assert.equal(createCompendium(bundle({ catalogFormat: 19 })).stale, false, "a catalog at the new format is current");
 });
 
 test("the Compendium lists origin rules scoped to the active books, and a catalog without them lists none", () => {

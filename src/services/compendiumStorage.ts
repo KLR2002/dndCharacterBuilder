@@ -37,8 +37,9 @@ import type {
  * `spellbookSpellsGained`), which a catalog saved at format 16 does not carry.
  * Format 18 gives a class whose starting skills are any N skills a choice of N (`{ any: N }` was read as two), which a catalog
  * saved at format 17 still carries.
+ * Format 19 adds each spell's dice (`rolls`): damage, healing and temporary hit points, which a catalog saved at format 18 does not carry.
  */
-export const REQUIRED_CATALOG_FORMAT = 18;
+export const REQUIRED_CATALOG_FORMAT = 19;
 
 /** True for an Integrated Catalog saved below the required format (or with none). The SRD Baseline is never stale. */
 export function isCatalogStale(collections: Pick<CompendiumCollections, "hasIntegratedCatalog" | "catalogFormat">): boolean {
