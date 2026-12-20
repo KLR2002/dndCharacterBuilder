@@ -1,6 +1,7 @@
 # 04: Concentration is a saved record
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged; check:all exit 0 on the ticket branch with 01 and 02, scoped layout at 320 and 1280 and a browser run passed; typecheck baseline re-recorded (counts only); the picker tick is checked by eye only
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -15,8 +16,8 @@ Concentration becomes its own optional Character field instead of a plain string
 
 ## Acceptance Criteria
 
-- [ ] AC-13: choosing Concentration in the picker starts it with no spell; active conditions show "Concentration" or "Concentration (Name)"; removing it there or in the picker ends it.
-- [ ] AC-17: it survives a restart and a Character Export round trip; an older save with "Concentration" in its conditions loads with concentration and no spell, listed once.
+- [x] AC-13: choosing Concentration in the picker starts it with no spell; active conditions show "Concentration" or "Concentration (Name)"; removing it there or in the picker ends it.
+- [x] AC-17: it survives a restart and a Character Export round trip; an older save with "Concentration" in its conditions loads with concentration and no spell, listed once.
 
 ## Verification
 
