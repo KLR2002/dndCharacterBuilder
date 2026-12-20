@@ -1,14 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text } from "react-native";
 import { useAppTheme } from "../../context/ThemeContext";
 import { useRollLog } from "../../context/RollLogContext";
 import { formatModifier } from "../../rules/abilities.ts";
 import { pressRollBadge } from "../../rules/actionRolls.ts";
 import type { D20Mode } from "../../rules/dice.ts";
 import { badgeVariantColors, type BadgeVariant } from "../ui/Badge";
-import { Button } from "../ui/Button";
-import { Modal } from "../ui/Modal";
+import { RollModeSheet } from "./RollModeSheet";
 
 export interface RollBadgeProps {
   /** The badge text, e.g. "+5 to hit" or "1d8 + 3 slashing". */
@@ -33,12 +32,6 @@ export interface RollBadgeProps {
   size?: "sm" | "md";
   testID?: string;
 }
-
-const MODE_CHOICES: { mode: D20Mode; label: string; primary?: boolean }[] = [
-  { mode: "disadvantage", label: "Disadvantage" },
-  { mode: "none", label: "Roll", primary: true },
-  { mode: "advantage", label: "Advantage" },
-];
 
 /**
  * A bonus or damage badge that rolls. Tap rolls at once with no advantage; a long-press opens the roll
@@ -147,27 +140,16 @@ export function RollBadge({
         </Text>
       </Pressable>
       {isD20 ? (
-        <Modal
+        <RollModeSheet
           visible={sheetOpen}
-          onClose={() => setSheetOpen(false)}
           title={source}
-          subtitle={`d20 ${formatModifier(modifier)}`}>
-          <View style={{ gap: 10 }}>
-            {MODE_CHOICES.map(({ mode, label: choiceLabel, primary }) => (
-              <Button
-                key={mode}
-                title={choiceLabel}
-                variant={primary ? "primary" : "secondary"}
-                size="lg"
-                onPress={() => {
-                  setSheetOpen(false);
-                  rollWith(mode);
-                }}
-                style={{ width: "100%" }}
-              />
-            ))}
-          </View>
-        </Modal>
+          subtitle={`d20 ${formatModifier(modifier)}`}
+          onClose={() => setSheetOpen(false)}
+          onChoose={(mode) => {
+            setSheetOpen(false);
+            rollWith(mode);
+          }}
+        />
       ) : null}
     </>
   );

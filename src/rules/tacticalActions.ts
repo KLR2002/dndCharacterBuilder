@@ -149,7 +149,7 @@ function formatMod(val: number): string {
  * ("M" melee, "R" ranged, "O" other) when present, else its text naming a melee or ranged spell attack.
  * Save-based and utility spells make no attack, so their rows carry no attack bonus.
  */
-function makesSpellAttack(sp: { spellAttack?: string[]; description?: string }): boolean {
+export function makesSpellAttack(sp: { spellAttack?: string[]; description?: string }): boolean {
   if (sp.spellAttack && sp.spellAttack.length > 0) return true;
   const text = (sp.description || "").toLowerCase();
   return text.includes("melee spell attack") || text.includes("ranged spell attack");

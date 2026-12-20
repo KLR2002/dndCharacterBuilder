@@ -31,6 +31,8 @@ import {
   forgetSpell as forgetSpellRule,
 } from "../../rules/characterSpells";
 import { applyCast, type CastSlot } from "../../rules/spellCast";
+import type { D20Mode } from "../../rules/dice";
+import { useRollLog } from "../../context/RollLogContext";
 import type { SpellData } from "../../types/dnd5e";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
@@ -50,6 +52,8 @@ import { AtWillSpellCard, GrantedSpellCard, LockedSpellCard } from "../spells/Gr
 import { formatOrdinal, type SpellDetailPayload } from "../spells/spellFormat";
 import {
   addSpellsOffer,
+  castRowLine,
+  castRowRolls,
   spellDetailText,
   spellPage,
   subclassSwapOffer,
@@ -60,6 +64,7 @@ import {
 export const SpellsTab: React.FC = () => {
   const sheetScrollPad = useSheetScrollContentPadding();
   const { currentCharacter, updateCharacter, activeBooks } = useCharacters();
+  const { rollAndPublish } = useRollLog();
   const { theme } = useAppTheme();
   const { isCompact } = useResponsiveLayout();
 
@@ -270,19 +275,31 @@ export const SpellsTab: React.FC = () => {
     updateCharacter(currentCharacter.id, resetSubclassSpellSwap(currentCharacter, row.swap?.originalName ?? row.name));
   };
 
-  // One slot level to choose is a sheet; a single option casts at once. A cantrip spends nothing.
-  const castRow = (row: SpellPageRow) => {
-    if (!currentCharacter || row.cast?.state !== "spend") return;
-    if (row.cast.options.length > 1) {
+  // A cast spends its slot and makes its Rolls. A free cantrip spends nothing and only rolls.
+  const castSpell = (row: SpellPageRow, option: CastSlot | null, mode: D20Mode | undefined, showSave: boolean) => {
+    if (!currentCharacter) return;
+    if (option) updateCharacter(currentCharacter.id, applyCast(currentCharacter, option));
+    castRowRolls(
+      row,
+      option?.level ?? row.level,
+      { characterName: currentCharacter.name, save: showSave ? (row.cast?.save ?? null) : null, mode },
+      rollAndPublish,
+    );
+  };
+
+  // One slot level to choose is a sheet; a single option casts at once, and a held Cast passes its mode.
+  const castRow = (row: SpellPageRow, mode?: D20Mode) => {
+    if (!currentCharacter || !row.cast || row.cast.state === "blocked") return;
+    if (row.cast.state === "spend" && row.cast.options.length > 1) {
       setCastSheetRow(row);
       return;
     }
-    updateCharacter(currentCharacter.id, applyCast(currentCharacter, row.cast.options[0]));
+    castSpell(row, row.cast.state === "spend" ? row.cast.options[0] : null, mode, true);
   };
 
-  const castFromSheet = (option: CastSlot) => {
-    if (!currentCharacter) return;
-    updateCharacter(currentCharacter.id, applyCast(currentCharacter, option));
+  const castFromSheet = (option: CastSlot, mode?: D20Mode) => {
+    if (!castSheetRow) return;
+    castSpell(castSheetRow, option, mode, false);
     setCastSheetRow(null);
   };
 
@@ -530,6 +547,8 @@ export const SpellsTab: React.FC = () => {
           spellName={castSheetRow.name}
           options={castSheetRow.cast.options}
           save={castSheetRow.cast.save}
+          rollsFor={(option) => castRowLine(castSheetRow, option.level)}
+          holdable={castSheetRow.castAttack}
           onCast={castFromSheet}
           onClose={() => setCastSheetRow(null)}
         />
