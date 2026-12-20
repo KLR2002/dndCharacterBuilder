@@ -7,6 +7,7 @@ import {
   type SpellbookLedger,
 } from "./characterSpells.ts";
 import { formatModifier } from "./abilities.ts";
+import { startConcentration } from "./concentration.ts";
 import type { RollAndPublish } from "./actionRolls.ts";
 import { isNatural20, parseDicePool, rollD20, rollDamage, type D20Mode, type RandomSource } from "./dice.ts";
 import type { RollLogEntryInput } from "./rollLog.ts";
@@ -93,6 +94,37 @@ export function applyCast(character: Character, option: CastSlot): Character {
   }
   const used = ledger.standardSlots.find((slot) => slot.level === option.level)?.used ?? 0;
   return toggleSpellSlot(character, option.level, used);
+}
+
+/** The row fields a cast reads to start concentration: the spell's identity, its Spell Owner and whether it concentrates. */
+export interface ConcentratingCastSpell {
+  name: string;
+  source: string;
+  ownerKey: string;
+  level: number;
+  details?: { concentration: boolean };
+}
+
+/**
+ * The character after a cast: the slot spent (none for a free cantrip), and for a concentration spell the
+ * concentration recorded at the level it was cast at. A cantrip's level is its own.
+ */
+export function applyConcentratingCast(
+  character: Character,
+  option: CastSlot | null,
+  spell: ConcentratingCastSpell,
+): Character {
+  const spent = option ? applyCast(character, option) : character;
+  if (!spell.details?.concentration) return spent;
+  return {
+    ...spent,
+    concentration: startConcentration({
+      name: spell.name,
+      source: spell.source,
+      ownerKey: spell.ownerKey,
+      level: option?.level ?? spell.level,
+    }),
+  };
 }
 
 /** The spell fields a cast reads: its level, its attack text and its Rolls. */

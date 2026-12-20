@@ -30,7 +30,7 @@ import {
   learnSpell as learnSpellRule,
   forgetSpell as forgetSpellRule,
 } from "../../rules/characterSpells";
-import { applyCast, type CastSlot } from "../../rules/spellCast";
+import type { CastSlot } from "../../rules/spellCast";
 import type { D20Mode } from "../../rules/dice";
 import { useRollLog } from "../../context/RollLogContext";
 import type { SpellData } from "../../types/dnd5e";
@@ -52,7 +52,9 @@ import { AtWillSpellCard, GrantedSpellCard, LockedSpellCard } from "../spells/Gr
 import { formatOrdinal, type SpellDetailPayload } from "../spells/spellFormat";
 import {
   addSpellsOffer,
+  castRowCharacter,
   castRowLine,
+  castRowReplaceQuestion,
   castRowRolls,
   spellDetailText,
   spellPage,
@@ -60,6 +62,14 @@ import {
   type SpellPageGrantedCard,
   type SpellPageRow,
 } from "../../rules/spellPage";
+
+/** A cast the player has asked for: the row, the slot it spends (null for a free cantrip) and the held d20 mode. */
+interface CastRequest {
+  row: SpellPageRow;
+  option: CastSlot | null;
+  mode: D20Mode | undefined;
+  showSave: boolean;
+}
 
 export const SpellsTab: React.FC = () => {
   const sheetScrollPad = useSheetScrollContentPadding();
@@ -88,6 +98,7 @@ export const SpellsTab: React.FC = () => {
   const [inscribeSearchQuery, setInscribeSearchQuery] = useState("");
   const [inscribeLevelFilter, setInscribeLevelFilter] = useState<number | null>(null);
   const [castSheetRow, setCastSheetRow] = useState<SpellPageRow | null>(null);
+  const [pendingCast, setPendingCast] = useState<(CastRequest & { question: string }) | null>(null);
 
   const page = useMemo(() => {
     if (!currentCharacter) return null;
@@ -275,16 +286,33 @@ export const SpellsTab: React.FC = () => {
     updateCharacter(currentCharacter.id, resetSubclassSpellSwap(currentCharacter, row.swap?.originalName ?? row.name));
   };
 
-  // A cast spends its slot and makes its Rolls. A free cantrip spends nothing and only rolls.
-  const castSpell = (row: SpellPageRow, option: CastSlot | null, mode: D20Mode | undefined, showSave: boolean) => {
+  // A cast spends its slot, starts any concentration, and makes its Rolls. A free cantrip spends nothing and only rolls.
+  const performCast = (cast: CastRequest) => {
     if (!currentCharacter) return;
-    if (option) updateCharacter(currentCharacter.id, applyCast(currentCharacter, option));
+    const next = castRowCharacter(currentCharacter, cast.option, cast.row);
+    if (next !== currentCharacter) updateCharacter(currentCharacter.id, next);
     castRowRolls(
-      row,
-      option?.level ?? row.level,
-      { characterName: currentCharacter.name, save: showSave ? (row.cast?.save ?? null) : null, mode },
+      cast.row,
+      cast.option?.level ?? cast.row.level,
+      { characterName: currentCharacter.name, save: cast.showSave ? (cast.row.cast?.save ?? null) : null, mode: cast.mode },
       rollAndPublish,
     );
+  };
+
+  // A cast that would replace a held concentration waits for the player's answer; the mode travels with it.
+  const requestCast = (cast: CastRequest) => {
+    if (!currentCharacter) return;
+    const question = castRowReplaceQuestion(currentCharacter, cast.row);
+    if (question !== null) {
+      setPendingCast({ ...cast, question });
+      return;
+    }
+    performCast(cast);
+  };
+
+  const confirmReplaceConcentration = () => {
+    if (pendingCast) performCast(pendingCast);
+    setPendingCast(null);
   };
 
   // One slot level to choose is a sheet; a single option casts at once, and a held Cast passes its mode.
@@ -294,12 +322,12 @@ export const SpellsTab: React.FC = () => {
       setCastSheetRow(row);
       return;
     }
-    castSpell(row, row.cast.state === "spend" ? row.cast.options[0] : null, mode, true);
+    requestCast({ row, option: row.cast.state === "spend" ? row.cast.options[0] : null, mode, showSave: true });
   };
 
   const castFromSheet = (option: CastSlot, mode?: D20Mode) => {
     if (!castSheetRow) return;
-    castSpell(castSheetRow, option, mode, false);
+    requestCast({ row: castSheetRow, option, mode, showSave: false });
     setCastSheetRow(null);
   };
 
@@ -554,6 +582,20 @@ export const SpellsTab: React.FC = () => {
         />
       )}
 
+      <Modal
+        visible={pendingCast !== null}
+        onClose={() => setPendingCast(null)}
+        title={pendingCast?.question ?? ""}
+        footer={
+          <View style={styles.modalFooter}>
+            <Button title="Cancel" variant="secondary" onPress={() => setPendingCast(null)} />
+            <Button title="Cast" variant="primary" onPress={confirmReplaceConcentration} />
+          </View>
+        }
+      >
+        {null}
+      </Modal>
+
       {/* Detail Modal */}
       <DetailModal
         visible={detailModal.visible}
@@ -569,6 +611,13 @@ export const SpellsTab: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  modalFooter: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    gap: 8,
+    width: "100%",
   },
   content: {
     padding: 16,
