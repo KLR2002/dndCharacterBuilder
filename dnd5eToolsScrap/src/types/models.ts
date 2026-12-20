@@ -305,9 +305,26 @@ export interface SpellModel {
   higherLevels: string | null;
   /** The kinds of attack roll the spell needs, as the source names them: "M" melee, "R" ranged, "O" other. Absent when none. */
   spellAttack?: string[];
+  /** The dice the spell rolls: damage, healing and temporary hit points. Absent when it rolls none. */
+  rolls?: SpellRoll[];
   /** The name the SRD gives this record, when the source marks it as an SRD record under another name. */
   srdName?: string;
   rawEntries?: any[];
+}
+
+/** One dice roll a spell makes, read from the source's tags (ADR 0028). */
+export interface SpellRoll {
+  kind: "damage" | "healing" | "tempHp";
+  /** The base dice, "8d6" or "1d4 + 1". */
+  dice: string;
+  /** The damage type, e.g. "fire", when the text names exactly one. */
+  type?: string;
+  /** Extra dice for every `every` slot levels above the spell's level. */
+  perSlot?: { dice: string; every: number };
+  /** Character level to dice, for a cantrip whose dice scale. */
+  cantrip?: Record<number, string>;
+  /** The text adds the spellcasting ability modifier. */
+  addModifier?: boolean;
 }
 
 export interface BeastActionModel {
