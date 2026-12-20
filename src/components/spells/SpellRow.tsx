@@ -1,9 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppTheme } from "../../context/ThemeContext";
+import { formatModifier } from "../../rules/abilities";
+import type { D20Mode } from "../../rules/dice";
 import type { SpellPageRow } from "../../rules/spellPage";
 import type { SpellData } from "../../types/dnd5e";
+import { RollModeSheet } from "../dice/RollModeSheet";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 
@@ -14,8 +17,14 @@ export interface SpellRowActions {
   onSwap: (row: SpellPageRow) => void;
   onReset: (row: SpellPageRow) => void;
   onForget: (row: SpellPageRow) => void;
-  onCast: (row: SpellPageRow) => void;
+  /** A tap casts with no advantage; a held Cast passes the chosen d20 mode for an attack spell. */
+  onCast: (row: SpellPageRow, mode?: D20Mode) => void;
 }
+
+const CAST_MODE_ACTIONS: { name: string; mode: D20Mode }[] = [
+  { name: "Cast with advantage", mode: "advantage" },
+  { name: "Cast with disadvantage", mode: "disadvantage" },
+];
 
 interface SpellRowProps {
   row: SpellPageRow;
@@ -26,6 +35,16 @@ interface SpellRowProps {
 /** One row of the Spell Page: the prepare control, the name and badges, the swap and reset, and forget. */
 export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
   const { theme } = useAppTheme();
+  const [modeOpen, setModeOpen] = useState(false);
+  // A held Cast offers the d20 mode for an attack spell that casts at once: no sheet opens in between.
+  const holdable =
+    row.castAttack &&
+    (row.cast?.state === "free" || (row.cast?.state === "spend" && row.cast.options.length === 1));
+
+  const onCastAccessibilityAction = (event: { nativeEvent: { actionName: string } }) => {
+    const chosen = CAST_MODE_ACTIONS.find((action) => action.name === event.nativeEvent.actionName);
+    if (chosen) actions.onCast(row, chosen.mode);
+  };
 
   return (
     <View
@@ -72,8 +91,12 @@ export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
           accessibilityRole="button"
           accessibilityLabel={`Cast ${row.name}`}
           accessibilityState={{ disabled: row.cast.state === "blocked" }}
+          accessibilityActions={holdable ? CAST_MODE_ACTIONS.map(({ name }) => ({ name, label: name })) : undefined}
+          onAccessibilityAction={holdable ? onCastAccessibilityAction : undefined}
           disabled={row.cast.state === "blocked"}
           onPress={() => actions.onCast(row)}
+          onLongPress={holdable ? () => setModeOpen(true) : undefined}
+          delayLongPress={350}
           style={[
             styles.castButton,
             { borderColor: row.cast.state === "blocked" ? theme.border : theme.accentBorder },
@@ -88,6 +111,18 @@ export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
           </Text>
         </TouchableOpacity>
       )}
+      {holdable && row.cast?.state !== "blocked" ? (
+        <RollModeSheet
+          visible={modeOpen}
+          title={`Cast ${row.name}`}
+          subtitle={`d20 ${formatModifier(row.castOwner.attackBonus)}`}
+          onClose={() => setModeOpen(false)}
+          onChoose={(mode) => {
+            setModeOpen(false);
+            actions.onCast(row, mode);
+          }}
+        />
+      ) : null}
 
       {/* Swap Actions for Subclass-Granted Known Spells */}
       {row.swap && (
