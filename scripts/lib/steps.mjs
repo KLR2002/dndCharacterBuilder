@@ -6,9 +6,14 @@
 // The locator call one step maps to, as plain data: the page method ("getByText" or "getByLabel"), its
 // argument (the text, the pattern as a RegExp, or the label), the options the call passes (from `exact`),
 // and the match to tap (`index`, the first by default). A step with `name` instead of a locator carries
-// `name` and no method: it is a web-only named step.
+// `name` and no method: it is a web-only named step. A step with `type` (text to enter) carries it as `type`:
+// the step taps its match, then replaces the field's text with `type`.
 export function describeStep(step) {
-  const tap = step.tap;
+  const call = locatorOf(step.tap);
+  return step.type === undefined ? call : { ...call, type: step.type };
+}
+
+function locatorOf(tap) {
   if (tap.name !== undefined) return { name: tap.name };
   const options = tap.exact ? { exact: true } : undefined;
   const index = tap.index ?? 0;
