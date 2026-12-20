@@ -84,6 +84,21 @@ function resolve<T extends Sourced>(integrated: boolean, own: readonly T[] | und
   return [...baselineRecords];
 }
 
+// Source codes of the 2024 books. A catalog synced from a mirror that prints conditions in both editions holds both copies.
+const PRINTED_2024_SOURCES = new Set(["XPHB", "XDMG", "XMM"]);
+
+// Lists each condition name once, as its 2014 record. A name held only by a 2024 book is not listed.
+function oneConditionPerName(records: readonly ConditionData[]): ConditionData[] {
+  const listed = new Set<string>();
+  return records.filter((record) => {
+    if (PRINTED_2024_SOURCES.has(record.source.toUpperCase())) return false;
+    const key = record.name.toLowerCase();
+    if (listed.has(key)) return false;
+    listed.add(key);
+    return true;
+  });
+}
+
 // Computes the list on first call. Later calls return the same array, frozen at runtime, so a
 // caller that mutates a listing throws; copy it first. The type stays mutable so callers need no change.
 function once<T>(compute: () => T[]): () => T[] {
@@ -122,7 +137,7 @@ export function createCompendium(
   const items = resolve(integrated, bundle.items, baseline.items);
   const spells = resolve(integrated, bundle.spells, baseline.spells);
   const beasts = resolve(integrated, bundle.beasts, baseline.beasts);
-  const conditions = resolve(integrated, bundle.conditions, baseline.conditions);
+  const conditions = oneConditionPerName(resolve(integrated, bundle.conditions, baseline.conditions));
   const optionsAndFeatures = resolve(integrated, bundle.optionsAndFeatures, baseline.optionsAndFeatures);
   const originRules = resolve(integrated, bundle.originRules, baseline.originRules ?? []);
 

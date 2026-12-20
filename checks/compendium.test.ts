@@ -91,6 +91,25 @@ test("per-collection SRD fallback fills collections missing from an integrated c
   assert.deepEqual(names(compendium.for(["XGE"]).spells()), ["Toll the Dead"], "present collection is not replaced");
 });
 
+test("the condition listing shows each name once as its 2014 record and drops 2024-only records", () => {
+  const compendium = createCompendium(
+    bundle({
+      conditions: [
+        condition("Tangled", "XPHB"),
+        condition("Tangled", "PHB"),
+        condition("Brittle", "XDMG"),
+        condition("Dazed", "PHB"),
+        condition("Dazed", "XMM"),
+      ],
+    }),
+  );
+
+  const listed = compendium.for().conditions();
+  assert.deepEqual(names(listed), ["Tangled", "Dazed"], "each name once, and the 2024-only Brittle is dropped");
+  assert.equal(listed[0].source, "PHB", "a name printed in both editions keeps its 2014 record");
+  assert.deepEqual(names(compendium.for(["XGE"]).conditions()), ["Tangled", "Dazed"], "conditions are never scoped by books");
+});
+
 test("integrate and revertToSrd move the process default that currentCompendium reads", () => {
   try {
     integrate(bundle({ spells: [spell("Toll the Dead", "XGE")] }));

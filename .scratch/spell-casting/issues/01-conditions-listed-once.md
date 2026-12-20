@@ -1,6 +1,7 @@
 # 01: Conditions are listed once
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 5f59ef0f, red-green at scraper and listing, check:all 330 pass and check:live 143 pass in the ticket worktree; the 2024 source list is defined in both places
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -14,7 +15,7 @@ After an in-app catalog sync every condition shows twice, because the mirror hol
 
 ## Acceptance Criteria
 
-- [ ] AC-3: the scraper drops 2024 records, including 2024-only ones such as Bloodied; a catalog holding both copies lists each name once, as the 2014 record.
+- [x] AC-3: the scraper drops 2024 records, including 2024-only ones such as Bloodied; a catalog holding both copies lists each name once, as the 2014 record.
 
 ## Verification
 
