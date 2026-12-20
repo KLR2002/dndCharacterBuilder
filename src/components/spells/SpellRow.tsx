@@ -59,7 +59,9 @@ export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
       )}
 
       {/* Spell Name & Info (opens detail modal) */}
-      <TouchableOpacity onPress={() => actions.onShowSpell(row.details)} style={{ flex: 1, paddingVertical: 4 }}>
+      <TouchableOpacity
+        onPress={() => actions.onShowSpell(row.details)}
+        style={{ flexGrow: 1, flexShrink: 1, flexBasis: 160, paddingVertical: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <Text style={[styles.spellTitle, { color: theme.text }]}>{row.name}</Text>
           {row.badges.map((badge) => (
@@ -102,7 +104,14 @@ export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
           accessibilityRole="button"
           accessibilityLabel={`Remove ${row.name}`}
           onPress={() => actions.onForget(row)}
-          style={{ padding: 6, minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" }}>
+          style={{
+            padding: 6,
+            minWidth: 48,
+            minHeight: 48,
+            alignItems: "center",
+            justifyContent: "center",
+            marginLeft: "auto",
+          }}>
           <Ionicons name="trash-outline" size={16} color={theme.textMuted} />
         </TouchableOpacity>
       )}
