@@ -190,6 +190,30 @@ test("an attack publishes the d20 with a damage follow-up, and a natural 20 doub
   assert.equal(damage.roll.modifier, 3);
 });
 
+test("a natural 20 doubles only the first damage pool, and the later damage pools roll normally", () => {
+  const entries: RollLogEntryInput[] = [];
+  const counter = { runs: 0 };
+  const arrow: CastRollSpell = {
+    level: 2,
+    spellAttack: ["R"],
+    description: "",
+    rolls: [
+      { kind: "damage", dice: "4d4", type: "acid" },
+      { kind: "damage", dice: "2d4", type: "acid" },
+    ],
+  };
+  castSpellRolls(arrow, 2, owner, { name: "Ember Arrow" }, recordingSeam(entries, counter, fixedFaces([20])), fixedFaces([20]));
+  entries[0].followUp?.onPress();
+
+  assert.deepEqual(
+    entries.slice(1).map((e) => [e.source, e.critical, e.roll.dice.length]),
+    [
+      ["Ember Arrow · acid damage", true, 8],
+      ["Ember Arrow · acid damage", false, 2],
+    ],
+  );
+});
+
 test("a non-critical attack offers Roll damage, and a flat healing or temporary HP roll is published at once", () => {
   const entries: RollLogEntryInput[] = [];
   const counter = { runs: 0 };
