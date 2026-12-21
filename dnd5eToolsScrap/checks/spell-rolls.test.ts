@@ -255,6 +255,40 @@ test("a reviewed override names the one roll a spell makes, whatever the extract
   assert.deepStrictEqual(rolls, [{ kind: "damage", dice: "1d8", type: "necrotic", cantrip: { 1: "1d8", 5: "2d8", 11: "3d8", 17: "4d8" } }]);
 });
 
+// The 2024 (XPHB) copies of the reviewed spells, each read from an invented sentence with two dice tags, so the
+// extractor would give two pools. The expected Rolls are literal: the reviewed ones for each spell.
+const XPHB_ROLLS: [name: string, expected: unknown][] = [
+  ["Call Lightning", [{ kind: "damage", dice: "3d10", type: "lightning", perSlot: { dice: "1d10", every: 1 } }]],
+  ["Delayed Blast Fireball", [{ kind: "damage", dice: "12d6", type: "fire", perSlot: { dice: "1d6", every: 1 } }]],
+  ["Storm of Vengeance", [{ kind: "damage", dice: "2d6", type: "thunder" }]],
+  ["Toll the Dead", [{ kind: "damage", dice: "1d8", type: "necrotic", cantrip: { 1: "1d8", 5: "2d8", 11: "3d8", 17: "4d8" } }]],
+  ["Spirit Guardians", undefined],
+  ["Fire Shield", undefined],
+  ["Prismatic Spray", undefined],
+  ["Prismatic Wall", undefined],
+  ["Forbiddance", undefined],
+  ["Glyph of Warding", undefined],
+  ["Alter Self", undefined],
+  ["Dimension Door", undefined],
+  ["Meld into Stone", undefined],
+  ["Teleport", undefined],
+  ["Contact Other Plane", undefined],
+  ["Mordenkainen's Faithful Hound", undefined],
+  ["Wish", undefined],
+  ["Geas", undefined],
+];
+
+test("the 2024 copy of each reviewed spell gives the Rolls its 2014 copy gives", () => {
+  for (const [name, expected] of XPHB_ROLLS) {
+    const raw = {
+      name,
+      source: "XPHB",
+      entries: ["Sample sentence with {@damage 2d6} and {@damage 1d6} in it."],
+    };
+    assert.deepStrictEqual(spellRollsOf(raw), expected, name);
+  }
+});
+
 test("scrapeSpells gives each spell its rolls, and a spell without dice carries no rolls field", async () => {
   const client = {
     fetchJson: async (endpoint: string) => {
