@@ -14,7 +14,7 @@ import {
   superiorityDieLabel,
 } from "./combatDice.ts";
 import { getChosenManeuvers } from "./ruleChoices.ts";
-import { describeCastDamage, makesSpellAttack } from "./spellCast.ts";
+import { castRollAlternatives, describeCastDamage, makesSpellAttack } from "./spellCast.ts";
 import type { CastableSpell } from "./spellPage.ts";
 import { currentCompendium, type Compendium } from "../services/compendium.ts";
 
@@ -37,6 +37,8 @@ export interface TacticalSpellAttack {
   range: string;
   desc: string;
   kiCost?: number;
+  /** The damage is one of alternative dice the cast chooses between, so the badge shows it without rolling. */
+  damageChoice?: boolean;
   /** The spell's cast offer and Rolls, from the same castable the Spells tab casts. Absent when no castable matches. */
   castable?: CastableSpell;
 }
@@ -238,8 +240,10 @@ export function getTacticalActionLedger(
     if (sp && isDamagingOrCombat) {
       const castable = castableFor(castables, norm, k.ownerKey);
       let damage = sp.level === 0 ? "Cantrip scaling" : k.kiCost ? `${k.kiCost} Ki` : "Spell attack";
+      let damageChoice = false;
       if (castable?.details?.rolls?.length && !k.kiCost) {
         damage = describeCastDamage(castable.details, castable.castLevel, castable.castOwner);
+        damageChoice = castRollAlternatives(castable.details, castable.castLevel, castable.castOwner).length > 0;
       }
       if (norm === "eldritch blast") {
         damage = getEldritchBlastDamage(character);
@@ -253,6 +257,7 @@ export function getTacticalActionLedger(
         range: sp.range || "60 ft",
         desc: sp.description || "",
         kiCost: k.kiCost,
+        damageChoice,
         castable,
       });
     }

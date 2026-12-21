@@ -5,6 +5,7 @@ import { useRollLog } from "../../context/RollLogContext";
 import type { D20Mode } from "../../rules/dice";
 import type { CastSlot } from "../../rules/spellCast";
 import {
+  castRowAlternatives,
   castRowCharacter,
   castRowLine,
   castRowReplaceQuestion,
@@ -24,6 +25,8 @@ interface CastRequest {
   option: CastSlot | null;
   mode: D20Mode | undefined;
   showSave: boolean;
+  /** The alternative Rolls the player chose on the cast sheet; the spell's first when unset. */
+  alternative?: number;
 }
 
 export interface CastFlow {
@@ -52,7 +55,12 @@ export function useCastFlow(): CastFlow {
     castRowRolls(
       cast.row,
       cast.option?.level ?? cast.row.castLevel,
-      { characterName: currentCharacter.name, save: cast.showSave ? (cast.row.cast?.save ?? null) : null, mode: cast.mode },
+      {
+        characterName: currentCharacter.name,
+        save: cast.showSave ? (cast.row.cast?.save ?? null) : null,
+        mode: cast.mode,
+        alternative: cast.alternative,
+      },
       rollAndPublish,
     );
   };
@@ -74,7 +82,8 @@ export function useCastFlow(): CastFlow {
 
   const castRow = (row: CastableSpell, mode?: D20Mode) => {
     if (!currentCharacter || !row.cast || row.cast.state === "blocked") return;
-    if (row.cast.state === "spend" && row.cast.options.length > 1) {
+    const slotChoice = row.cast.state === "spend" && row.cast.options.length > 1;
+    if (slotChoice || castRowAlternatives(row, row.castLevel).length > 0) {
       setCastSheetRow(row);
       return;
     }
@@ -84,21 +93,23 @@ export function useCastFlow(): CastFlow {
     requestCast({ row, option: row.cast.state === "spend" ? row.cast.options[0] : null, mode, showSave: true });
   };
 
-  const castFromSheet = (option: CastSlot, mode?: D20Mode) => {
+  const castFromSheet = (option: CastSlot | null, mode?: D20Mode, alternative?: number) => {
     if (!castSheetRow) return;
-    requestCast({ row: castSheetRow, option, mode, showSave: false });
+    requestCast({ row: castSheetRow, option, mode, showSave: false, alternative });
     setCastSheetRow(null);
   };
 
   const dialogs = (
     <>
-      {castSheetRow?.cast?.state === "spend" && (
+      {castSheetRow?.cast && castSheetRow.cast.state !== "blocked" && (
         <CastSheet
           key={`${castSheetRow.name}__${castSheetRow.source}__${castSheetRow.ownerKey}`}
           spellName={castSheetRow.name}
-          options={castSheetRow.cast.options}
+          options={castSheetRow.cast.state === "spend" ? castSheetRow.cast.options : []}
+          castLevel={castSheetRow.castLevel}
+          alternativesAt={(level) => castRowAlternatives(castSheetRow, level)}
           save={castSheetRow.cast.save}
-          rollsFor={(option) => castRowLine(castSheetRow, option.level)}
+          rollsFor={(level) => castRowLine(castSheetRow, level)}
           holdable={castSheetRow.castAttack}
           onCast={castFromSheet}
           onClose={() => setCastSheetRow(null)}

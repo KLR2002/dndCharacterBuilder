@@ -5,11 +5,12 @@ import { hitPointPatch, type HitPointAction, type HitPointTarget } from "../src/
 import { isConcentrating, startConcentration } from "../src/rules/concentration.ts";
 import {
   concentrationSaveRequest,
+  concentrationSaveRollEntry,
   keepConcentrationPatch,
   resolveConcentrationSave,
   rollConcentrationSave,
 } from "../src/rules/concentrationSave.ts";
-import type { RandomSource } from "../src/rules/dice.ts";
+import type { RandomSource, Roll } from "../src/rules/dice.ts";
 import type { RollAndPublish } from "../src/rules/actionRolls.ts";
 import type { RollLogEntryInput } from "../src/rules/rollLog.ts";
 import { makeChar } from "./testUtils.ts";
@@ -102,15 +103,46 @@ test("no request when a Wild Shape target has no form to take the damage", () =>
   assert.equal(requestFor(concentrating(), { kind: "damage", amount: 12 }, "wildShape"), null);
 });
 
+const held = startConcentration({ name: "Bless" });
+
 test("the save rolls the Constitution bonus through the roll seam, in the chosen mode", () => {
   const entries: RollLogEntryInput[] = [];
-  const roll = rollConcentrationSave(3, "advantage", recordingSeam(entries, fixedFaces([5, 15])), "Nell");
+  const roll = rollConcentrationSave(
+    { constitutionBonus: 3, mode: "advantage", dc: 10, held, characterName: "Nell", onKeep: () => {} },
+    recordingSeam(entries, fixedFaces([5, 15])),
+  );
   assert.equal(roll.total, 18);
   assert.equal(entries.length, 1);
   assert.equal(entries[0].d20Mode, "advantage");
-  assert.equal(entries[0].source, "Concentration Save");
   assert.equal(entries[0].characterName, "Nell");
   assert.equal(entries[0].roll.total, 18);
+});
+
+test("a passed save's card reads the DC and offers no follow-up", () => {
+  const entry = concentrationSaveRollEntry({ roll: { total: 13 } as Roll, dc: 13, mode: "none", held, onKeep: () => {} });
+  assert.equal(entry.source, "Concentration Save · DC 13");
+  assert.equal(entry.followUp, undefined);
+});
+
+test("a failed save's card says concentration ends and offers Keep", () => {
+  const entry = concentrationSaveRollEntry({ roll: { total: 12 } as Roll, dc: 13, mode: "none", held, onKeep: () => {} });
+  assert.equal(entry.source, "Concentration Save · DC 13 · Concentration ends");
+  assert.equal(entry.followUp?.label, "Keep concentration");
+  assert.equal(entry.followUp?.rolls, false);
+});
+
+test("Keep on a failed save's card calls back with the patch that restores the held spell", () => {
+  const patches: Partial<Character>[] = [];
+  const entry = concentrationSaveRollEntry({
+    roll: { total: 12 } as Roll,
+    dc: 13,
+    mode: "none",
+    held,
+    onKeep: (patch) => patches.push(patch),
+  });
+  entry.followUp?.onPress();
+  assert.deepEqual(patches, [keepConcentrationPatch(held)]);
+  assert.deepEqual(patches[0].concentration, { name: "Bless" });
 });
 
 test("a total at or above the DC keeps concentration with no patch", () => {
@@ -119,7 +151,6 @@ test("a total at or above the DC keeps concentration with no patch", () => {
 });
 
 test("a total below the DC ends concentration, and Keep restores the held spell", () => {
-  const held = startConcentration({ name: "Bless" });
   const lost = resolveConcentrationSave({ total: 12 }, 13);
   assert.equal(lost.kept, false);
   const after = { ...concentrating(), ...lost.patch };
@@ -135,7 +166,10 @@ test("a Keep on a held spell with no name restores it without one", () => {
 
 test("disadvantage keeps the lower die", () => {
   const entries: RollLogEntryInput[] = [];
-  const roll = rollConcentrationSave(0, "disadvantage", recordingSeam(entries, fixedFaces([4, 17])));
+  const roll = rollConcentrationSave(
+    { constitutionBonus: 0, mode: "disadvantage", dc: 10, held, onKeep: () => {} },
+    recordingSeam(entries, fixedFaces([4, 17])),
+  );
   assert.equal(roll.total, 4);
   assert.equal(entries[0].d20Mode, "disadvantage");
 });

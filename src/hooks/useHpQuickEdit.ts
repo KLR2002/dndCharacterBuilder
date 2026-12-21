@@ -36,7 +36,8 @@ export function useHpQuickEdit(character: Character | null | undefined, maxHp: n
 
   const onAction = (action: HpAction) => {
     if (!character) return;
-    applyHitPoints(character, action, maxHp, target);
+    // A hit that asks for a Concentration Save closes the box: the save prompt takes over.
+    if (applyHitPoints(character, action, maxHp, target)) close();
   };
 
   return {

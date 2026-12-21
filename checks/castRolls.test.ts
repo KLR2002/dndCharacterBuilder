@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { castSpellRolls, describeCastRolls, planCastRolls, type CastRollOwner, type CastRollSpell } from "../src/rules/spellCast.ts";
+import {
+  castRollAlternatives,
+  castSpellRolls,
+  describeCastRolls,
+  planCastRolls,
+  type CastRollOwner,
+  type CastRollSpell,
+} from "../src/rules/spellCast.ts";
 import type { RollAndPublish } from "../src/rules/actionRolls.ts";
 import type { RollLogEntryInput } from "../src/rules/rollLog.ts";
 import type { RandomSource } from "../src/rules/dice.ts";
@@ -260,4 +267,55 @@ test("Agonizing Blast adds the modifier to a beam that does not carry it in its 
   const beam: CastRollSpell = { level: 0, spellAttack: ["R"], description: "", rolls: [{ kind: "damage", dice: "1d10", type: "force" }] };
   assert.deepEqual(poolsAt(beam, 0), ["1d10"]);
   assert.deepEqual(poolsAt(beam, 0, { ...owner, agonizingBlast: true }), ["1d10 + 3"]);
+});
+
+// Invented names and labels. Two Rolls share a `choice`, so a cast rolls one of them.
+const sampleToll: CastRollSpell = {
+  level: 0,
+  description: "",
+  rolls: [
+    { kind: "damage", dice: "1d8", type: "necrotic", cantrip: { 1: "1d8", 5: "2d8", 11: "3d8", 17: "4d8" }, choice: "Unhurt target" },
+    { kind: "damage", dice: "1d12", type: "necrotic", cantrip: { 1: "1d12", 5: "2d12", 11: "3d12", 17: "4d12" }, choice: "Hurt target" },
+  ],
+};
+
+test("a cast with alternatives rolls only the chosen one, and the first when none is named", () => {
+  assert.deepEqual(poolsAt(sampleToll, 0, { ...owner, characterLevel: 1 }), ["1d8"]);
+  assert.deepEqual(planCastRolls(sampleToll, 0, { ...owner, characterLevel: 1 }, 1).pools.map((p) => p.pool), ["1d12"]);
+});
+
+test("the chosen alternative's cantrip dice follow the character level: tiers at 1, 5, 11 and 17", () => {
+  const cases: [number, string, string][] = [
+    [1, "1d8", "1d12"],
+    [5, "2d8", "2d12"],
+    [11, "3d8", "3d12"],
+    [17, "4d8", "4d12"],
+  ];
+  for (const [characterLevel, unhurt, hurt] of cases) {
+    const o = { ...owner, characterLevel };
+    assert.deepEqual(poolsAt(sampleToll, 0, o), [unhurt], `unhurt at ${characterLevel}`);
+    assert.deepEqual(planCastRolls(sampleToll, 0, o, 1).pools.map((p) => p.pool), [hurt], `hurt at ${characterLevel}`);
+  }
+});
+
+test("a chosen alternative's roll names its label in the source of the roll", () => {
+  const entries: RollLogEntryInput[] = [];
+  castSpellRolls(sampleToll, 0, { ...owner, characterLevel: 1 }, { name: "Sample Toll", alternative: 1 }, recordingSeam(entries, { runs: 0 }), fixedFaces([3]));
+  assert.deepEqual(
+    entries.map((e) => e.source),
+    ["Sample Toll · necrotic damage · Hurt target"],
+  );
+  assert.equal(entries[0].roll.dice.length, 1);
+});
+
+test("castRollAlternatives lists each alternative's label and dice at the character's level", () => {
+  assert.deepEqual(castRollAlternatives(sampleToll, 0, { ...owner, characterLevel: 11 }), [
+    { index: 0, label: "Unhurt target", text: "3d8 necrotic" },
+    { index: 1, label: "Hurt target", text: "3d12 necrotic" },
+  ]);
+});
+
+test("the roll preview lists the alternatives joined with 'or', sharing the type word", () => {
+  assert.equal(describeCastRolls(sampleToll, 0, { ...owner, characterLevel: 1 }), "1d8 or 1d12 necrotic");
+  assert.equal(describeCastRolls(sampleToll, 0, { ...owner, characterLevel: 5 }), "2d8 or 2d12 necrotic");
 });

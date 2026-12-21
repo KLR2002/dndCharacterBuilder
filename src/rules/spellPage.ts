@@ -21,12 +21,14 @@ import {
   arcanumOffer,
   atWillOffer,
   castOffer,
+  castRollAlternatives,
   innateOffer,
   castSpellRolls,
   describeCastRolls,
   makesSpellAttack,
   wildShapeCastBlock,
   type CastOffer,
+  type CastRollAlternative,
   type CastRollOptions,
   type CastRollOwner,
   type CastSlot,
@@ -130,6 +132,11 @@ export function spellCastables(character: Character, catalogs: CharacterCatalogs
 /** The line a cast sheet shows for a row at a cast level, e.g. "+6 to hit · 5d6 fire"; empty when it rolls nothing. */
 export function castRowLine(row: CastableSpell, castLevel: number): string {
   return row.details ? describeCastRolls(row.details, castLevel, row.castOwner) : "";
+}
+
+/** The alternative Rolls a cast of the row chooses between, at `castLevel`; empty when the spell has none. */
+export function castRowAlternatives(row: CastableSpell, castLevel: number): CastRollAlternative[] {
+  return row.details ? castRollAlternatives(row.details, castLevel, row.castOwner) : [];
 }
 
 /** The character after a cast: the cost spent, and any concentration the spell starts at the level it is cast at. */
@@ -654,10 +661,7 @@ function preparedCounter(
   if (profile.preparedLimit === undefined) return null;
   const count = countPrepared(character, profile, compendium);
   const limit = profile.preparedLimit;
-  const text =
-    alwaysPrepared > 0
-      ? `${count} / ${limit} prepared (+ ${alwaysPrepared} always prepared)`
-      : `${count} / ${limit} Prepared`;
+  const text = alwaysPrepared > 0 ? `${count} / ${limit} prepared` : `${count} / ${limit} Prepared`;
   return { count, limit, alwaysPrepared, overLimit: count > limit, text };
 }
 
@@ -884,7 +888,7 @@ function buildRow(
           )
         : castOffer(
             ledger,
-            { level, savingThrows: entry.details?.savingThrows },
+            { level, savingThrows: entry.details?.savingThrows, higherLevels: entry.details?.higherLevels },
             profile,
             wildShapeCastBlock(character, {
               druidSpell: druid !== null && entry.ownerKey === druid.ownerKey,

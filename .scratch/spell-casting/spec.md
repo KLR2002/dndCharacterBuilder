@@ -70,7 +70,7 @@ Each "yes" accepted the recommendation under the question.
 ### AC-4a: What a class spell can spend
 **Given** a castable leveled class spell
 **When** its cast offer is asked for
-**Then** it lists each level at or above the spell's level with a free slot (spell or pact), lowest first as the default.
+**Then** it lists each level at or above the spell's level with a free slot (spell or pact), lowest first as the default. A spell with no "At Higher Levels" text lists only the first of those, so Cast spends that slot at once (changed after device testing: Identify opened a sheet with 1st, 2nd and 3rd).
 **Given** a cantrip, **Then** it costs nothing.
 
 ### AC-4b: Spells that cost no slot

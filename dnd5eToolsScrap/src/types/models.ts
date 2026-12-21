@@ -325,6 +325,11 @@ export interface SpellRoll {
   cantrip?: Record<number, string>;
   /** The text adds the spellcasting ability modifier. */
   addModifier?: boolean;
+  /**
+   * Rolls of one spell that carry a `choice` are alternatives: the cast rolls exactly one of them. The label says
+   * when each applies, e.g. "Target missing HP".
+   */
+  choice?: string;
 }
 
 export interface BeastActionModel {

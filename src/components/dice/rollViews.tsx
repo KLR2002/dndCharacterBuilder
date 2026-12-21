@@ -68,7 +68,7 @@ export function RollResultView({ entry, accentId }: { entry: RollLogEntry; accen
   const { roll } = entry;
   return (
     <View style={styles.resultWrap}>
-      <Text testID="result-source" style={[styles.resultSource, { color: theme.textSecondary }]} numberOfLines={1}>
+      <Text testID="result-source" style={[styles.resultSource, { color: theme.textSecondary }]} numberOfLines={2}>
         {entryHeading(entry)}
       </Text>
       <View style={styles.facesRow}>
@@ -105,7 +105,7 @@ export function RollLogRow({ entry, accentId }: { entry: RollLogEntry; accentId?
     <View style={[styles.logRow, { borderBottomColor: theme.border }]}>
       <View style={styles.logHead}>
         {accentId ? <View testID="log-entry-dot" style={[styles.logDot, { backgroundColor: ACCENT_PALETTES[accentId].primary }]} /> : null}
-        <Text testID="log-entry-heading" style={[styles.logSource, { color: theme.text }]} numberOfLines={1}>
+        <Text testID="log-entry-heading" style={[styles.logSource, { color: theme.text }]} numberOfLines={2}>
           {entryHeading(entry)}
         </Text>
         <Text style={[styles.logTime, { color: theme.textMuted }]}>{formatRollTime(entry.time)}</Text>
