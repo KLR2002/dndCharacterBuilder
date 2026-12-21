@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useCharacters } from "../../context/CharacterContext";
 import { useRollLog } from "../../context/RollLogContext";
@@ -14,6 +14,9 @@ import {
 import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { CastSheet } from "../spells/CastSheet";
+
+/** Two direct casts closer together than this are one double tap. */
+const DOUBLE_TAP_MS = 300;
 
 /** A cast the player has asked for: the spell, the cost it spends (null for a free cast) and the held d20 mode. */
 interface CastRequest {
@@ -39,8 +42,9 @@ export function useCastFlow(): CastFlow {
   const { rollAndPublish } = useRollLog();
   const [castSheetRow, setCastSheetRow] = useState<CastableSpell | null>(null);
   const [pendingCast, setPendingCast] = useState<(CastRequest & { question: string }) | null>(null);
+  // A second tap of a double tap arrives before the character it would spend from has re-rendered.
+  const lastCastAt = useRef(-Infinity);
 
-  // A cast spends its slot, starts any concentration, and makes its Rolls. A free cantrip spends nothing and only rolls.
   const performCast = (cast: CastRequest) => {
     if (!currentCharacter) return;
     const next = castRowCharacter(currentCharacter, cast.option, cast.row);
@@ -53,7 +57,6 @@ export function useCastFlow(): CastFlow {
     );
   };
 
-  // A cast that would replace a held concentration waits for the player's answer; the mode travels with it.
   const requestCast = (cast: CastRequest) => {
     if (!currentCharacter) return;
     const question = castRowReplaceQuestion(currentCharacter, cast.row);
@@ -69,13 +72,15 @@ export function useCastFlow(): CastFlow {
     setPendingCast(null);
   };
 
-  // One slot level to choose is a sheet; a single option casts at once, and a held Cast passes its mode.
   const castRow = (row: CastableSpell, mode?: D20Mode) => {
     if (!currentCharacter || !row.cast || row.cast.state === "blocked") return;
     if (row.cast.state === "spend" && row.cast.options.length > 1) {
       setCastSheetRow(row);
       return;
     }
+    const now = Date.now();
+    if (now - lastCastAt.current < DOUBLE_TAP_MS) return;
+    lastCastAt.current = now;
     requestCast({ row, option: row.cast.state === "spend" ? row.cast.options[0] : null, mode, showSave: true });
   };
 
@@ -106,8 +111,8 @@ export function useCastFlow(): CastFlow {
         title={pendingCast?.question ?? ""}
         footer={
           <View style={styles.modalFooter}>
-            <Button title="Cancel" variant="secondary" onPress={() => setPendingCast(null)} />
-            <Button title="Cast" variant="primary" onPress={confirmReplaceConcentration} />
+            <Button title="Cancel" variant="secondary" size="lg" onPress={() => setPendingCast(null)} />
+            <Button title="Cast" variant="primary" size="lg" onPress={confirmReplaceConcentration} />
           </View>
         }
       />
