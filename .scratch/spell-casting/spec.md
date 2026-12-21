@@ -1,6 +1,6 @@
 # Spec: Cast and Concentration
 
-**Status:** implemented; in review (12 tickets in `issues/`)
+**Status:** done (12 tickets in `issues/`)
 
 Decided with the user on 2026-12-20, in a grilling session. Base: `origin/master` at `60e6f443`. Branch: `feat/spell-casting`.
 
