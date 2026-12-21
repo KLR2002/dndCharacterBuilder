@@ -41,8 +41,7 @@ function importViolations(source: string): string[] {
     if (module === "spellPage") continue;
     if (module === "spellCast") {
       for (const spec of specifiers) {
-        if (spec.startsWith("type ")) continue;
-        if (spec !== "applyCast") violations.push(`imports ${spec} from ${path}`);
+        if (!spec.startsWith("type ")) violations.push(`imports ${spec} from ${path}`);
       }
       continue;
     }
