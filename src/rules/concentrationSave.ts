@@ -42,7 +42,7 @@ export function rollConcentrationSave(
   rollAndPublish((seamRandom) => {
     const roll = rollD20(constitutionBonus, mode, random ?? seamRandom);
     made = roll;
-    return { roll, source: "Concentration save", characterName, d20Mode: mode };
+    return { roll, source: "Concentration Save", characterName, d20Mode: mode };
   });
   if (made === null) throw new Error("The roll seam did not make the Roll");
   return made;

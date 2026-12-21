@@ -108,6 +108,7 @@ test("the save rolls the Constitution bonus through the roll seam, in the chosen
   assert.equal(roll.total, 18);
   assert.equal(entries.length, 1);
   assert.equal(entries[0].d20Mode, "advantage");
+  assert.equal(entries[0].source, "Concentration Save");
   assert.equal(entries[0].characterName, "Nell");
   assert.equal(entries[0].roll.total, 18);
 });
