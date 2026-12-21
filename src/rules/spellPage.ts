@@ -654,10 +654,7 @@ function preparedCounter(
   if (profile.preparedLimit === undefined) return null;
   const count = countPrepared(character, profile, compendium);
   const limit = profile.preparedLimit;
-  const text =
-    alwaysPrepared > 0
-      ? `${count} / ${limit} prepared (+ ${alwaysPrepared} always prepared)`
-      : `${count} / ${limit} Prepared`;
+  const text = alwaysPrepared > 0 ? `${count} / ${limit} prepared` : `${count} / ${limit} Prepared`;
   return { count, limit, alwaysPrepared, overLimit: count > limit, text };
 }
 

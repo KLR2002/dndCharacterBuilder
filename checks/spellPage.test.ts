@@ -63,7 +63,7 @@ test("the prepared counter reads the always-prepared count and the owner's limit
   const cleric = spellPage(cleric3Wizard3, catalogs);
   assert.equal(cleric.prepared?.count, 0);
   assert.equal(cleric.prepared?.alwaysPrepared, 4);
-  assert.match(cleric.prepared?.text ?? "", /^0 \/ \d+ prepared \(\+ 4 always prepared\)$/);
+  assert.match(cleric.prepared?.text ?? "", /^0 \/ \d+ prepared$/);
 
   const plain = makeChar({
     baseAbilityScores: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10 },
