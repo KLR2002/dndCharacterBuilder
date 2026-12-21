@@ -326,7 +326,7 @@ export interface CastRollOptions {
 
 /**
  * Publishes a cast's Rolls through the Roll Log seam as one batch. An attack publishes its d20 with a damage
- * follow-up that rolls every damage pool (doubled after a natural 20); the other pools are rolled at once.
+ * follow-up that rolls every damage pool (the first one doubled after a natural 20); the other pools are rolled at once.
  * Rolls spend nothing and change no HP: the caller spends the slot.
  */
 export function castSpellRolls(
@@ -344,13 +344,18 @@ export function castSpellRolls(
     const word = pool.kind === "damage" ? [pool.type, "damage"].filter(Boolean).join(" ") : KIND_WORD[pool.kind];
     return `${options.name} · ${word}${saveText}`;
   };
-  const rollPools = (pools: CastRollPool[], seamRandom: RandomSource, critical: boolean): RollLogEntryInput[] =>
-    pools.map((pool) => ({
-      roll: rollDamage(pool.pool, { critical }, random ?? seamRandom),
-      source: sourceOf(pool),
-      characterName: options.characterName,
-      critical,
-    }));
+  // A natural 20 doubles the first pool only: a later pool of the same spell (Acid Arrow's delayed damage, the
+  // explosion of Ice Knife) is a separate effect and rolls normally.
+  const rollPools = (pools: CastRollPool[], seamRandom: RandomSource, doubleFirst: boolean): RollLogEntryInput[] =>
+    pools.map((pool, index) => {
+      const critical = doubleFirst && index === 0;
+      return {
+        roll: rollDamage(pool.pool, { critical }, random ?? seamRandom),
+        source: sourceOf(pool),
+        characterName: options.characterName,
+        critical,
+      };
+    });
 
   if (!plan.attack) {
     if (plan.pools.length === 0) return;

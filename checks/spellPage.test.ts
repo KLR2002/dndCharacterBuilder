@@ -4,6 +4,7 @@ import { ALL_BOOKS } from "../src/constants/books.ts";
 import { addSpellsOffer, castRowCharacter, spellDetailText, spellPage, type SpellPageRow } from "../src/rules/spellPage.ts";
 import { getEldritchBlastDamage } from "../src/rules/attacks.ts";
 import { swapSubclassSpell } from "../src/rules/characterSpells.ts";
+import { planCastRolls } from "../src/rules/spellCast.ts";
 import { integratedTestCompendium, makeChar } from "./testUtils.ts";
 import type { Character } from "../src/types/character.ts";
 
@@ -530,6 +531,22 @@ test("Wild Shape blocks an at-will invocation with the Wild Shape reason", () =>
   assert.equal(row.cast?.state, "blocked");
   assert.equal(row.cast?.state === "blocked" ? row.cast.reason : "", WILD_SHAPE);
   assert.equal(page.atWillCards[0].castable?.cast?.state, "blocked");
+});
+
+test("Agonizing Blast adds the Charisma modifier to the Eldritch Blast cast from the Spell Page, and no other Warlock's", () => {
+  const castPools = (invocations: string[]): string[] => {
+    const row = rowNamed(spellPage(eldritchWarlock(16, invocations), catalogs), "Eldritch Blast");
+    assert.ok(row.details, "Eldritch Blast has its catalog record");
+    return planCastRolls(row.details, row.castLevel, row.castOwner).pools.map((pool) => pool.pool);
+  };
+  assert.deepEqual(castPools(["Agonizing Blast"]), ["1d10 + 3"]);
+  assert.deepEqual(castPools([]), ["1d10"]);
+});
+
+test("an always-prepared domain spell row carries a cast offer that spends a slot", () => {
+  const bless = rowNamed(spellPage(cleric3Wizard3, catalogs), "Bless");
+  assert.equal(bless.cast?.state, "spend");
+  assert.equal(bless.castLevel, 1);
 });
 
 test("casting an at-will Hold Monster spends nothing and starts its concentration at level 5", () => {
