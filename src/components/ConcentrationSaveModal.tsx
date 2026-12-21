@@ -10,19 +10,16 @@ export interface ConcentrationSaveRequest {
   /** The concentrated spell, as concentrationLabel names it, e.g. "Concentration (Bless)". */
   label: string;
   dc: number;
-  /** The total of a failed save; null until the player rolls. */
-  lostTotal: number | null;
 }
 
 interface ConcentrationSaveModalProps {
   request: ConcentrationSaveRequest;
   onRoll: (mode: D20Mode) => void;
-  onKeep: () => void;
   onClose: () => void;
 }
 
 /** The owner mounts it only while a save is asked for. */
-export const ConcentrationSaveModal: React.FC<ConcentrationSaveModalProps> = ({ request, onRoll, onKeep, onClose }) => {
+export const ConcentrationSaveModal: React.FC<ConcentrationSaveModalProps> = ({ request, onRoll, onClose }) => {
   const { theme } = useAppTheme();
   const [modeOpen, setModeOpen] = useState(false);
 
@@ -31,23 +28,14 @@ export const ConcentrationSaveModal: React.FC<ConcentrationSaveModalProps> = ({ 
       <Modal visible onClose={onClose} title="Concentration Save" subtitle={`DC ${request.dc} Constitution save`}>
         <View style={styles.body}>
           <Text style={[styles.label, { color: theme.text }]}>{request.label}</Text>
-          {request.lostTotal === null ? (
-            <Button
-              title="Roll"
-              size="lg"
-              onPress={() => onRoll("none")}
-              onLongPress={() => setModeOpen(true)}
-              delayLongPress={350}
-              style={styles.wide}
-            />
-          ) : (
-            <>
-              <Text style={[styles.result, { color: theme.danger }]}>
-                {request.lostTotal} against DC {request.dc}: concentration ends
-              </Text>
-              <Button title="Keep" variant="secondary" size="lg" onPress={onKeep} style={styles.wide} />
-            </>
-          )}
+          <Button
+            title="Roll"
+            size="lg"
+            onPress={() => onRoll("none")}
+            onLongPress={() => setModeOpen(true)}
+            delayLongPress={350}
+            style={styles.wide}
+          />
         </View>
       </Modal>
       <RollModeSheet
@@ -70,10 +58,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     fontWeight: "700",
-  },
-  result: {
-    fontSize: 14,
-    fontWeight: "600",
   },
   wide: {
     width: "100%",
