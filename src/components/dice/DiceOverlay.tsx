@@ -124,7 +124,7 @@ function ResultCard({
                   title={entry.followUp.label}
                   variant="secondary"
                   size="md"
-                  icon="dice-outline"
+                  icon={entry.followUp.rolls === false ? undefined : "dice-outline"}
                   onPress={entry.followUp.onPress}
                   style={{ width: "100%", marginTop: 4 }}
                 />

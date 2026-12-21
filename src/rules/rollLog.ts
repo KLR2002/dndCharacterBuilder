@@ -37,6 +37,8 @@ export interface RollBatchPosition {
 export interface RollFollowUp {
   label: string;
   onPress: () => void;
+  /** False when the follow-up rolls nothing, such as Keep; the button then shows no dice icon. Default true. */
+  rolls?: boolean;
 }
 
 /** What `makeRollLogEntry` needs: a completed Roll plus its source; the rest default. */
