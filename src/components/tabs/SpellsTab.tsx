@@ -38,6 +38,7 @@ import { Modal } from "../ui/Modal";
 import { DetailModal } from "../DetailModal";
 import { SpellLearnList } from "../spells/SpellLearnList";
 import { SpellLevelGroups } from "../spells/SpellLevelGroups";
+import { useCastFlow } from "./useCastFlow";
 import type { SpellRowActions } from "../spells/SpellRow";
 import { SpellResourceCards, type SpellResourceActions } from "../spells/SpellResourceCards";
 import { MetamagicModal } from "../spells/MetamagicModal";
@@ -80,6 +81,7 @@ export const SpellsTab: React.FC = () => {
   const [inscribeModalVisible, setInscribeModalVisible] = useState(false);
   const [inscribeSearchQuery, setInscribeSearchQuery] = useState("");
   const [inscribeLevelFilter, setInscribeLevelFilter] = useState<number | null>(null);
+  const { castRow, dialogs: castDialogs } = useCastFlow();
 
   const page = useMemo(() => {
     if (!currentCharacter) return null;
@@ -159,16 +161,18 @@ export const SpellsTab: React.FC = () => {
               profile={profile}
               onToggleUse={toggleInnateSpellUse}
               onShowSpell={showSpellDetail}
+              onCast={castRow}
             />
           ))}
           {lockedCards.map((card, index) => (
             <LockedSpellCard key={`locked_${index}`} card={card} onShowSpell={showSpellDetail} />
           ))}
-          <AtWillSpellCard cards={atWillInvocations} onShowSpell={showSpellDetail} />
+          <AtWillSpellCard cards={atWillInvocations} onShowSpell={showSpellDetail} onCast={castRow} />
           <Card style={[styles.emptyCard, { backgroundColor: theme.surface, borderColor: theme.border, marginTop: 16 }]}>
             <Ionicons name="sparkles-outline" size={32} color={theme.textMuted} style={{ marginBottom: 8 }} />
             <Text style={[styles.emptyTitle, { color: theme.text, fontSize: 16 }]}>No Class Spellcasting</Text>
           </Card>
+          {castDialogs}
           <DetailModal
             visible={detailModal.visible}
             title={detailModal.title}
@@ -273,6 +277,7 @@ export const SpellsTab: React.FC = () => {
     onSwap: openSwapModal,
     onReset: handleResetSpellSwap,
     onForget: removeSpellFromCharacter,
+    onCast: castRow,
   };
 
   const inscribeRitual = (spell: SpellData) => {
@@ -305,6 +310,7 @@ export const SpellsTab: React.FC = () => {
     onOpenMetamagic: () => setMetamagicModalVisible(true),
     onTogglePactSlot: (slotIndex) => togglePactSlot(slotIndex),
     onToggleSlot: (lvl, slotIndex) => toggleSlot(lvl, slotIndex),
+    onCast: castRow,
     onToggleArcanumCast: toggleMysticArcanumCast,
     onShowSpell: showSpellDetail,
     onShowDetail: showDetail,
@@ -407,6 +413,7 @@ export const SpellsTab: React.FC = () => {
           profile={profile}
           onToggleUse={toggleInnateSpellUse}
           onShowSpell={showSpellDetail}
+          onCast={castRow}
         />
       ))}
 
@@ -503,6 +510,8 @@ export const SpellsTab: React.FC = () => {
         onInscribe={inscribeRitual}
         onShowDetail={showDetail}
       />
+
+      {castDialogs}
 
       {/* Detail Modal */}
       <DetailModal

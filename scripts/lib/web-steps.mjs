@@ -39,7 +39,9 @@ export async function playStep(page, step) {
     return;
   }
   const locator = page[call.method](call.arg, call.options);
-  await (call.index === 0 ? locator.first() : locator.nth(call.index)).click();
+  const match = call.index === 0 ? locator.first() : locator.nth(call.index);
+  if (call.type !== undefined) await match.fill(call.type);
+  else await match.click();
 }
 
 // Plays a scenario's `open` steps in order.

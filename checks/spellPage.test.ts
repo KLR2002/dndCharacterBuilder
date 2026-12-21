@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ALL_BOOKS } from "../src/constants/books.ts";
-import { addSpellsOffer, spellDetailText, spellPage, type SpellPageRow } from "../src/rules/spellPage.ts";
+import { addSpellsOffer, castRowCharacter, spellDetailText, spellPage, type SpellPageRow } from "../src/rules/spellPage.ts";
 import { getEldritchBlastDamage } from "../src/rules/attacks.ts";
 import { swapSubclassSpell } from "../src/rules/characterSpells.ts";
+import { planCastRolls } from "../src/rules/spellCast.ts";
 import { integratedTestCompendium, makeChar } from "./testUtils.ts";
 import type { Character } from "../src/types/character.ts";
 
@@ -321,4 +322,238 @@ test("addSpellsOffer lists an Eldritch Knight's learnable spells with its known 
   assert.deepEqual(levels, [...levels].sort((a, b) => a - b), "sorted by level");
 
   assert.deepEqual(addSpellsOffer(knight, "no such owner", catalogs), { spells: [], restrictedSchools: [], knownNames: [] });
+});
+
+const wizardPrepared: Character = makeChar({
+  classes: [{ className: "Wizard", source: "PHB", level: 3 }],
+  knownSpells: [
+    { name: "Magic Missile", source: "PHB", className: "Wizard", ability: "int" },
+    { name: "Identify", source: "PHB", className: "Wizard", ability: "int" },
+    { name: "Mage Hand", source: "PHB", className: "Wizard", ability: "int" },
+  ],
+  preparedSpells: ["Magic Missile__PHB__Wizard__PHB"],
+});
+
+test("a prepared levelled row carries a cast offer, an unprepared one carries none, and a cantrip is free", () => {
+  const page = spellPage(wizardPrepared, catalogs);
+  assert.equal(rowNamed(page, "Magic Missile").cast?.state, "spend");
+  assert.equal(rowNamed(page, "Identify").cast, null);
+  assert.deepEqual(rowNamed(page, "Mage Hand").cast, { state: "free", save: null });
+});
+
+test("a prepared row whose slots are all spent reports the blocked reason on its row", () => {
+  const spent = makeChar({ ...wizardPrepared, usedSpellSlots: { 1: 4, 2: 2 } });
+  const page = spellPage(spent, catalogs);
+  assert.deepEqual(rowNamed(page, "Magic Missile").cast, {
+    state: "blocked",
+    reason: "No 1st-level or higher slots",
+    save: null,
+  });
+});
+
+test("a known spell of a caster with no prepared limit is castable without a prepared mark", () => {
+  const sorcerer = makeChar({
+    classes: [{ className: "Sorcerer", source: "PHB", level: 3 }],
+    knownSpells: [{ name: "Magic Missile", source: "PHB", className: "Sorcerer", ability: "cha" }],
+  });
+  const row = rowNamed(spellPage(sorcerer, catalogs), "Magic Missile");
+  assert.equal(row.prepared, false);
+  assert.equal(row.cast?.state, "spend");
+});
+
+test("a Monk's Ki spell has no cast offer", () => {
+  const monk = makeChar({
+    classes: [{ className: "Monk", source: "PHB", level: 3, subclassName: "Way of Shadow", subclassSource: "PHB" }],
+  });
+  const page = spellPage(monk, catalogs);
+  const darkness = rowsOf(page).find((r) => r.name === "Darkness");
+  assert.ok(darkness, "Darkness is granted by Way of Shadow");
+  assert.equal(darkness.cast, null);
+});
+
+const WILD_SHAPE = "Can't cast in Wild Shape";
+const bear = { name: "Brown Bear", source: "MM", currentHp: 34, maxHp: 34, ac: 11 };
+
+test("in Wild Shape a cantrip and a prepared levelled spell both show Cast greyed with the reason", () => {
+  const shapedWizard = makeChar({
+    classes: [{ className: "Wizard", source: "PHB", level: 3 }],
+    knownSpells: [
+      { name: "Magic Missile", source: "PHB", className: "Wizard", ability: "int" },
+      { name: "Mage Hand", source: "PHB", className: "Wizard", ability: "int" },
+    ],
+    preparedSpells: ["Magic Missile__PHB__Wizard__PHB"],
+    activeWildShape: bear,
+  });
+  const page = spellPage(shapedWizard, catalogs);
+  assert.deepEqual(rowNamed(page, "Mage Hand").cast, { state: "blocked", reason: WILD_SHAPE, save: null });
+  assert.deepEqual(rowNamed(page, "Magic Missile").cast, {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: null,
+  });
+});
+
+test("the Wild Shape reason wins over a spent slot ledger on the row", () => {
+  const spent = makeChar({
+    classes: [{ className: "Wizard", source: "PHB", level: 3 }],
+    knownSpells: [{ name: "Magic Missile", source: "PHB", className: "Wizard", ability: "int" }],
+    preparedSpells: ["Magic Missile__PHB__Wizard__PHB"],
+    usedSpellSlots: { 1: 4, 2: 2 },
+    activeWildShape: bear,
+  });
+  assert.deepEqual(rowNamed(spellPage(spent, catalogs), "Magic Missile").cast, {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: null,
+  });
+});
+
+test("a Druid 18 casts a druid cantrip in Wild Shape, but a Wizard spell of the same character stays blocked", () => {
+  const druid18Wizard1 = makeChar({
+    classes: [
+      { className: "Druid", source: "PHB", level: 18 },
+      { className: "Wizard", source: "PHB", level: 1 },
+    ],
+    knownSpells: [
+      { name: "Produce Flame", source: "PHB", className: "Druid", ability: "wis" },
+      { name: "Magic Missile", source: "PHB", className: "Wizard", ability: "int" },
+    ],
+    preparedSpells: ["Magic Missile__PHB__Wizard__PHB"],
+    activeWildShape: bear,
+  });
+  const druidOwner = spellPage(druid18Wizard1, catalogs).owners.find((o) => o.label.startsWith("Druid"));
+  assert.ok(druidOwner, "the Druid has an owner pill");
+  const druidPage = spellPage(druid18Wizard1, catalogs, druidOwner.ownerKey);
+  assert.deepEqual(rowNamed(druidPage, "Produce Flame").cast, { state: "free", save: null });
+
+  const wizardOwner = spellPage(druid18Wizard1, catalogs).owners.find((o) => o.label.startsWith("Wizard"));
+  assert.ok(wizardOwner, "the Wizard has an owner pill");
+  const wizardPage = spellPage(druid18Wizard1, catalogs, wizardOwner.ownerKey);
+  assert.deepEqual(rowNamed(wizardPage, "Magic Missile").cast, {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: null,
+  });
+});
+
+test("a Druid below 18 gets no Beast Spells: a druid cantrip is blocked in Wild Shape", () => {
+  const druid17 = makeChar({
+    classes: [{ className: "Druid", source: "PHB", level: 17 }],
+    knownSpells: [{ name: "Produce Flame", source: "PHB", className: "Druid", ability: "wis" }],
+    activeWildShape: bear,
+  });
+  assert.deepEqual(rowNamed(spellPage(druid17, catalogs), "Produce Flame").cast, {
+    state: "blocked",
+    reason: WILD_SHAPE,
+    save: null,
+  });
+});
+
+// Cast on the Mystic Arcanum tier: the tier's spell is cast from its one use, at the tier's level, with the Warlock's
+// owner. Sunbeam is a concentration spell that calls for a save, so one case reads the concentration it starts.
+function arcanumWarlock(overrides: Partial<Character> = {}): Character {
+  return makeChar({
+    baseAbilityScores: { str: 8, dex: 14, con: 14, int: 10, wis: 16, cha: 18 },
+    classes: [{ className: "Warlock", source: "PHB", level: 11 }],
+    ruleChoices: [
+      { id: "Warlock__Mystic Arcanum 11", trait: "Mystic Arcanum (6th Level)", picked: ["Sunbeam"], choose: 1, from: ["Sunbeam"], origin: "class" },
+    ],
+    ...overrides,
+  });
+}
+
+test("an available Mystic Arcanum tier casts from its one use at the tier's level, with the Warlock's save", () => {
+  const character = arcanumWarlock();
+  const page = spellPage(character, catalogs);
+  const warlock = page.header;
+  const tier = page.mysticArcanum[0];
+  assert.ok(tier.castable, "the chosen tier has a castable spell");
+  assert.equal(tier.castable.name, "Sunbeam");
+  assert.equal(tier.castable.castLevel, 6);
+  assert.deepEqual(tier.castable.cast, {
+    state: "spend",
+    options: [{ kind: "arcanum", level: 6 }],
+    save: { ability: "CON", dc: warlock?.spellSaveDc },
+  });
+  assert.equal(tier.castable.castOwner.attackBonus, warlock?.spellAttackBonus);
+  assert.equal(tier.castable.castOwner.abilityModifier, 4);
+});
+
+test("a Mystic Arcanum tier cast is blocked with the reason its state gives", () => {
+  const cases: { name: string; character: Character; reason: string }[] = [
+    { name: "a spent tier", character: arcanumWarlock({ mysticArcanumSpent: { 6: true } }), reason: "Used" },
+    {
+      name: "Wild Shape",
+      character: arcanumWarlock({ activeWildShape: { name: "Brown Bear", source: "MM", currentHp: 34, maxHp: 34, ac: 11 } }),
+      reason: "Can't cast in Wild Shape",
+    },
+  ];
+  for (const { name, character, reason } of cases) {
+    const tier = spellPage(character, catalogs).mysticArcanum[0];
+    assert.equal(tier.castable?.cast?.state, "blocked", name);
+    assert.equal(tier.castable?.cast && "reason" in tier.castable.cast ? tier.castable.cast.reason : "", reason, name);
+  }
+});
+
+test("casting a Mystic Arcanum spends its tier and starts the concentration it calls for, at the tier's level", () => {
+  const character = arcanumWarlock();
+  const page = spellPage(character, catalogs);
+  const tier = page.mysticArcanum[0];
+  assert.ok(tier.castable);
+  const option = tier.castable.cast?.state === "spend" ? tier.castable.cast.options[0] : null;
+  const cast = castRowCharacter(character, option, tier.castable);
+  assert.equal(cast.mysticArcanumSpent?.[6], true);
+  assert.deepEqual(cast.concentration, {
+    name: "Sunbeam",
+    source: "PHB",
+    ownerKey: page.owner,
+    level: 6,
+  });
+});
+
+// At-will invocation spells cast for nothing from the Warlock: the at-will row and the At-Will card carry the same offer.
+// Chains of Carceri grants Hold Monster at will, a concentration spell of level 5.
+test("an at-will invocation row and card are cast free from the Warlock, at the spell's own level", () => {
+  const character = eldritchWarlock(16, ["Chains of Carceri"]);
+  const page = spellPage(character, catalogs);
+  const row = rowNamed(page, "Hold Monster");
+  assert.equal(row.cast?.state, "free");
+  assert.equal(row.castLevel, 5);
+  assert.equal(row.castOwner.abilityModifier, 3);
+  assert.equal(page.atWillCards[0].castable?.cast?.state, "free");
+  assert.equal(page.atWillCards[0].castable?.castLevel, 5);
+});
+
+test("Wild Shape blocks an at-will invocation with the Wild Shape reason", () => {
+  const shaped = { ...eldritchWarlock(16, ["Chains of Carceri"]), activeWildShape: { name: "Brown Bear", source: "MM", currentHp: 34, maxHp: 34, ac: 11 } };
+  const page = spellPage(shaped, catalogs);
+  const row = rowNamed(page, "Hold Monster");
+  assert.equal(row.cast?.state, "blocked");
+  assert.equal(row.cast?.state === "blocked" ? row.cast.reason : "", WILD_SHAPE);
+  assert.equal(page.atWillCards[0].castable?.cast?.state, "blocked");
+});
+
+test("Agonizing Blast adds the Charisma modifier to the Eldritch Blast cast from the Spell Page, and no other Warlock's", () => {
+  const castPools = (invocations: string[]): string[] => {
+    const row = rowNamed(spellPage(eldritchWarlock(16, invocations), catalogs), "Eldritch Blast");
+    assert.ok(row.details, "Eldritch Blast has its catalog record");
+    return planCastRolls(row.details, row.castLevel, row.castOwner).pools.map((pool) => pool.pool);
+  };
+  assert.deepEqual(castPools(["Agonizing Blast"]), ["1d10 + 3"]);
+  assert.deepEqual(castPools([]), ["1d10"]);
+});
+
+test("an always-prepared domain spell row carries a cast offer that spends a slot", () => {
+  const bless = rowNamed(spellPage(cleric3Wizard3, catalogs), "Bless");
+  assert.equal(bless.cast?.state, "spend");
+  assert.equal(bless.castLevel, 1);
+});
+
+test("casting an at-will Hold Monster spends nothing and starts its concentration at level 5", () => {
+  const character = eldritchWarlock(16, ["Chains of Carceri"]);
+  const row = rowNamed(spellPage(character, catalogs), "Hold Monster");
+  const cast = castRowCharacter(character, null, row);
+  assert.deepEqual(cast.usedSpellSlots, character.usedSpellSlots);
+  assert.equal(cast.concentration?.name, "Hold Monster");
+  assert.equal(cast.concentration?.level, 5);
 });

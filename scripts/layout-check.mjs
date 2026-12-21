@@ -394,8 +394,9 @@ async function visitScreen(page, width, screen, state) {
       el?.scrollIntoView({ block: "center" });
     }, screen.scrollTo);
   }
-  // A modal's dialog wrapper mounts a beat after its content, so wait for it before settling on it.
-  if (screen.modal) await page.waitForSelector('[role="dialog"]', { state: "attached", timeout: 10000 }).catch(() => {});
+  // A modal's dialog wrapper mounts a beat after its content, so wait for the wrapper that holds the title. A
+  // modal opened over another one (the concentration save over the HP box) must not pass on the other's wrapper.
+  if (screen.modal) await page.waitForFunction(findDialog, screen.modal, { timeout: 10000 }).catch(() => {});
   await settle(page, screen.modal ? '[role="dialog"]' : "body");
   state.route = screen.modal ? null : screen.route;
   let violations;

@@ -26,7 +26,8 @@ interface CustomModalProps {
   onClose: () => void;
   title: string;
   subtitle?: string;
-  children: React.ReactNode;
+  /** The body. Left out, the modal shows its title and footer only. */
+  children?: React.ReactNode;
   footer?: React.ReactNode;
   maxHeightPercent?: number;
   /** True when closing now would throw away input the player has not saved; the shell then asks before closing. */
@@ -190,15 +191,16 @@ export const Modal: React.FC<CustomModalProps> = ({
         ) : null}
       </View>
 
-      {/* Body */}
-      <ScrollView
-        style={styles.body}
-        contentContainerStyle={styles.bodyContent}
-        keyboardShouldPersistTaps="handled"
-        onScroll={onBodyScroll}
-        scrollEventThrottle={16}>
-        {children}
-      </ScrollView>
+      {children ? (
+        <ScrollView
+          style={styles.body}
+          contentContainerStyle={styles.bodyContent}
+          keyboardShouldPersistTaps="handled"
+          onScroll={onBodyScroll}
+          scrollEventThrottle={16}>
+          {children}
+        </ScrollView>
+      ) : null}
 
       {/* Footer */}
       {footer ? (

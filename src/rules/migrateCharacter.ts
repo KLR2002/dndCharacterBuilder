@@ -8,6 +8,7 @@ import { availableRuleChoices } from "./ruleChoices.ts";
 import { migrateLegacyRacialCantrip, moveLegacyRacePickIds } from "./choices/featSpells.ts";
 import { heldRaceListed } from "./raceLookup.ts";
 import { BACKGROUND_FEAT_SOURCE, UNKNOWN_OWNER_KEY } from "../constants/rules.ts";
+import { migrateLegacyConcentration } from "./concentration.ts";
 
 const ANCESTRY_CHOICE_NOTICE = "Your ancestry has a choice to make in the Builder.";
 
@@ -185,6 +186,7 @@ export function migrateCharacter(
     pactSlotsUsed: c.pactSlotsUsed ?? c.usedPactSlots ?? 0,
     ...(Array.isArray(c.originFeats) ? { originFeats: oneEntryPerFeat(c.originFeats) } : {}),
     ...(Array.isArray(c.items) ? { items: c.items.map(itemWithoutSection) } : {}),
+    ...migrateLegacyConcentration(c),
   };
   // The stored list is spread above; when every notice in it was removed, the character holds no list.
   if (needsReview.size === 0 && c.needsReview?.length) delete migrated.needsReview;

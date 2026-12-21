@@ -42,6 +42,12 @@ const SWIPE_PAD_PX = 8;
 // above the bottom fired home, 80 px did not. 96 px clears all of those zones with room to spare.
 const EDGE_GUARD_PX = 96;
 
+// The step as the device plays it: a `nativeTap` locator replaces `tap` where the dump lists the matches
+// differently from the web page, such as the page under an open sheet, which the dump does not list.
+function nativeStep(step) {
+  return step.nativeTap === undefined ? step : { ...step, tap: step.nativeTap };
+}
+
 // The value a locator call matches against: the element's text, or its accessibility label, which on Android
 // is the node's content-desc attribute in the dump.
 function matchedValue(node, call) {
@@ -255,7 +261,7 @@ async function tapTarget({ dump, tap, call, view, sleep, now, deadline, pollMs, 
 // once stable and uncovered (tapTarget). Returns
 // { error, warnings }: error is null when the screen is ready for its screenshot, else a message naming the
 // step that failed; warnings lists what the run should say without failing (an absent scrollTo needle).
-export async function playScreen({ screen, dump, tap, swipe, view, sleep, now, timeoutMs, pollMs }) {
+export async function playScreen({ screen, dump, tap, swipe, type = null, view, sleep, now, timeoutMs, pollMs }) {
   const seconds = Math.round(timeoutMs / 1000);
   const deadlineFor = () => now() + timeoutMs;
   const warnings = [];
@@ -289,9 +295,9 @@ export async function playScreen({ screen, dump, tap, swipe, view, sleep, now, t
     await sleep(TAB_WAIT_MS);
   }
   for (const step of screen.open ?? []) {
-    const call = describeStep(step);
+    const call = describeStep(nativeStep(step));
     if (call.name !== undefined) return { error: `open step "${call.name}" has no native form`, warnings };
-    const what = `open step ${JSON.stringify(step.tap)}`;
+    const what = `open step ${JSON.stringify(nativeStep(step).tap)}`;
     const { found, bound } = await pollRevealing({
       dump,
       swipe,
@@ -308,6 +314,11 @@ export async function playScreen({ screen, dump, tap, swipe, view, sleep, now, t
     if (!fallback) return { error: `${what} matched a node with no on-screen bounds`, warnings };
     const point = await tapTarget({ dump, tap, call, view, sleep, now, deadline: deadlineFor(), pollMs, fallback });
     if (!point) return { error: `${what} matched a node with no on-screen bounds`, warnings };
+    if (call.type !== undefined) {
+      if (!type) return { error: `${what} types text, and this runner cannot type`, warnings };
+      type(call.type);
+      await sleep(SETTLE_WAIT_MS);
+    }
   }
   // The ready text: a modal scenario waits for the dialog's title string; it is never tapped. Ready means
   // present in the dump at any scroll position, as on the web, where waitFor({ state: "visible" }) needs a

@@ -2,10 +2,12 @@ import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppTheme } from "../../context/ThemeContext";
+import type { D20Mode } from "../../rules/dice";
 import type { SpellPageRow } from "../../rules/spellPage";
 import type { SpellData } from "../../types/dnd5e";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
+import { CastButton } from "./CastButton";
 
 /** What a row's controls ask for. The Spells tab writes the character; the row only reports the tap. */
 export interface SpellRowActions {
@@ -14,6 +16,8 @@ export interface SpellRowActions {
   onSwap: (row: SpellPageRow) => void;
   onReset: (row: SpellPageRow) => void;
   onForget: (row: SpellPageRow) => void;
+  /** A tap casts with no advantage; a held Cast passes the chosen d20 mode for an attack spell. */
+  onCast: (row: SpellPageRow, mode?: D20Mode) => void;
 }
 
 interface SpellRowProps {
@@ -55,7 +59,9 @@ export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
       )}
 
       {/* Spell Name & Info (opens detail modal) */}
-      <TouchableOpacity onPress={() => actions.onShowSpell(row.details)} style={{ flex: 1, paddingVertical: 4 }}>
+      <TouchableOpacity
+        onPress={() => actions.onShowSpell(row.details)}
+        style={{ flexGrow: 1, flexShrink: 1, flexBasis: 160, paddingVertical: 4 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <Text style={[styles.spellTitle, { color: theme.text }]}>{row.name}</Text>
           {row.badges.map((badge) => (
@@ -64,6 +70,16 @@ export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
         </View>
         <Text style={{ color: theme.textMuted, fontSize: 11 }}>{row.subtitle}</Text>
       </TouchableOpacity>
+
+      {row.cast && (
+        <CastButton
+          name={row.name}
+          cast={row.cast}
+          attack={row.castAttack}
+          attackBonus={row.castOwner.attackBonus}
+          onCast={(mode) => actions.onCast(row, mode)}
+        />
+      )}
 
       {/* Swap Actions for Subclass-Granted Known Spells */}
       {row.swap && (
@@ -87,9 +103,22 @@ export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
           accessibilityRole="button"
           accessibilityLabel={`Remove ${row.name}`}
           onPress={() => actions.onForget(row)}
-          style={{ padding: 6, minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" }}>
+          style={{
+            padding: 6,
+            minWidth: 48,
+            minHeight: 48,
+            alignItems: "center",
+            justifyContent: "center",
+            marginLeft: "auto",
+          }}>
           <Ionicons name="trash-outline" size={16} color={theme.textMuted} />
         </TouchableOpacity>
+      )}
+
+      {row.cast?.state === "blocked" && (
+        <Text style={{ width: "100%", paddingLeft: 36, paddingBottom: 4, color: theme.textMuted, fontSize: 11 }}>
+          {row.cast.reason}
+        </Text>
       )}
     </View>
   );
@@ -102,6 +131,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     gap: 8,
+    flexWrap: "wrap",
   },
   prepToggle: {
     padding: 4,

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { HpAction } from "../components/HpQuickEditModal";
-import { useCharacters } from "../context/CharacterContext";
-import { hitPointPatch, type HitPointTarget } from "../rules/hitPointPool";
+import { useConcentrationSave } from "../context/ConcentrationSaveContext";
+import type { HitPointTarget } from "../rules/hitPointPool";
 import type { Character } from "../types/character";
 
 const HP_TRIGGER_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 };
@@ -20,7 +20,7 @@ export type HpTarget = HitPointTarget;
  * number in that case too, and the modal must not be rendered until the character exists.
  */
 export function useHpQuickEdit(character: Character | null | undefined, maxHp: number, target: HpTarget = "character") {
-  const { updateCharacter } = useCharacters();
+  const { applyHitPoints } = useConcentrationSave();
   // The target whose box is open, or null. Keeps the box tied to its target: it shuts when that
   // target changes (the header badge switches back to normal HP) or when the form ends.
   const [openFor, setOpenFor] = useState<HpTarget | null>(null);
@@ -36,8 +36,7 @@ export function useHpQuickEdit(character: Character | null | undefined, maxHp: n
 
   const onAction = (action: HpAction) => {
     if (!character) return;
-    const patch = hitPointPatch(character, action, maxHp, target);
-    if (Object.keys(patch).length > 0) void updateCharacter(character.id, patch);
+    applyHitPoints(character, action, maxHp, target);
   };
 
   return {

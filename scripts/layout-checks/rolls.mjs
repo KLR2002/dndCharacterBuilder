@@ -257,12 +257,10 @@ async function checkActionRolls(ctx, width, meta) {
   else if ((await badgeText(spellToHit)) !== "+5 to hit") fail(`the spell badge reads "${await badgeText(spellToHit)}", expected "+5 to hit"`);
   if (!(await page.getByLabel("Roll Fire Bolt attack, +5", { exact: true }).first().isVisible().catch(() => false)))
     fail('no spell badge accessible-labelled "Roll Fire Bolt attack, +5"');
-  if (!(await assertAbsentFor(async () => (await page.locator('[data-testid="roll-badge-spell-0-damage"]').count()) > 0))) fail('the "Cantrip scaling" damage shows a roll badge');
-  const plainDamage = await page.evaluate(() => {
-    const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && e.textContent.trim() === "Cantrip scaling");
-    return el ? el.closest('[data-testid^="roll-badge"]') === null : false;
-  });
-  if (!plainDamage) fail('"Cantrip scaling" is inside a roll badge, expected plain text');
+  // Fire Bolt has catalog Rolls: its damage badge shows the cantrip's dice at the character's level and rolls them.
+  const spellDamage = page.locator('[data-testid="roll-badge-spell-0-damage"]');
+  if (!(await spellDamage.isVisible().catch(() => false))) fail("the Fire Bolt row has no damage roll badge");
+  else if ((await badgeText(spellDamage)) !== "1d10 fire") fail(`the Fire Bolt damage badge reads "${await badgeText(spellDamage)}", expected "1d10 fire"`);
   // Only spells that make a spell attack get a "to hit" badge: Light and Mage Hand (rows 1 and 2) keep
   // their rows and their plain damage label, but no to-hit roll badge.
   for (const idx of [1, 2]) {
@@ -278,7 +276,7 @@ async function checkActionRolls(ctx, width, meta) {
     if (card.source !== "Elowen · Fire Bolt attack") fail(`the spell card's source is "${card.source}", expected "Elowen · Fire Bolt attack"`);
     if (card.chips.length !== 1 || card.chips[0].text !== "11d20") fail(`the spell card's faces are ${JSON.stringify(card.chips)}, expected one 11d20`);
     if (card.modifier !== "+5" || card.total !== "16") fail(`the spell card reads ${card.modifier} / ${card.total}, expected +5 / 16`);
-    if (card.followUp !== null) fail(`the spell card offers a follow-up "${card.followUp}", expected none (no damage pool)`);
+    if (card.followUp !== "Roll damage") fail(`the spell card's follow-up is "${card.followUp}", expected "Roll damage" (Fire Bolt's dice)`);
   }
   await setFaces(null);
 

@@ -10,7 +10,7 @@ import { describeStep, playStep, playSteps } from "../scripts/lib/web-steps.mjs"
 // shape to the same locator call the old closure made (checked on a recording fake page, no browser).
 
 type Tap = { text?: string; pattern?: string; label?: string; name?: string; exact?: boolean; index?: number };
-type Step = { tap: Tap };
+type Step = { tap: Tap; type?: string };
 type Screen = { name: string; open?: Step[]; modal?: unknown; webOnly?: boolean };
 
 function screensOf(integrated: boolean): Screen[] {
@@ -75,7 +75,10 @@ type Recorded = { method: string; arg: unknown; options: unknown; pick: string |
 function fakePage() {
   const calls: Recorded[] = [];
   const locator = (method: string, arg: unknown, options: unknown) => ({
-    first: () => ({ click: async () => void calls.push({ method, arg, options, pick: "first", action: "click" }) }),
+    first: () => ({
+      click: async () => void calls.push({ method, arg, options, pick: "first", action: "click" }),
+      fill: async (text: string) => void calls.push({ method, arg, options, pick: "first", action: `fill ${text}` }),
+    }),
     nth: (index: number) => ({ click: async () => void calls.push({ method, arg, options, pick: index, action: "click" }) }),
   });
   const page = {
@@ -96,6 +99,7 @@ test("playStep clicks the same locator call the former closure made", async () =
     [{ tap: { label: "Initiative breakdown", exact: true } }, { method: "getByLabel", arg: "Initiative breakdown", options: { exact: true }, pick: "first", action: "click" }],
     [{ tap: { text: "X", index: 2 } }, { method: "getByText", arg: "X", options: undefined, pick: 2, action: "click" }],
     [{ tap: { name: "home-header-add" } }, { method: "mouse.click", arg: { x: 10, y: 20 }, options: undefined, pick: "coordinate", action: "click" }],
+    [{ tap: { label: "Amount", exact: true }, type: "12" }, { method: "getByLabel", arg: "Amount", options: { exact: true }, pick: "first", action: "fill 12" }],
   ];
   for (const [step, expected] of cases) {
     const { page, calls } = fakePage();

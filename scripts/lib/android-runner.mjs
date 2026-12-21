@@ -35,6 +35,17 @@ export const BOOT_TIMEOUT_MS = 180_000;
 export const ADB_TIMEOUT_MS = 60_000;
 export const INSTALL_TIMEOUT_MS = 180_000;
 export const DUMP_TIMEOUT_MS = 30_000;
+// Backspaces sent before a typed value, enough to clear a short numeric field.
+const TYPE_CLEAR_DELETES = 12;
+
+// Replaces the focused field's text through the adb call `adb(args)`: the cursor goes to the end and the old
+// text is deleted first, then the digits are typed (`input text` takes them as they are), then Enter, the
+// done key of a numeric keypad, closes the keyboard so it does not cover the buttons below the field.
+export function typeIntoFocusedField(adb, text) {
+  adb(["shell", "input", "keyevent", "KEYCODE_MOVE_END", ...Array(TYPE_CLEAR_DELETES).fill("KEYCODE_DEL")]);
+  adb(["shell", "input", "text", text]);
+  adb(["shell", "input", "keyevent", "KEYCODE_ENTER"]);
+}
 export const SCREENCAP_TIMEOUT_MS = 60_000;
 export const PULL_TIMEOUT_MS = 60_000;
 // The widths of the run: unset or blank WIDTHS means this default list, and every entry must be a
@@ -402,7 +413,8 @@ async function runScenario({ adbCall, screen, width, shots, seedPath, state, fir
   };
   const tap = (point) => adbCall(["shell", "input", "tap", String(point.x), String(point.y)]);
   const swipe = (args) => adbCall(["shell", "input", "swipe", ...args.map(String)]);
-  const { error, warnings } = await playScreen({ screen, dump, tap, swipe, view, sleep, now, timeoutMs: readyTimeoutMs, pollMs: readyPollMs });
+  const type = (text) => typeIntoFocusedField(adbCall, text);
+  const { error, warnings } = await playScreen({ screen, dump, tap, swipe, type, view, sleep, now, timeoutMs: readyTimeoutMs, pollMs: readyPollMs });
   for (const warning of warnings) log(`${label}: warning: ${warning}`);
   if (error) {
     // A failure caused by a lost device is not a failed scenario: no stuck screen is saved for it.

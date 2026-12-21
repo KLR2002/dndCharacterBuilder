@@ -208,21 +208,35 @@ export function toggleInnateSpellUse(
   spell: InnateSpellEntry
 ): Character {
   if (!spell.resourceCounterId) return character;
-  const counterId = spell.resourceCounterId;
-  const max = spell.maxUses ?? 1;
-  const counter = character.resourceCounters?.[counterId];
-  const currentlyRemaining = counter !== undefined ? counter.current : max;
-  const newRemaining = currentlyRemaining > 0 ? 0 : max;
+  const counter = { name: spell.name, resourceCounterId: spell.resourceCounterId, maxUses: spell.maxUses ?? 1 };
+  const current = character.resourceCounters?.[counter.resourceCounterId];
+  const currentlyRemaining = current !== undefined ? current.current : counter.maxUses;
+  return setInnateCounter(character, counter, currentlyRemaining > 0 ? 0 : counter.maxUses);
+}
 
+/** An Innate Magic spell's use counter: the spell's name and the counter it spends. */
+export interface InnateSpellCounter {
+  name: string;
+  resourceCounterId: string;
+  maxUses: number;
+}
+
+/** Spends the innate spell's one use: its counter goes to zero, and a long rest restores it. */
+export function spendInnateSpellUse(character: Character, counter: InnateSpellCounter): Character {
+  return setInnateCounter(character, counter, 0);
+}
+
+function setInnateCounter(character: Character, counter: InnateSpellCounter, current: number): Character {
+  const counterId = counter.resourceCounterId;
   return {
     ...character,
     resourceCounters: {
       ...(character.resourceCounters || {}),
       [counterId]: {
         id: counterId,
-        name: `Innate: ${spell.name}`,
-        current: newRemaining,
-        max,
+        name: `Innate: ${counter.name}`,
+        current,
+        max: counter.maxUses,
         resetOn: "long",
       },
     },

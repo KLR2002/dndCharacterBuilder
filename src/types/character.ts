@@ -314,6 +314,8 @@ export interface Character {
   rolledHitPoints?: Record<string, number>;
   tempHp: number;
   conditions: string[];
+  /** The ongoing effect the Character concentrates on. No `name` means it was picked by hand, with no spell. */
+  concentration?: { name?: string; source?: string; ownerKey?: string; level?: number } | null;
   usedHitDice: Record<string, number>;
   deathSaves: {
     successes: number;

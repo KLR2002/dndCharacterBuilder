@@ -131,6 +131,11 @@ const ALLOWANCES: Allowance[] = [
     fields: [".savingThrows"],
     reason: "a spell's own saving throw, not a class's",
   },
+  {
+    files: ["rules/spellCast.ts", "rules/spellPage.ts"],
+    fields: [".savingThrows"],
+    reason: "a spell's own saving throw, not a class's",
+  },
 ];
 
 interface Finding {

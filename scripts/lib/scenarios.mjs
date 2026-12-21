@@ -1151,6 +1151,84 @@ function sorcererTwoCharacter() {
   });
 }
 
+// A level 3 Wizard with Burning Hands (a Dexterity save) and Magic Missile prepared. Cast on Burning Hands offers the
+// 1st and 2nd level slots, so its cast sheet opens with the save line. `used` sets the slots already spent.
+export const CAST_WIZARD_ID = "char_cast_wizard";
+export const CAST_EMPTY_ID = "char_cast_empty";
+function castWizardCharacter({ id, name, used }) {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  const spellSource = (spell) => catalogSource("spells", spell);
+  const known = ["Burning Hands", "Magic Missile", "Mage Hand"];
+  return makeChar({
+    id,
+    name,
+    createdAt: 97,
+    updatedAt: 97,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    knownSpells: known.map((spell) => ({ name: spell, source: spellSource(spell), ownerKey })),
+    preparedSpells: ["Burning Hands", "Magic Missile"].map((spell) => `${spell}__${spellSource(spell)}__${ownerKey}`),
+    usedSpellSlots: used,
+  });
+}
+
+// A level 3 Wizard with Fire Bolt (a cantrip, rolled at the character's level) and Burning Hands prepared. The
+// Actions tab lists both, and each row's Cast sits beside its roll badges.
+export const ACTIONS_CAST_ID = "char_actions_cast";
+function actionsCastCharacter() {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  const spellSource = (spell) => catalogSource("spells", spell);
+  return makeChar({
+    id: ACTIONS_CAST_ID,
+    name: "Ada",
+    createdAt: 99,
+    updatedAt: 99,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    knownSpells: ["Fire Bolt", "Burning Hands"].map((spell) => ({ name: spell, source: spellSource(spell), ownerKey })),
+    preparedSpells: [`Burning Hands__${spellSource("Burning Hands")}__${ownerKey}`],
+  });
+}
+
+// A level 3 Wizard concentrating on Hold Person, which is prepared. Casting it again asks before it replaces the spell.
+export const CONCENTRATING_CAST_ID = "char_cast_concentrating";
+function concentratingCastCharacter() {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  const spellSource = catalogSource("spells", "Hold Person");
+  return makeChar({
+    id: CONCENTRATING_CAST_ID,
+    name: "Nell",
+    createdAt: 98,
+    updatedAt: 98,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    knownSpells: [{ name: "Hold Person", source: spellSource, ownerKey }],
+    preparedSpells: [`Hold Person__${spellSource}__${ownerKey}`],
+    concentration: { name: "Hold Person", source: spellSource, ownerKey, level: 2 },
+  });
+}
+
 // A level 11 Warlock who is also a level 1 Wizard, with a Mystic Arcanum chosen. Its Wizard page shows the arcanum
 // row with the Warlock's DC and attack bonus (Charisma 18 at total level 12: DC 16, +8).
 const ARCANUM_OTHER_ID = "char_arcanum_other";
@@ -1176,6 +1254,44 @@ function arcanumOtherClassCharacter() {
         choose: 1,
         from: ["Circle of Death"],
         picked: ["Circle of Death"],
+      },
+    ],
+    currentHp: 40,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+  });
+}
+
+// A level 11 Warlock with Sunbeam in its Mystic Arcanum and Armor of Shadows, which grants Mage Armor at will: the
+// arcanum card and the at-will row both show Cast.
+const ARCANUM_CAST_ID = "char_arcanum_cast";
+function arcanumCastCharacter() {
+  return makeChar({
+    id: ARCANUM_CAST_ID,
+    name: "Ves",
+    createdAt: 25,
+    updatedAt: 25,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 18 },
+    classes: [{ className: "Warlock", source: catalogSource("classes", "Warlock"), level: 11 }],
+    ruleChoices: [
+      {
+        id: "Warlock__Mystic Arcanum 11",
+        trait: "Mystic Arcanum (6th Level)",
+        origin: "class",
+        choose: 1,
+        from: ["Sunbeam"],
+        picked: ["Sunbeam"],
+      },
+      {
+        id: "PHB__Warlock__Invocations 2",
+        trait: "Eldritch Invocations (2nd Level)",
+        origin: "class",
+        choose: 1,
+        from: ["Armor of Shadows"],
+        picked: ["Armor of Shadows"],
       },
     ],
     currentHp: 40,
@@ -1551,8 +1667,13 @@ export function buildSeed({ root, integrated }) {
       rolledCharacter(ROLLED_PICKS_ID, "Ivo", { str: 0, dex: 1, con: 2, int: 3, wis: 4, cha: 5 }),
       arcanumCharacter(),
       arcanumOtherClassCharacter(),
+      arcanumCastCharacter(),
       sorcererTwoCharacter(),
       levelUpSorcererCharacter(),
+      castWizardCharacter({ id: CAST_WIZARD_ID, name: "Cass", used: { 1: 1 } }),
+      castWizardCharacter({ id: CAST_EMPTY_ID, name: "Emil", used: { 1: 4, 2: 2 } }),
+      concentratingCastCharacter(),
+      actionsCastCharacter(),
       actionsCharacter(),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
@@ -1811,6 +1932,23 @@ export function buildScreens({ integrated }) {
       { shot: true, name: "Stats Wild Shape HP", route: DRUID_ROUTE, tabs: ["Stats"], ready: /wild shape hp/i, expect: { texts: ["HIT POINTS", "WILD SHAPE HP", "14", "Temp HP:", "Apply"], placeholders: ["New Temp"], absent: ["Wild Shape Temp HP:"], fitsWidth: true } },
       { name: "Stats add tool modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { label: "Add tool proficiency" } }], modal: "Add Tool Proficiency" },
       { name: "Stats add language modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { label: "Add language" } }], modal: "Add Language" },
+      // Concentrating on Hold Person at 15 HP: 12 damage typed into the HP box asks for a Concentration Save, DC 10.
+      {
+        shot: true,
+        name: "Stats concentration save",
+        route: `/character/${CONCENTRATING_CAST_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [
+          { tap: { label: "Change hit points" } },
+          { tap: { label: "Amount", exact: true }, type: "12" },
+          // The HP box's own Damage button comes after the Stats card's inline one in the page. The Android
+          // dump lists the open sheet alone, so its Damage button is the only match there.
+          { tap: { text: "Damage", exact: true, index: 1 }, nativeTap: { text: "Damage", exact: true, index: 0 } },
+        ],
+        modal: "Concentration Save",
+        expect: { texts: ["Concentration Save", "DC 10 Constitution save", "Concentration (Hold Person)", "Roll"], fitsWidth: true },
+      },
       // The Initiative box opens its breakdown (integrated mode only, where the Rogue's and the Wizard's Initiative Bonuses exist).
       ...(INTEGRATED
         ? [
@@ -1828,6 +1966,37 @@ export function buildScreens({ integrated }) {
         : []),
       { shot: true, name: "Spells", route: WIZARD_ROUTE, tabs: ["Spells"], ready: /add spells/i },
       { shot: true, name: "Spells add spells picker", route: WIZARD_ROUTE, tabs: ["Spells"], open: [{ tap: { text: "Add Spells", exact: true } }], modal: "Add Spells (Wizard)" },
+      // A prepared spell with two slot levels to spend: Cast opens the sheet, which states the save and lists both levels.
+      {
+        shot: true,
+        name: "Spells cast sheet",
+        route: `/character/${CAST_WIZARD_ID}`,
+        tabs: ["Spells"],
+        ready: /add spells/i,
+        open: [{ tap: { label: "Cast Burning Hands", exact: true } }],
+        modal: "Cast Burning Hands",
+        expect: { texts: ["DC 13 DEX save", "1st level", "2nd level", "Cast"], fitsWidth: true },
+      },
+      // Every slot spent: the Cast on a prepared 1st level spell is greyed out with its reason beside it.
+      {
+        shot: true,
+        name: "Spells cast blocked",
+        route: `/character/${CAST_EMPTY_ID}`,
+        tabs: ["Spells"],
+        ready: /add spells/i,
+        expect: { texts: ["No 1st-level or higher slots"], fitsWidth: true },
+      },
+      // Concentrating on Hold Person: Cast on it again offers one slot, so it casts at once and asks before replacing.
+      {
+        shot: true,
+        name: "Spells concentration replace",
+        route: `/character/${CONCENTRATING_CAST_ID}`,
+        tabs: ["Spells"],
+        ready: /add spells/i,
+        open: [{ tap: { label: "Cast Hold Person", exact: true } }],
+        modal: "Stop concentrating on Hold Person?",
+        expect: { texts: ["Stop concentrating on Hold Person?", "Cancel", "Cast"], fitsWidth: true },
+      },
       // A character with no spellcasting at all: the empty state is its label only, no class list, no rule restatement.
       { name: "Spells no spellcasting empty", route: `/character/${FIGHTER_ID}`, tabs: ["Spells"], ready: "No Spellcasting Features", expect: { texts: ["No Spellcasting Features"], absentMatching: [/Add levels in a spellcasting class/, /does not currently have/], fitsWidth: true } },
       // A level 11 Warlock's unchosen Mystic Arcanum tier row narrates nothing.
@@ -1861,6 +2030,26 @@ export function buildScreens({ integrated }) {
         open: [{ tap: { text: "Wizard (" } }],
         scrollTo: "MYSTIC ARCANUM",
         expect: { texts: ["MYSTIC ARCANUM", "Circle of Death", "1 action • 150 feet • DC 16 • +8 Atk"], fitsWidth: true },
+      },
+      // The arcanum card's Cast on a Warlock's own page, and the at-will Mage Armor row Cast beside it.
+      {
+        shot: true,
+        name: "Spells arcanum cast",
+        route: `/character/${ARCANUM_CAST_ID}`,
+        tabs: ["Spells"],
+        ready: /MYSTIC ARCANUM/,
+        scrollTo: "MYSTIC ARCANUM",
+        expect: { texts: ["MYSTIC ARCANUM", "Sunbeam", "Mage Armor", "Cast"], fitsWidth: true },
+      },
+      // An Innate Magic cantrip and a spell with a use: each has Cast, and the used counter reads Used.
+      {
+        shot: true,
+        name: "Spells innate cast",
+        route: GRANTED_ROUTE,
+        tabs: ["Spells"],
+        ready: /Innate racial magic from your ancestry/,
+        scrollTo: INTEGRATED ? "GITHYANKI" : "TIEFLING",
+        expect: { texts: INTEGRATED ? ["GITHYANKI", "Cast"] : ["TIEFLING", "Thaumaturgy", "Cast"], fitsWidth: true },
       },
       // A level 5 Artificer's slots come from its own table: four first-level and two second-level, and no third-level row.
       ...(INTEGRATED
@@ -1979,6 +2168,10 @@ export function buildScreens({ integrated }) {
       { name: "Stats battle master superiority dice", route: BATTLE_MASTER_ROUTE, tabs: ["Stats"], ready: /hit points/i, scrollTo: "Superiority Dice: 4d8 + 2d6", expect: { texts: ["Superiority Dice: 4d8 + 2d6"], fitsWidth: true } },
       { name: "Features battle master superiority counters", route: BATTLE_MASTER_ROUTE, tabs: ["Features"], ready: /resource trackers/i, scrollTo: "Superiority Dice [d6]", expect: { texts: ["Superiority Dice [d8]", "Superiority Dice [d6]"], fitsWidth: true } },
       { name: "Actions battle master maneuver dice", route: BATTLE_MASTER_ROUTE, tabs: ["Actions"], ready: /battle master maneuvers/i, scrollTo: "BATTLE MASTER MANEUVERS", expect: { texts: ["Die: d8 / d6", "+d8 / d6"], fitsWidth: true } },
+      // Cast on the Actions tab: a cantrip row shows its dice beside a Cast, and a spent slot level blocks the Cast with its reason.
+      { shot: true, name: "Spell attack cast row", route: `/character/${ACTIONS_CAST_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["1d10 fire", "Cast"], fitsWidth: true } },
+      { shot: true, name: "Spell attack cast sheet", route: `/character/${CAST_WIZARD_ID}`, tabs: ["Actions"], ready: /attack action/i, open: [{ tap: { label: "Cast Burning Hands", exact: true } }], modal: "Cast Burning Hands", expect: { texts: ["DC 13 DEX save", "1st level", "2nd level", "Cast"], fitsWidth: true } },
+      { shot: true, name: "Spell attack cast blocked", route: `/character/${CAST_EMPTY_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["No 1st-level or higher slots"], fitsWidth: true } },
       { shot: true, name: "Rest modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Take Rest" } }], modal: "Rest & Recovery" },
       { name: "Conditions modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Conditions \\(" } }], modal: "Toggle Conditions" },
       { shot: true, name: "Home", route: "/", ready: /5e Character Builder/ },

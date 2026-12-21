@@ -25,6 +25,11 @@ test("a spell with an attack roll gets its kinds, before its raw entries, and a 
   assert.equal("spellAttack" in glow, false);
 });
 
+test("a spell with an SRD name keeps its attack kinds before the name, as the scraper orders them", () => {
+  const named = canonical([{ name: "Sample Arrow", source: "AAA", level: 1, spellAttack: ["R"], srdName: "Sample Shaft", rawEntries: ["Placeholder text."] }]);
+  assert.equal(enrichSpellAttacks(named, new Map([[spellKey("Sample Arrow", "AAA"), ["R"]]])), named);
+});
+
 test("enriching twice changes nothing the second time", () => {
   const once = enrichSpellAttacks(original, attacks);
   assert.equal(enrichSpellAttacks(once, attacks), once);

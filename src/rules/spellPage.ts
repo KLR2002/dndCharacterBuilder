@@ -1,4 +1,4 @@
-import type { Character, RitualBookEntry } from "../types/character.ts";
+import type { AbilityKey, Character, RitualBookEntry } from "../types/character.ts";
 import type { SpellData } from "../types/dnd5e.ts";
 import { metamagicAllowance, type ClassSpellProfile, type LockedPreparedCard } from "./spellcasting.ts";
 import type { CharacterCatalogs } from "./catalogs.ts";
@@ -12,9 +12,29 @@ import {
   isPrepared,
   type PactSlotLedger,
   type SorceryPointsLedger,
+  type SpellbookLedger,
   type SpellSlotLedgerEntry,
 } from "./characterSpells.ts";
 import { learnableSpells } from "./learnableSpells.ts";
+import {
+  applyConcentratingCast,
+  arcanumOffer,
+  atWillOffer,
+  castOffer,
+  innateOffer,
+  castSpellRolls,
+  describeCastRolls,
+  makesSpellAttack,
+  wildShapeCastBlock,
+  type CastOffer,
+  type CastRollOptions,
+  type CastRollOwner,
+  type CastSlot,
+} from "./spellCast.ts";
+import { replacedConcentration, stopConcentrationQuestion } from "./concentration.ts";
+import type { RollAndPublish } from "./actionRolls.ts";
+import { effectiveScores } from "./abilities.ts";
+import { totalLevel } from "./proficiencies.ts";
 import { spellCounts, type SpellCounts } from "./spellCounts.ts";
 import {
   getAtWillInvocationSpells,
@@ -56,18 +76,102 @@ export interface SpellPageBadge {
   tone: "accent" | "secondary" | "surface";
 }
 
-export interface SpellPageRow {
+/**
+ * A spell a Cast can make: a Spell Page row, or a card's spell (a Mystic Arcanum, Innate Magic or at-will spell). It
+ * carries the offer, what the caster adds to its Rolls, and the level a cast with no cost option is at.
+ */
+export interface CastableSpell {
   name: string;
   source: string;
   ownerKey: string;
-  level: number;
   details?: SpellData;
+  /** The level a cast with no cost option is at: the spell's own level, or the level a grant casts it at. */
+  castLevel: number;
+  /** The cast offer, or null when the spell cannot be cast here: unprepared, Ki, or no owner to cast for. */
+  cast: CastOffer | null;
+  /** What the caster adds to this spell's Rolls when it is cast. */
+  castOwner: CastRollOwner;
+  /** Whether the spell makes an attack roll, so a held Cast offers Advantage or Disadvantage. */
+  castAttack: boolean;
+}
+
+export interface SpellPageRow extends CastableSpell {
+  level: number;
   subtitle: string;
   badges: SpellPageBadge[];
   prepare: "toggle" | "locked" | "none";
   prepared: boolean;
   canForget: boolean;
   swap: { canSwap: boolean; canReset: boolean; originalName: string } | null;
+}
+
+/**
+ * Every spell the character can cast, from any Spell Owner: the Spell Page rows (cast or not), and the Mystic
+ * Arcanum, granted, and at-will spells. The Actions tab reads its spell offers from this list, so both tabs
+ * share one castability.
+ */
+export function spellCastables(character: Character, catalogs: CharacterCatalogs): CastableSpell[] {
+  const compendium = catalogs.compendium ?? currentCompendium();
+  const evaluated = evaluateCharacter(character, catalogs);
+  const profiles = evaluated.spellProfiles;
+  const ledger = getSpellSlotLedger(character, evaluated);
+  const resources = spellPageResources(character, ledger, evaluated, catalogs, compendium);
+  const rows = profiles.flatMap((profile) =>
+    buildLevels(character, profile, profiles, catalogs, compendium, ledger).flatMap((level) => level.rows),
+  );
+  return [
+    ...rows,
+    ...resources.mysticArcanum.flatMap((tier) => (tier.castable ? [tier.castable] : [])),
+    ...resources.grantedCards.flatMap((card) => card.spells.map((spell) => spell.castable)),
+    ...resources.atWillCards.flatMap((card) => (card.castable ? [card.castable] : [])),
+  ];
+}
+
+/** The line a cast sheet shows for a row at a cast level, e.g. "+6 to hit · 5d6 fire"; empty when it rolls nothing. */
+export function castRowLine(row: CastableSpell, castLevel: number): string {
+  return row.details ? describeCastRolls(row.details, castLevel, row.castOwner) : "";
+}
+
+/** The character after a cast: the cost spent, and any concentration the spell starts at the level it is cast at. */
+export function castRowCharacter(character: Character, option: CastSlot | null, row: CastableSpell): Character {
+  return applyConcentratingCast(character, option, {
+    name: row.name,
+    source: row.source,
+    ownerKey: row.ownerKey,
+    level: row.castLevel,
+    details: row.details,
+  });
+}
+
+/** The question a cast asks first, when it would replace a held concentration; null when it casts at once. */
+export function castRowReplaceQuestion(character: Character, row: CastableSpell): string | null {
+  const held = replacedConcentration(character, row);
+  return held ? stopConcentrationQuestion(held) : null;
+}
+
+/** Publishes a spell's Rolls for a cast at `castLevel`. Rolls spend nothing: the caller spends the cost. */
+export function castRowRolls(
+  row: CastableSpell,
+  castLevel: number,
+  options: Omit<CastRollOptions, "name">,
+  rollAndPublish: RollAndPublish,
+): void {
+  if (!row.details) return;
+  castSpellRolls(row.details, castLevel, row.castOwner, { name: row.name, ...options }, rollAndPublish);
+}
+
+/** What the caster of a class profile adds to a cast's Rolls: its total level, ability modifier and attack bonus. */
+function castOwnerOf(
+  character: Character,
+  profile: { ability: AbilityKey; spellAttackBonus: number },
+  agonizingBlast: boolean,
+): CastRollOwner {
+  return {
+    characterLevel: totalLevel(character),
+    abilityModifier: effectiveScores(character).modifiers[profile.ability],
+    attackBonus: profile.spellAttackBonus,
+    agonizingBlast,
+  };
 }
 
 export interface SpellPageLevel {
@@ -129,6 +233,8 @@ export interface SpellPageGrantedSpell extends InnateSpellEntry {
   details?: SpellData;
   /** Uses left on the spell's resource counter, or its maximum when it has none. */
   remaining: number;
+  /** The spell as a castable spell, cast with its source's ability. */
+  castable: CastableSpell;
   blast?: AgonizingBlastText;
 }
 
@@ -150,6 +256,8 @@ export interface SpellPageArcanumTier extends MysticArcanumTierInfo {
   /** Null when the character has no Warlock profile. */
   dc: number | null;
   attackBonus: number | null;
+  /** The tier's spell as a castable spell, cast from the tier's one use. Null when no spell is chosen or no Warlock profile. */
+  castable: CastableSpell | null;
 }
 
 export interface SpellPageRitualEntry extends RitualBookEntry {
@@ -168,6 +276,8 @@ export interface SpellPageAtWillCard {
   invocationName: string;
   spellName: string;
   details?: SpellData;
+  /** The spell as a castable spell, cast free from the Warlock. Null when the character has no Warlock profile. */
+  castable: CastableSpell | null;
   blast?: AgonizingBlastText;
 }
 
@@ -195,7 +305,8 @@ export function spellPage(character: Character, catalogs: CharacterCatalogs, own
   const evaluated = evaluateCharacter(character, catalogs);
   const profiles = evaluated.spellProfiles;
   const open = profiles.find((p) => p.ownerKey === ownerKey) ?? profiles[0] ?? null;
-  const resources = spellPageResources(character, evaluated, catalogs, compendium);
+  const ledger = getSpellSlotLedger(character, evaluated);
+  const resources = spellPageResources(character, ledger, evaluated, catalogs, compendium);
 
   if (!open) {
     return {
@@ -233,7 +344,7 @@ export function spellPage(character: Character, catalogs: CharacterCatalogs, own
     listSubtitle: listSubtitle(character, open, compendium, alwaysPrepared, knownCount, subclassKnownCount),
     counts: countLabels(spellCounts(character, open, catalogs)),
     canAddSpells: !isMonk,
-    levels: buildLevels(character, open, profiles, catalogs, compendium),
+    levels: buildLevels(character, open, profiles, catalogs, compendium, ledger),
     profile: open,
     ...resources,
   };
@@ -245,11 +356,11 @@ export function spellPage(character: Character, catalogs: CharacterCatalogs, own
  */
 function spellPageResources(
   character: Character,
+  ledger: SpellbookLedger,
   evaluated: EvaluatedCharacter,
   catalogs: CharacterCatalogs,
   compendium: Compendium,
 ): SpellPageResources {
-  const ledger = getSpellSlotLedger(character, evaluated);
   const warlock = evaluated.spellProfiles.find((p) => p.className === "Warlock");
   const warlockLevel = classLevel(character, "warlock");
   const allowance = metamagicAllowance(character);
@@ -263,6 +374,7 @@ function spellPageResources(
       ...tier,
       dc: warlock?.spellSaveDc ?? null,
       attackBonus: warlock?.spellAttackBonus ?? null,
+      castable: arcanumCastable(character, tier, warlock, compendium),
     })),
     ritualBook: hasInvocation(character, "Book of Ancient Secrets")
       ? {
@@ -276,7 +388,7 @@ function spellPageResources(
       : null,
     grantedCards: (evaluated.grantedSpellSources ?? []).map((source) => ({
       ...source,
-      spells: source.spells.map((spell) => grantedSpell(character, spell, compendium)),
+      spells: source.spells.map((spell) => grantedSpell(character, source, spell, compendium)),
     })),
     lockedCards: evaluated.lockedPreparedCards ?? [],
     atWillCards: getAtWillInvocationSpells(character).map(({ invocationName, spellName }) => {
@@ -285,6 +397,7 @@ function spellPageResources(
         invocationName,
         spellName,
         details: compendium.findSpell(spellName),
+        castable: atWillCastable(character, spellName, warlock, compendium),
         ...(agonizing === null ? {} : { blast: agonizing }),
       };
     }),
@@ -298,14 +411,109 @@ function agonizingBlast(character: Character, spellName: string): AgonizingBlast
   return { badge: { label: "Agonizing Blast", tone: "accent" }, damage: getEldritchBlastDamage(character) };
 }
 
-function grantedSpell(character: Character, spell: InnateSpellEntry, compendium: Compendium): SpellPageGrantedSpell {
+/** A Mystic Arcanum tier's spell, cast from the tier's use with the Warlock's save and attack bonus. */
+function arcanumCastable(
+  character: Character,
+  tier: MysticArcanumTierInfo,
+  warlock: ClassSpellProfile | undefined,
+  compendium: Compendium,
+): CastableSpell | null {
+  if (!tier.chosenSpellName || !warlock) return null;
+  const details = compendium.findSpell(tier.chosenSpellName);
+  return {
+    name: tier.chosenSpellName,
+    source: details?.source ?? "",
+    ownerKey: warlock.ownerKey,
+    details,
+    castLevel: tier.spellLevel,
+    cast: arcanumOffer(
+      { spellLevel: tier.spellLevel, isSpent: tier.isSpent },
+      details ?? {},
+      { spellSaveDc: warlock.spellSaveDc },
+      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+    ),
+    castOwner: castOwnerOf(character, warlock, false),
+    castAttack: makesSpellAttack(details ?? {}),
+  };
+}
+
+/** An at-will invocation spell, cast free with the Warlock's owner and blocked only in Wild Shape. */
+function atWillCastable(
+  character: Character,
+  spellName: string,
+  warlock: ClassSpellProfile | undefined,
+  compendium: Compendium,
+): CastableSpell | null {
+  if (!warlock) return null;
+  const details = compendium.findSpell(spellName);
+  return {
+    name: spellName,
+    source: details?.source || "PHB",
+    ownerKey: `${warlock.className}__Invocation`,
+    details,
+    castLevel: details?.level ?? 0,
+    cast: atWillOffer(
+      details ?? {},
+      warlock,
+      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+    ),
+    castOwner: castOwnerOf(character, warlock, agonizingBlast(character, spellName) !== null),
+    castAttack: makesSpellAttack(details ?? {}),
+  };
+}
+
+function grantedSpell(
+  character: Character,
+  source: InnateSpellProfile,
+  spell: InnateSpellEntry,
+  compendium: Compendium,
+): SpellPageGrantedSpell {
   const agonizing = agonizingBlast(character, spell.name);
   const counter = spell.resourceCounterId ? character.resourceCounters?.[spell.resourceCounterId] : undefined;
+  const remaining = counter !== undefined ? counter.current : (spell.maxUses ?? 1);
+  const details = compendium.findSpell(spell.name, spell.source);
   return {
     ...spell,
-    details: compendium.findSpell(spell.name, spell.source),
-    remaining: counter !== undefined ? counter.current : (spell.maxUses ?? 1),
+    details,
+    remaining,
+    castable: innateCastable(character, source, spell, details, remaining, agonizing !== null),
     ...(agonizing === null ? {} : { blast: agonizing }),
+  };
+}
+
+/**
+ * An Innate Magic spell as a castable spell, rolled with its source's own ability, save DC and attack bonus. Its
+ * level is the level its entry casts it at. A source whose casting ability is not picked yet blocks the cast.
+ */
+function innateCastable(
+  character: Character,
+  source: InnateSpellProfile,
+  spell: InnateSpellEntry,
+  details: SpellData | undefined,
+  remaining: number,
+  agonizing: boolean,
+): CastableSpell {
+  const abilityNotSet = source.ability === undefined || source.spellSaveDc === undefined ? "Casting ability not set" : null;
+  return {
+    name: spell.name,
+    source: spell.source,
+    ownerKey: `${source.origin}__${source.title}`,
+    details,
+    castLevel: spell.level,
+    cast: innateOffer(
+      spell,
+      remaining,
+      details ?? {},
+      { spellSaveDc: source.spellSaveDc ?? 0 },
+      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }) ?? abilityNotSet,
+    ),
+    castOwner: {
+      characterLevel: totalLevel(character),
+      abilityModifier: source.ability ? effectiveScores(character).modifiers[source.ability] : 0,
+      attackBonus: source.spellAttackBonus ?? 0,
+      agonizingBlast: agonizing,
+    },
+    castAttack: makesSpellAttack(details ?? {}),
   };
 }
 
@@ -563,6 +771,7 @@ function buildLevels(
   profiles: ClassSpellProfile[],
   catalogs: CharacterCatalogs,
   compendium: Compendium,
+  ledger: SpellbookLedger,
 ): SpellPageLevel[] {
   const entriesByLevel = mergeEntries(character, profile, profiles, compendium);
   const restrictedSchools = learnableSpells(character, profile, {
@@ -570,13 +779,14 @@ function buildLevels(
     activeBooks: catalogs.activeBooks,
   }).restrictedSchools;
 
+  const druid = profiles.find((p) => p.className === "Druid") ?? null;
   const levels: SpellPageLevel[] = [];
   for (let level = 0; level <= 9; level++) {
     const entries = entriesByLevel.get(level) ?? [];
     if (entries.length === 0) continue;
     const hasAtWill = entries.some((e) => e.isAtWillInvocation);
     const title = level === 0 && hasAtWill ? "CANTRIPS & AT-WILL" : SPELL_LEVEL_NAMES[level].toUpperCase();
-    const rows = entries.map((entry) => buildRow(character, profile, level, entry, restrictedSchools));
+    const rows = entries.map((entry) => buildRow(character, profile, level, entry, restrictedSchools, ledger, druid));
     levels.push({ level, title, rows });
   }
   return levels;
@@ -588,6 +798,8 @@ function buildRow(
   level: number,
   entry: SpellEntry,
   restrictedSchools: string[],
+  ledger: SpellbookLedger,
+  druid: ClassSpellProfile | null,
 ): SpellPageRow {
   const school = entry.details?.school;
   const agonizing = agonizingBlast(character, entry.name);
@@ -644,6 +856,7 @@ function buildRow(
     level > 0 &&
     isSubclassSpellReplaceable(profile.className, profile.subclass, level);
 
+  const prepared = isPrepared(character, profile, { name: entry.name, source: entry.source, ownerKey: entry.ownerKey });
   return {
     name: entry.name,
     source: entry.source,
@@ -653,7 +866,7 @@ function buildRow(
     subtitle,
     badges,
     prepare,
-    prepared: isPrepared(character, profile, { name: entry.name, source: entry.source, ownerKey: entry.ownerKey }),
+    prepared,
     canForget,
     swap: swappable
       ? {
@@ -662,5 +875,36 @@ function buildRow(
           originalName: entry.originalName || entry.name,
         }
       : null,
+    cast: isCastable(profile, level, entry, prepared)
+      ? entry.isAtWillInvocation
+        ? atWillOffer(
+            entry.details ?? {},
+            profile,
+            wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+          )
+        : castOffer(
+            ledger,
+            { level, savingThrows: entry.details?.savingThrows },
+            profile,
+            wildShapeCastBlock(character, {
+              druidSpell: druid !== null && entry.ownerKey === druid.ownerKey,
+              druidLevel: druid?.level ?? 0,
+            }),
+          )
+      : null,
+    castLevel: entry.isAtWillInvocation ? (entry.details?.level ?? 0) : level,
+    castOwner: castOwnerOf(character, profile, agonizing !== null),
+    castAttack: makesSpellAttack(entry.details ?? {}),
   };
+}
+
+/**
+ * Whether a row can be cast. At-will invocations always can, for nothing. Cantrips always can; a levelled spell can
+ * when it is always prepared, or known by a caster with no prepared limit, or prepared. Ki spells cost Ki.
+ */
+function isCastable(profile: ClassSpellProfile, level: number, entry: SpellEntry, prepared: boolean): boolean {
+  if (entry.isAtWillInvocation) return true;
+  if (level === 0) return true;
+  if (profile.className === "Monk" || (entry.details?.kiCost ?? 0) > 0) return false;
+  return Boolean(entry.isAlwaysPrepared) || profile.preparedLimit === undefined || prepared;
 }

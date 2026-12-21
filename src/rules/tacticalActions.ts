@@ -14,6 +14,8 @@ import {
   superiorityDieLabel,
 } from "./combatDice.ts";
 import { getChosenManeuvers } from "./ruleChoices.ts";
+import { describeCastDamage, makesSpellAttack } from "./spellCast.ts";
+import type { CastableSpell } from "./spellPage.ts";
 import { currentCompendium, type Compendium } from "../services/compendium.ts";
 
 export interface TacticalCardItem {
@@ -35,6 +37,8 @@ export interface TacticalSpellAttack {
   range: string;
   desc: string;
   kiCost?: number;
+  /** The spell's cast offer and Rolls, from the same castable the Spells tab casts. Absent when no castable matches. */
+  castable?: CastableSpell;
 }
 
 export interface TacticalManeuverItem {
@@ -144,15 +148,10 @@ function formatMod(val: number): string {
   return val >= 0 ? `+${val}` : `${val}`;
 }
 
-/**
- * Whether a spell calls for a spell attack roll: its Catalog record's structured attack-type field
- * ("M" melee, "R" ranged, "O" other) when present, else its text naming a melee or ranged spell attack.
- * Save-based and utility spells make no attack, so their rows carry no attack bonus.
- */
-function makesSpellAttack(sp: { spellAttack?: string[]; description?: string }): boolean {
-  if (sp.spellAttack && sp.spellAttack.length > 0) return true;
-  const text = (sp.description || "").toLowerCase();
-  return text.includes("melee spell attack") || text.includes("ranged spell attack");
+/** The castable a listed spell reads its offer from: the one of its own owner when there is one, else the first of that name. */
+function castableFor(castables: readonly CastableSpell[], normName: string, ownerKey?: string): CastableSpell | undefined {
+  const named = castables.filter((c) => c.name.toLowerCase() === normName);
+  return named.find((c) => c.ownerKey === ownerKey) ?? named[0];
 }
 
 /**
@@ -166,6 +165,8 @@ export function getTacticalActionLedger(
     activeBooks: ActiveBooks;
     /** Defaults to the process-wide current Compendium. */
     compendium?: Compendium;
+    /** The character's castable spells (`spellCastables`). A listed spell with a matching one carries its offer. */
+    castables?: readonly CastableSpell[];
   }
 ): TacticalActionLedger {
   const compendium = catalogs?.compendium ?? currentCompendium();
@@ -196,19 +197,27 @@ export function getTacticalActionLedger(
     );
   };
 
-  const candidateSpells: { name: string; source: string; kiCost?: number; spellObj?: any; attackBonus?: number }[] = [
+  const castables = catalogs?.castables ?? [];
+  const candidateSpells: {
+    name: string;
+    source: string;
+    ownerKey?: string;
+    kiCost?: number;
+    spellObj?: any;
+    attackBonus?: number;
+  }[] = [
     ...(character.knownSpells || []).map((k) => {
       const profile = profileForSpell(k);
-      return { name: k.name, source: k.source, attackBonus: profile?.spellAttackBonus };
+      return { name: k.name, source: k.source, ownerKey: k.ownerKey, attackBonus: profile?.spellAttackBonus };
     }),
   ];
 
   for (const prof of spellProfiles) {
     for (const sp of prof.subclassKnownSpells || []) {
-      candidateSpells.push({ name: sp.name, source: sp.source, kiCost: sp.kiCost, spellObj: sp, attackBonus: prof.spellAttackBonus });
+      candidateSpells.push({ name: sp.name, source: sp.source, ownerKey: prof.ownerKey, kiCost: sp.kiCost, spellObj: sp, attackBonus: prof.spellAttackBonus });
     }
     for (const sp of prof.alwaysPreparedSpells || []) {
-      candidateSpells.push({ name: sp.name, source: sp.source, kiCost: sp.kiCost, spellObj: sp, attackBonus: prof.spellAttackBonus });
+      candidateSpells.push({ name: sp.name, source: sp.source, ownerKey: prof.ownerKey, kiCost: sp.kiCost, spellObj: sp, attackBonus: prof.spellAttackBonus });
     }
   }
 
@@ -227,7 +236,11 @@ export function getTacticalActionLedger(
         k.kiCost !== undefined);
 
     if (sp && isDamagingOrCombat) {
+      const castable = castableFor(castables, norm, k.ownerKey);
       let damage = sp.level === 0 ? "Cantrip scaling" : k.kiCost ? `${k.kiCost} Ki` : "Spell attack";
+      if (castable?.details?.rolls?.length && !k.kiCost) {
+        damage = describeCastDamage(castable.details, castable.castLevel, castable.castOwner);
+      }
       if (norm === "eldritch blast") {
         damage = getEldritchBlastDamage(character);
       }
@@ -240,6 +253,7 @@ export function getTacticalActionLedger(
         range: sp.range || "60 ft",
         desc: sp.description || "",
         kiCost: k.kiCost,
+        castable,
       });
     }
   }

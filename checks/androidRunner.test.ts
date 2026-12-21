@@ -39,10 +39,23 @@ import {
   screenshotName,
   sdkPaths,
   selected,
+  typeIntoFocusedField,
   unmatchedOnlyTerms,
 } from "../scripts/lib/android-runner.mjs";
 import { buildScreens, buildSeed } from "../scripts/lib/scenarios.mjs";
 import { parseE2eSeed } from "../src/services/e2eSeedImport.ts";
+
+// Typing into the focused field replaces its text, then sends Enter, the done key of a numeric keypad: the
+// keyboard closes, so it does not cover the sheet's buttons the next step taps.
+test("typing into the focused field clears it, types the digits and sends Enter to close the keyboard", () => {
+  const sent: string[][] = [];
+  typeIntoFocusedField((args: string[]) => void sent.push(args), "12");
+  assert.deepEqual(sent, [
+    ["shell", "input", "keyevent", "KEYCODE_MOVE_END", ...Array(12).fill("KEYCODE_DEL")],
+    ["shell", "input", "text", "12"],
+    ["shell", "input", "keyevent", "KEYCODE_ENTER"],
+  ]);
+});
 
 // The native screenshot runner core (scripts/lib/android-runner.mjs, driven by scripts/layout-android.mjs).
 // Every device interaction goes through one injectable executor `run(command, args, options)`, so these
@@ -1019,10 +1032,10 @@ test("a tab whose target never shows fails the scenario, saves the -FAILED.png s
   assert.ok(world.errors.join("\n").includes("[360dp] Stats"));
   assert.equal(world.callsTo("input tap").length, 0);
   // The failed step target is a failure after launch: every selected scenario (ONLY "Stats" matches
-  // six) saves its stuck screen as -FAILED.png, and no normal screenshot is taken.
+  // seven) saves its stuck screen as -FAILED.png, and no normal screenshot is taken.
   const failed = join(shots, "Stats-360-FAILED.png");
-  assert.equal(world.callsTo("screencap").length, 6);
-  assert.equal(world.callsTo("pull").length, 6);
+  assert.equal(world.callsTo("screencap").length, 7);
+  assert.equal(world.callsTo("pull").length, 7);
   assert.ok(world.callsTo("screencap").every((c) => (c.args.at(-1) as string).includes("-FAILED.png")));
   assert.ok(existsSync(failed));
   assert.deepEqual([...readFileSync(failed).subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
