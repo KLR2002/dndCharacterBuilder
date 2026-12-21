@@ -49,7 +49,7 @@ export const ActionsTab: React.FC = () => {
     return evaluateCharacter(currentCharacter, { compendium: currentCompendium(), activeBooks });
   }, [currentCharacter, activeBooks]);
 
-  // The castable spells the Spells tab casts from, so a spell row's Cast offer is the same one
+  // The same cast offers the Spells tab shows
   const castables = useMemo(() => {
     if (!currentCharacter) return [];
     return spellCastables(currentCharacter, { compendium: currentCompendium(), activeBooks });
@@ -639,9 +639,9 @@ export const ActionsTab: React.FC = () => {
         </Card>
       </View>
 
-      {/* Detail Modal */}
       {castDialogs}
 
+      {/* Detail Modal */}
       <DetailModal
         visible={detailModal.visible}
         title={detailModal.title}

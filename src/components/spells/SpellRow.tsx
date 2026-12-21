@@ -71,7 +71,6 @@ export const SpellRow: React.FC<SpellRowProps> = ({ row, isLast, actions }) => {
         <Text style={{ color: theme.textMuted, fontSize: 11 }}>{row.subtitle}</Text>
       </TouchableOpacity>
 
-      {/* Cast: greyed out with the reason when no slot fits */}
       {row.cast && (
         <CastButton
           name={row.name}

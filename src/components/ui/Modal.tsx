@@ -191,7 +191,6 @@ export const Modal: React.FC<CustomModalProps> = ({
         ) : null}
       </View>
 
-      {/* Body: a modal with only a footer has no body band */}
       {children ? (
         <ScrollView
           style={styles.body}
