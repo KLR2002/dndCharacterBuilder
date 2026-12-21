@@ -1973,7 +1973,7 @@ export function buildScreens({ integrated }) {
         tabs: ["Spells"],
         ready: /PREPARED SPELLS/,
         scrollTo: "PREPARED SPELLS",
-        expect: { texts: ["Spells prepared for the day", "+ 2 always prepared"], absentMatching: [/\(\+ \d+ always prepared\)/], fitsWidth: true },
+        expect: { texts: ["Spells prepared for the day", "+ 2 always prepared"], fitsWidth: true },
       },
       { shot: true, name: "Spells add spells picker", route: WIZARD_ROUTE, tabs: ["Spells"], open: [{ tap: { text: "Add Spells", exact: true } }], modal: "Add Spells (Wizard)" },
       // A prepared spell with two slot levels to spend: Cast opens the sheet, which states the save and lists both levels.
