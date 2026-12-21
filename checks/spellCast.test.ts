@@ -92,6 +92,52 @@ test("a levelled spell offers each free slot level at or above its level, lowest
   assert.deepEqual(remaining.state === "spend" ? remaining.options : [], [{ kind: "slot", level: 2 }]);
 });
 
+test("a spell with no At Higher Levels text gets one option: the lowest free slot at or above its level", () => {
+  const identify = spell("Identify");
+  assert.equal(identify.higherLevels, null);
+  assert.deepEqual(offerFor(wizard3, "Identify"), {
+    state: "spend",
+    options: [{ kind: "slot", level: 1 }],
+    save: null,
+  });
+
+  const level1Empty = makeChar({
+    classes: [{ className: "Wizard", source: "PHB", level: 3 }],
+    usedSpellSlots: { 1: 4 },
+  });
+  assert.deepEqual(offerFor(level1Empty, "Identify"), {
+    state: "spend",
+    options: [{ kind: "slot", level: 2 }],
+    save: null,
+  });
+});
+
+test("a blank At Higher Levels text counts as none", () => {
+  const offer = castOffer(getSpellSlotLedger(wizard3), { level: 1, higherLevels: "   " }, { spellSaveDc: 13 });
+  assert.deepEqual(offer, { state: "spend", options: [{ kind: "slot", level: 1 }], save: null });
+});
+
+test("a spell with At Higher Levels text keeps every free level, lowest first", () => {
+  const offer = castOffer(
+    getSpellSlotLedger(wizard3),
+    { level: 1, higherLevels: "When you cast this spell using a spell slot of 2nd level or higher, it grows." },
+    { spellSaveDc: 13 },
+  );
+  assert.deepEqual(offer, {
+    state: "spend",
+    options: [
+      { kind: "slot", level: 1 },
+      { kind: "slot", level: 2 },
+    ],
+    save: null,
+  });
+});
+
+test("a spell with no At Higher Levels text offers the pact slot before a standard slot at the same level", () => {
+  const offer = castOffer(getSpellSlotLedger(wizard3Warlock3), { level: 2, higherLevels: null }, { spellSaveDc: 13 });
+  assert.deepEqual(offer, { state: "spend", options: [{ kind: "pact", level: 2 }], save: null });
+});
+
 test("at one level a pact slot is offered before a standard slot", () => {
   const offer = offerFor(wizard3Warlock3, "Hold Person");
   assert.equal(offer.state, "spend");
