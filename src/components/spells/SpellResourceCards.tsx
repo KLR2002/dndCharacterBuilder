@@ -23,7 +23,6 @@ export interface SpellResourceActions {
   onToggleSlot: (level: number, slotIndex: number) => void;
   /** Casts a Mystic Arcanum's spell from its use; a held Cast passes the d20 mode. */
   onCast: (spell: CastableSpell, mode?: D20Mode) => void;
-  /** Restores a spent Mystic Arcanum use. */
   onToggleArcanumCast: (level: number) => void;
   onShowSpell: (spell: SpellData | undefined) => void;
   onShowDetail: (detail: SpellDetailPayload) => void;

@@ -733,8 +733,8 @@ const HP_SHEET = parseDump(
 );
 
 test("a field under a page backdrop listed before it is tapped at its centre: the backdrop is drawn beneath", async () => {
-  // The Amount field: the backdrop covers every point of the screen, but it is listed before the field and so
-  // does not take the tap. Before the fix the field had no uncovered point and the open step never showed.
+  // The backdrop covers every point of the screen but is listed before the Amount field, so it does not take the
+  // tap: the tap lands on the field's centre.
   const world = playerWorld([HP_SHEET]);
   const result = await play(world, { name: "t", route: "/x", open: [{ tap: { label: "Amount", exact: true } }], ready: "Hit Points" });
   assert.equal(result.error, null);

@@ -310,7 +310,12 @@ export const StatsTab: React.FC = () => {
                 }}
                 style={[styles.conditionBadge, { backgroundColor: theme.danger + "25", borderColor: theme.danger }]}>
                 <Text style={{ color: theme.danger, fontSize: 12, fontWeight: "600" }}>{concentrationLabel(concentrationRecord)}</Text>
-                <TouchableOpacity onPress={() => toggleCondition("Concentration")} style={{ paddingLeft: 4 }} hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Stop concentrating"
+                  onPress={() => toggleCondition("Concentration")}
+                  style={{ paddingLeft: 4 }}
+                  hitSlop={{ top: 17, bottom: 17, left: 17, right: 17 }}>
                   <Ionicons name="close-circle" size={14} color={theme.danger} />
                 </TouchableOpacity>
               </TouchableOpacity>

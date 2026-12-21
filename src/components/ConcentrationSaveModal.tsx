@@ -21,10 +21,7 @@ interface ConcentrationSaveModalProps {
   onClose: () => void;
 }
 
-/**
- * The Concentration Save prompt: the DC and a Constitution save, then Keep once a failed save has ended the
- * concentration. The owner mounts it only while a save is asked for.
- */
+/** The owner mounts it only while a save is asked for. */
 export const ConcentrationSaveModal: React.FC<ConcentrationSaveModalProps> = ({ request, onRoll, onKeep, onClose }) => {
   const { theme } = useAppTheme();
   const [modeOpen, setModeOpen] = useState(false);
