@@ -1,6 +1,7 @@
 # 08: Cast rolls the spell's dice
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged; red-green at the roll plan and describe helpers; browser run for an attack, a save spell and a cantrip; Android sheet and dice card opened; the Advantage/Disadvantage hold on the Cast button was checked by tests and on the web, not on a device
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -17,10 +18,10 @@ Cast makes the spell's Rolls: attack with damage, damage with the save DC, or he
 
 ## Acceptance Criteria
 
-- [ ] AC-8: each set of dice is its own Roll in the Roll Log, upcast to the chosen level, scaled by character level for a cantrip, with the owner's modifier where marked; extra darts, rays or targets add no Roll.
-- [ ] AC-9: an attack rolls with its damage in the chosen mode and a natural 20 doubles the damage dice; a save spell shows DC and ability (in the Roll's label when no sheet opened); healing and temporary HP are rolled and no HP changes.
-- [ ] AC-10: a synced format 18 catalog still spends the cost and rolls only the spell attack; the out-of-date notice shows.
-- [ ] AC-19b: the sheet shows what will be rolled at the chosen level; holding Cast, in the sheet or on the row, offers Advantage or Disadvantage for an attack.
+- [x] AC-8: each set of dice is its own Roll in the Roll Log, upcast to the chosen level, scaled by character level for a cantrip, with the owner's modifier where marked; extra darts, rays or targets add no Roll.
+- [x] AC-9: an attack rolls with its damage in the chosen mode and a natural 20 doubles the damage dice; a save spell shows DC and ability (in the Roll's label when no sheet opened); healing and temporary HP are rolled and no HP changes.
+- [x] AC-10: a synced format 18 catalog still spends the cost and rolls only the spell attack; the out-of-date notice shows.
+- [x] AC-19b: the sheet shows what will be rolled at the chosen level; holding Cast, in the sheet or on the row, offers Advantage or Disadvantage for an attack.
 
 ## Verification
 

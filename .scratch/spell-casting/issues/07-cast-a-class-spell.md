@@ -1,6 +1,7 @@
 # 07: Cast a class spell from the Spells tab
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged; red-green at the cast rules and Spell Page; browser and Android screenshots opened (sheet, blocked row, row at 320 and 393); the 320 row-squeeze it caused was repaired and re-checked
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -18,11 +19,11 @@ Castable class spell rows get a Cast button. A spell with more than one allowed 
 
 ## Acceptance Criteria
 
-- [ ] AC-4a: each level at or above the spell's level with a free spell or pact slot, lowest first as default; a cantrip costs nothing.
-- [ ] AC-5: Cast is blocked with one line, for example "No 3rd-level or higher slots".
-- [ ] AC-7: exactly one slot is spent; the existing ticks show it and can be unticked.
-- [ ] AC-18a: Cast is on prepared, known, always-prepared and cantrip rows, and not on unprepared, Ritual Book or Ki rows.
-- [ ] AC-19a: levels, the save DC if any and one Cast button; no sheet when there is nothing to choose; rows and sheet fit at 320, 393, 768 and 1280 and on Android.
+- [x] AC-4a: each level at or above the spell's level with a free spell or pact slot, lowest first as default; a cantrip costs nothing.
+- [x] AC-5: Cast is blocked with one line, for example "No 3rd-level or higher slots".
+- [x] AC-7: exactly one slot is spent; the existing ticks show it and can be unticked.
+- [x] AC-18a: Cast is on prepared, known, always-prepared and cantrip rows, and not on unprepared, Ritual Book or Ki rows.
+- [x] AC-19a: levels, the save DC if any and one Cast button; no sheet when there is nothing to choose; rows and sheet fit at 320, 393, 768 and 1280 and on Android.
 
 ## Verification
 

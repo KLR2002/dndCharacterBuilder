@@ -1,6 +1,7 @@
 # 09: Casting starts Concentration
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged; red-green at the replace rules; replace dialog opened on web and Android; the Cancel mutation was caught by a timeout rather than an assertion
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -15,8 +16,8 @@ Casting a concentration spell records it with its Spell Owner and level. While a
 
 ## Acceptance Criteria
 
-- [ ] AC-11: the Character records the spell, its owner and the level it was cast at.
-- [ ] AC-12: "Stop concentrating on Bless?" (or without a name for a hand-picked one); confirm casts and replaces; cancel spends nothing, rolls nothing and keeps the old record.
+- [x] AC-11: the Character records the spell, its owner and the level it was cast at.
+- [x] AC-12: "Stop concentrating on Bless?" (or without a name for a hand-picked one); confirm casts and replaces; cancel spends nothing, rolls nothing and keeps the old record.
 
 ## Verification
 

@@ -1,6 +1,7 @@
 # 06: Damage asks for a Concentration Save
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged; red-green at the save rules (DC table, temp HP, Wild Shape hit), mutation-checked roll, close and Keep; browser pass and Android prompt screenshot opened; the DC 12 case is covered by tests only; the held Advantage/Disadvantage sheet was seen on the web only
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -16,9 +17,9 @@ When 2 or more damage is applied to a concentrating character, a prompt shows th
 
 ## Acceptance Criteria
 
-- [ ] AC-14: 2 or more damage through any HP control, even if temp HP absorbs it, shows DC max(10, floor(damage / 2)) from the whole hit, including a Wild Shape's damage plus leftover; 1 damage, healing, temp HP and setting HP do not; HP 0 ends concentration with no prompt.
-- [ ] AC-15: the roll uses the sheet's Constitution saving throw bonus, with Advantage or Disadvantage on hold; a total at or above the DC keeps concentration; a lower one ends it and offers Keep.
-- [ ] AC-19c: the prompt fits at 320, 393, 768 and 1280 and on Android.
+- [x] AC-14: 2 or more damage through any HP control, even if temp HP absorbs it, shows DC max(10, floor(damage / 2)) from the whole hit, including a Wild Shape's damage plus leftover; 1 damage, healing, temp HP and setting HP do not; HP 0 ends concentration with no prompt.
+- [x] AC-15: the roll uses the sheet's Constitution saving throw bonus, with Advantage or Disadvantage on hold; a total at or above the DC keeps concentration; a lower one ends it and offers Keep.
+- [x] AC-19c: the prompt fits at 320, 393, 768 and 1280 and on Android.
 
 ## Verification
 

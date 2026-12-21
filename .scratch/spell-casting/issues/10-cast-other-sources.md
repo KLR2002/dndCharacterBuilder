@@ -1,6 +1,7 @@
 # 10: Cast Mystic Arcanum, Innate Magic and at-will spells
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged; red-green at arcanum, innate and at-will offers; Android arcanum, innate (used counter) and at-will rows opened at 320 and 393; the dice button can cover a Cast button at the edge of a scroll position, as it does for every right-aligned row control
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -15,8 +16,8 @@ Mystic Arcanum, Innate Magic and at-will entries get the same Cast: it spends th
 
 ## Acceptance Criteria
 
-- [ ] AC-4b: an at-will spell costs nothing; a Mystic Arcanum or Innate Magic spell costs its own use at the level that use gives, and is blocked with a reason once used.
-- [ ] AC-18b: Cast is on Mystic Arcanum, Innate Magic and at-will entries.
+- [x] AC-4b: an at-will spell costs nothing; a Mystic Arcanum or Innate Magic spell costs its own use at the level that use gives, and is blocked with a reason once used.
+- [x] AC-18b: Cast is on Mystic Arcanum, Innate Magic and at-will entries.
 
 ## Verification
 

@@ -1,6 +1,7 @@
 # 12: Cast from the Actions tab
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** merged; red-green at the ledger (real dice, castable offers, Wild Shape reason); one shared cast flow (guard test); browser run from Actions (cantrip free, slot spent, concentration, replace, Wild Shape); Android row and sheet opened at 320 and 393
 
 Spec: `.scratch/spell-casting/spec.md`
 
@@ -14,7 +15,7 @@ Spell rows on the Actions tab get a Cast button that opens the same sheet. The e
 
 ## Acceptance Criteria
 
-- [ ] AC-18c: castable spells' rows have Cast with the same behaviour as on the Spells tab (cost, blocks, concentration, rolls); badges show real dice.
+- [x] AC-18c: castable spells' rows have Cast with the same behaviour as on the Spells tab (cost, blocks, concentration, rolls); badges show real dice.
 
 ## Verification
 
