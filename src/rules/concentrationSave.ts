@@ -68,7 +68,9 @@ export function concentrationSaveRollEntry(input: ConcentrationSaveRollInput): R
     source,
     characterName: input.characterName,
     d20Mode: input.mode,
-    followUp: kept ? undefined : { label: "Keep", onPress: () => input.onKeep(keepConcentrationPatch(input.held)) },
+    followUp: kept
+      ? undefined
+      : { label: "Keep concentration", rolls: false, onPress: () => input.onKeep(keepConcentrationPatch(input.held)) },
   };
 }
 

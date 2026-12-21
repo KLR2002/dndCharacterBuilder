@@ -252,7 +252,39 @@ test("a reviewed override names the one roll a spell makes, whatever the extract
       { label: "necrotic damage", scaling: { "1": "1d12", "5": "2d12" } },
     ],
   });
-  assert.deepStrictEqual(rolls, [{ kind: "damage", dice: "1d8", type: "necrotic", cantrip: { 1: "1d8", 5: "2d8", 11: "3d8", 17: "4d8" } }]);
+  assert.deepStrictEqual(rolls, TOLL_THE_DEAD_ROLLS);
+});
+
+const TOLL_THE_DEAD_ROLLS = [
+  {
+    kind: "damage",
+    dice: "1d8",
+    type: "necrotic",
+    cantrip: { 1: "1d8", 5: "2d8", 11: "3d8", 17: "4d8" },
+    choice: "Target at full HP",
+  },
+  {
+    kind: "damage",
+    dice: "1d12",
+    type: "necrotic",
+    cantrip: { 1: "1d12", 5: "2d12", 11: "3d12", 17: "4d12" },
+    choice: "Target missing HP",
+  },
+];
+
+test("Toll the Dead's two dice are alternatives labelled by the target's hit points, in both sources", () => {
+  const raw = { name: "Toll the Dead", entries: ["Sample sentence with {@damage 1d8} in it."] };
+  assert.deepStrictEqual(spellRollsOf({ ...raw, source: "XGE" }), TOLL_THE_DEAD_ROLLS);
+  assert.deepStrictEqual(spellRollsOf({ ...raw, source: "XPHB" }), TOLL_THE_DEAD_ROLLS);
+});
+
+test("Storm of Vengeance's PHB copy rolls the cloud's 2d6 thunder when it appears, as the 2024 copy does", () => {
+  const rolls = spellRollsOf({
+    name: "Storm of Vengeance",
+    source: "PHB",
+    entries: ["Sample sentence with {@damage 2d6} and {@damage 1d6} in it."],
+  });
+  assert.deepStrictEqual(rolls, [{ kind: "damage", dice: "2d6", type: "thunder" }]);
 });
 
 // The 2024 (XPHB) copies of the reviewed spells, each read from an invented sentence with two dice tags, so the
@@ -261,7 +293,7 @@ const XPHB_ROLLS: [name: string, expected: unknown][] = [
   ["Call Lightning", [{ kind: "damage", dice: "3d10", type: "lightning", perSlot: { dice: "1d10", every: 1 } }]],
   ["Delayed Blast Fireball", [{ kind: "damage", dice: "12d6", type: "fire", perSlot: { dice: "1d6", every: 1 } }]],
   ["Storm of Vengeance", [{ kind: "damage", dice: "2d6", type: "thunder" }]],
-  ["Toll the Dead", [{ kind: "damage", dice: "1d8", type: "necrotic", cantrip: { 1: "1d8", 5: "2d8", 11: "3d8", 17: "4d8" } }]],
+  ["Toll the Dead", TOLL_THE_DEAD_ROLLS],
   ["Spirit Guardians", undefined],
   ["Fire Shield", undefined],
   ["Prismatic Spray", undefined],

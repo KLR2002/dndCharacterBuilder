@@ -216,11 +216,15 @@ export interface CastRollOwner {
   agonizingBlast?: boolean;
 }
 
-/** One set of dice a cast rolls: a damage, healing or temporary HP pool, e.g. "5d6" or "1d8 + 3". */
+/**
+ * One set of dice a cast rolls: a damage, healing or temporary HP pool, e.g. "5d6" or "1d8 + 3". `label` is the
+ * alternative it was chosen as, when the spell offers alternatives.
+ */
 export interface CastRollPool {
   kind: SpellRoll["kind"];
   pool: string;
   type?: string;
+  label?: string;
 }
 
 /** The d20 a cast rolls for an attack spell, and the pools it rolls, at one cast level. */
@@ -229,18 +233,71 @@ export interface CastRollPlan {
   pools: CastRollPool[];
 }
 
+/** One alternative a spell's Rolls offer, by its index among them, with the dice it rolls at the cast's levels. */
+export interface CastRollAlternative {
+  index: number;
+  label: string;
+  text: string;
+}
+
 interface ParsedPool {
   dice: { count: number; sides: number }[];
   modifier: number;
 }
 
-/** The Rolls a cast makes at `castLevel`: the attack, if the spell makes one, and each set of dice it rolls. */
-export function planCastRolls(spell: CastRollSpell, castLevel: number, owner: CastRollOwner): CastRollPlan {
-  const attack = makesSpellAttack(spell) ? { modifier: owner.attackBonus } : null;
-  const pools: CastRollPool[] = [];
+/** Rolls without a `choice` are rolled every time; Rolls with one are alternatives, and a cast rolls exactly one. */
+type CastRollGroup = { fixed: CastRollPool } | { choices: (CastRollPool & { index: number })[] };
+
+function castRollGroups(spell: CastRollSpell, castLevel: number, owner: CastRollOwner): CastRollGroup[] {
+  const groups: CastRollGroup[] = [];
+  let choices: (CastRollPool & { index: number })[] | null = null;
+  let alternatives = 0;
   for (const roll of spell.rolls ?? []) {
     const pool = poolAt(roll, spell.level, castLevel, owner);
-    if (pool !== null) pools.push({ kind: roll.kind, pool, ...(roll.type ? { type: roll.type } : {}) });
+    if (roll.choice === undefined) {
+      if (pool !== null) groups.push({ fixed: poolOf(roll, pool) });
+      continue;
+    }
+    if (choices === null) {
+      choices = [];
+      groups.push({ choices });
+    }
+    const index = alternatives++;
+    if (pool !== null) choices.push({ ...poolOf(roll, pool), index });
+  }
+  return groups;
+}
+
+function poolOf(roll: SpellRoll, pool: string): CastRollPool {
+  return {
+    kind: roll.kind,
+    pool,
+    ...(roll.type ? { type: roll.type } : {}),
+    ...(roll.choice !== undefined ? { label: roll.choice } : {}),
+  };
+}
+
+/** The alternatives a spell's Rolls offer at one cast, in the order the spell gives them. */
+export function castRollAlternatives(spell: CastRollSpell, castLevel: number, owner: CastRollOwner): CastRollAlternative[] {
+  return castRollGroups(spell, castLevel, owner).flatMap((group) =>
+    "choices" in group ? group.choices.map((c) => ({ index: c.index, label: c.label ?? "", text: poolText(c) })) : [],
+  );
+}
+
+/**
+ * The Rolls a cast makes at `castLevel`: the attack, if the spell makes one, and each set of dice it rolls. Of a
+ * spell's alternatives only the one at `alternative` (its index) is rolled; with none named, the first.
+ */
+export function planCastRolls(spell: CastRollSpell, castLevel: number, owner: CastRollOwner, alternative?: number): CastRollPlan {
+  const attack = makesSpellAttack(spell) ? { modifier: owner.attackBonus } : null;
+  const pools: CastRollPool[] = [];
+  for (const group of castRollGroups(spell, castLevel, owner)) {
+    if ("fixed" in group) {
+      pools.push(group.fixed);
+      continue;
+    }
+    const chosen = alternative === undefined ? group.choices[0] : group.choices.find((c) => c.index === alternative);
+    if (chosen) pools.push(chosen);
   }
   return { attack, pools };
 }
@@ -297,13 +354,30 @@ export function describeCastRolls(spell: CastRollSpell, castLevel: number, owner
   const plan = planCastRolls(spell, castLevel, owner);
   const parts: string[] = [];
   if (plan.attack) parts.push(`${formatModifier(plan.attack.modifier)} to hit`);
-  parts.push(...plan.pools.map(poolText));
+  parts.push(...castRollParts(spell, castLevel, owner));
   return parts.join(" · ");
 }
 
 /** The dice a cast rolls without the attack bonus, e.g. "1d10 fire"; empty when it rolls no dice. */
 export function describeCastDamage(spell: CastRollSpell, castLevel: number, owner: CastRollOwner): string {
-  return planCastRolls(spell, castLevel, owner).pools.map(poolText).join(" · ");
+  return castRollParts(spell, castLevel, owner).join(" · ");
+}
+
+/** Each roll group as text; alternatives are joined with "or" in the place of the first of them. */
+function castRollParts(spell: CastRollSpell, castLevel: number, owner: CastRollOwner): string[] {
+  return castRollGroups(spell, castLevel, owner)
+    .map((group) => ("fixed" in group ? poolText(group.fixed) : alternativesText(group.choices)))
+    .filter((text) => text !== "");
+}
+
+/** "1d8 or 1d12 necrotic": the dice of each alternative, with the type they share once. */
+function alternativesText(choices: CastRollPool[]): string {
+  if (choices.length === 0) return "";
+  const [first] = choices;
+  const shareType = choices.every((c) => c.kind === first.kind && c.type === first.type);
+  if (!shareType) return choices.map(poolText).join(" or ");
+  const dice = choices.map((c) => c.pool).join(" or ");
+  return [dice, poolText({ ...first, pool: "" })].filter(Boolean).join(" ");
 }
 
 function poolText(pool: CastRollPool): string {
@@ -324,6 +398,8 @@ export interface CastRollOptions {
   save?: CastSave | null;
   /** Advantage or Disadvantage for an attack's d20. */
   mode?: D20Mode;
+  /** The index of the spell's alternative Rolls to roll (see `castRollAlternatives`); the first when unset. */
+  alternative?: number;
 }
 
 /**
@@ -339,12 +415,12 @@ export function castSpellRolls(
   rollAndPublish: RollAndPublish,
   random?: RandomSource,
 ): void {
-  const plan = planCastRolls(spell, castLevel, owner);
+  const plan = planCastRolls(spell, castLevel, owner, options.alternative);
   const mode = options.mode ?? "none";
   const saveText = options.save ? ` · DC ${options.save.dc} ${options.save.ability} save` : "";
   const sourceOf = (pool: CastRollPool) => {
     const word = pool.kind === "damage" ? [pool.type, "damage"].filter(Boolean).join(" ") : KIND_WORD[pool.kind];
-    return `${options.name} · ${word}${saveText}`;
+    return `${options.name} · ${[word, pool.label].filter(Boolean).join(" · ")}${saveText}`;
   };
   // A natural 20 doubles the first pool only: a later pool of the same spell (Acid Arrow's delayed damage, the
   // explosion of Ice Knife) is a separate effect and rolls normally.

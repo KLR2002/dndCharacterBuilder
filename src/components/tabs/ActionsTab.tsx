@@ -410,7 +410,7 @@ export const ActionsTab: React.FC = () => {
                   ) : undefined
                 }
                 damage={
-                  damagePoolOf(sp.damage) ? (
+                  damagePoolOf(sp.damage) && !sp.damageChoice ? (
                     <RollBadge
                       testID={`roll-badge-spell-${idx}-damage`}
                       label={sp.damage}

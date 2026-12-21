@@ -127,7 +127,8 @@ test("a passed save's card reads the DC and offers no follow-up", () => {
 test("a failed save's card says concentration ends and offers Keep", () => {
   const entry = concentrationSaveRollEntry({ roll: { total: 12 } as Roll, dc: 13, mode: "none", held, onKeep: () => {} });
   assert.equal(entry.source, "Concentration Save · DC 13 · Concentration ends");
-  assert.equal(entry.followUp?.label, "Keep");
+  assert.equal(entry.followUp?.label, "Keep concentration");
+  assert.equal(entry.followUp?.rolls, false);
 });
 
 test("Keep on a failed save's card calls back with the patch that restores the held spell", () => {
