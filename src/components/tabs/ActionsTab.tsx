@@ -21,8 +21,11 @@ import {
 import { findStandardWeapon } from "../../rules/attacks";
 import { damagePoolOf } from "../../rules/actionRolls";
 import { superiorityDieLabel } from "../../rules/combatDice";
+import { spellCastables } from "../../rules/spellPage";
 import { Badge } from "../ui/Badge";
 import { RollBadge } from "../dice/RollBadge";
+import { CastButton } from "../spells/CastButton";
+import { useCastFlow } from "./useCastFlow";
 import { Card } from "../ui/Card";
 import { DetailModal } from "../DetailModal";
 import { AttackRow } from "./actions/AttackRow";
@@ -31,6 +34,7 @@ export const ActionsTab: React.FC = () => {
   const sheetScrollPad = useSheetScrollContentPadding();
   const { currentCharacter, activeBooks } = useCharacters();
   const { theme } = useAppTheme();
+  const { castRow, dialogs: castDialogs } = useCastFlow();
 
   const [detailModal, setDetailModal] = useState<{
     visible: boolean;
@@ -45,11 +49,17 @@ export const ActionsTab: React.FC = () => {
     return evaluateCharacter(currentCharacter, { compendium: currentCompendium(), activeBooks });
   }, [currentCharacter, activeBooks]);
 
+  // The castable spells the Spells tab casts from, so a spell row's Cast offer is the same one
+  const castables = useMemo(() => {
+    if (!currentCharacter) return [];
+    return spellCastables(currentCharacter, { compendium: currentCompendium(), activeBooks });
+  }, [currentCharacter, activeBooks]);
+
   // Tactical Action Ledger from pure domain engine
   const ledger = useMemo(() => {
     if (!currentCharacter || !evaluated) return null;
-    return getTacticalActionLedger(currentCharacter, evaluated, { activeBooks });
-  }, [currentCharacter, evaluated, activeBooks]);
+    return getTacticalActionLedger(currentCharacter, evaluated, { activeBooks, castables });
+  }, [currentCharacter, evaluated, activeBooks, castables]);
 
   const weaponAttacks = ledger?.weaponAttacks ?? [];
   const dualWield = ledger?.dualWield ?? { isDualWielding: false };
@@ -359,7 +369,9 @@ export const ActionsTab: React.FC = () => {
             SPELL ATTACKS & COMBAT CANTRIPS
           </Text>
           <Card style={{ padding: 4 }}>
-            {spellAttacks.map((sp, idx) => (
+            {spellAttacks.map((sp, idx) => {
+              const castable = sp.castable;
+              return (
               <AttackRow
                 key={sp.name}
                 borderBottomColor={theme.border}
@@ -371,6 +383,17 @@ export const ActionsTab: React.FC = () => {
                     subtitle: `${sp.level === 0 ? "Cantrip" : `Level ${sp.level}`} • ${sp.time}`,
                     content: sp.desc,
                   })
+                }
+                cast={
+                  castable?.cast ? (
+                    <CastButton
+                      name={castable.name}
+                      cast={castable.cast}
+                      attack={castable.castAttack}
+                      attackBonus={castable.castOwner.attackBonus}
+                      onCast={(mode) => castRow(castable, mode)}
+                    />
+                  ) : undefined
                 }
                 toHit={
                   sp.attackBonus !== undefined ? (
@@ -404,8 +427,12 @@ export const ActionsTab: React.FC = () => {
                 <Text style={{ color: theme.textMuted, fontSize: 11 }}>
                   {sp.time} • Range: {sp.range}
                 </Text>
+                {castable?.cast?.state === "blocked" && (
+                  <Text style={{ color: theme.textMuted, fontSize: 11 }}>{castable.cast.reason}</Text>
+                )}
               </AttackRow>
-            ))}
+              );
+            })}
           </Card>
         </View>
       )}
@@ -613,6 +640,8 @@ export const ActionsTab: React.FC = () => {
       </View>
 
       {/* Detail Modal */}
+      {castDialogs}
+
       <DetailModal
         visible={detailModal.visible}
         title={detailModal.title}

@@ -24,6 +24,7 @@ import {
   innateOffer,
   castSpellRolls,
   describeCastRolls,
+  makesSpellAttack,
   wildShapeCastBlock,
   type CastOffer,
   type CastRollOptions,
@@ -31,7 +32,6 @@ import {
   type CastSlot,
 } from "./spellCast.ts";
 import { replacedConcentration, stopConcentrationQuestion } from "./concentration.ts";
-import { makesSpellAttack } from "./tacticalActions.ts";
 import type { RollAndPublish } from "./actionRolls.ts";
 import { effectiveScores } from "./abilities.ts";
 import { totalLevel } from "./proficiencies.ts";
@@ -103,6 +103,28 @@ export interface SpellPageRow extends CastableSpell {
   prepared: boolean;
   canForget: boolean;
   swap: { canSwap: boolean; canReset: boolean; originalName: string } | null;
+}
+
+/**
+ * Every spell the character can cast, from any Spell Owner: the Spell Page rows (cast or not), and the Mystic
+ * Arcanum, granted, and at-will spells. The Actions tab reads its spell offers from this list, so both tabs
+ * share one castability.
+ */
+export function spellCastables(character: Character, catalogs: CharacterCatalogs): CastableSpell[] {
+  const compendium = catalogs.compendium ?? currentCompendium();
+  const evaluated = evaluateCharacter(character, catalogs);
+  const profiles = evaluated.spellProfiles;
+  const ledger = getSpellSlotLedger(character, evaluated);
+  const resources = spellPageResources(character, ledger, evaluated, catalogs, compendium);
+  const rows = profiles.flatMap((profile) =>
+    buildLevels(character, profile, profiles, catalogs, compendium, ledger).flatMap((level) => level.rows),
+  );
+  return [
+    ...rows,
+    ...resources.mysticArcanum.flatMap((tier) => (tier.castable ? [tier.castable] : [])),
+    ...resources.grantedCards.flatMap((card) => card.spells.map((spell) => spell.castable)),
+    ...resources.atWillCards.flatMap((card) => (card.castable ? [card.castable] : [])),
+  ];
 }
 
 /** The line a cast sheet shows for a row at a cast level, e.g. "+6 to hit · 5d6 fire"; empty when it rolls nothing. */
