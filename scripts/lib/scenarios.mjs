@@ -1179,6 +1179,29 @@ function castWizardCharacter({ id, name, used }) {
   });
 }
 
+// A level 3 Wizard with Toll the Dead (XGE, so integrated mode only). Its two dice are alternatives, so Cast opens the
+// sheet with both listed, and the sheet's Rolls line names both.
+export const CAST_TOLL_ID = "char_cast_toll";
+function castTollCharacter() {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  return makeChar({
+    id: CAST_TOLL_ID,
+    name: "Tollan",
+    createdAt: 96,
+    updatedAt: 96,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    knownSpells: [{ name: "Toll the Dead", source: catalogSource("spells", "Toll the Dead"), ownerKey }],
+  });
+}
+
 // A level 3 Wizard with Fire Bolt (a cantrip, rolled at the character's level) and Burning Hands prepared. The
 // Actions tab lists both, and each row's Cast sits beside its roll badges.
 export const ACTIONS_CAST_ID = "char_actions_cast";
@@ -1672,6 +1695,7 @@ export function buildSeed({ root, integrated }) {
       levelUpSorcererCharacter(),
       castWizardCharacter({ id: CAST_WIZARD_ID, name: "Cass", used: { 1: 1 } }),
       castWizardCharacter({ id: CAST_EMPTY_ID, name: "Emil", used: { 1: 4, 2: 2 } }),
+      ...(INTEGRATED ? [castTollCharacter()] : []),
       concentratingCastCharacter(),
       actionsCastCharacter(),
       actionsCharacter(),
@@ -1996,6 +2020,22 @@ export function buildScreens({ integrated }) {
         ready: /add spells/i,
         expect: { texts: ["No 1st-level or higher slots"], fitsWidth: true },
       },
+      // Toll the Dead rolls one of two alternatives, so Cast always opens the sheet, even for a cantrip; the sheet lists
+      // both and the Rolls line names both dice. Integrated only: the SRD Baseline has no Toll the Dead.
+      ...(INTEGRATED
+        ? [
+            {
+              shot: true,
+              name: "Spells cast choice",
+              route: `/character/${CAST_TOLL_ID}`,
+              tabs: ["Spells"],
+              ready: /add spells/i,
+              open: [{ tap: { label: "Cast Toll the Dead", exact: true } }],
+              modal: "Cast Toll the Dead",
+              expect: { texts: ["Target at full HP", "Target missing HP", "1d8 or 1d12 necrotic", "Cast"], fitsWidth: true },
+            },
+          ]
+        : []),
       // Concentrating on Hold Person: Cast on it again offers one slot, so it casts at once and asks before replacing.
       {
         shot: true,
