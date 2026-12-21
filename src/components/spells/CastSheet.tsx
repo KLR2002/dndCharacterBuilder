@@ -4,7 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppTheme } from "../../context/ThemeContext";
 import type { D20Mode } from "../../rules/dice";
 import type { CastSave, CastSlot } from "../../rules/spellCast";
-import { RollModeSheet } from "../dice/RollModeSheet";
+import { CAST_MODE_ACTIONS, onCastModeAccessibilityAction, RollModeSheet } from "../dice/RollModeSheet";
 import { Modal } from "../ui/Modal";
 import { formatOrdinal } from "./spellFormat";
 
@@ -20,22 +20,12 @@ interface CastSheetProps {
   onClose: () => void;
 }
 
-const CAST_MODE_ACTIONS: { name: string; mode: D20Mode }[] = [
-  { name: "Cast with advantage", mode: "advantage" },
-  { name: "Cast with disadvantage", mode: "disadvantage" },
-];
-
-/** Picks the slot a spell is cast with, lowest level first. Casting spends the chosen slot. */
+/** Picks the slot a spell is cast with, lowest level first; `onCast` spends it. */
 export const CastSheet: React.FC<CastSheetProps> = ({ spellName, options, save, rollsFor, holdable, onCast, onClose }) => {
   const { theme } = useAppTheme();
   const [chosen, setChosen] = useState<CastSlot>(options[0]);
   const [modeOpen, setModeOpen] = useState(false);
   const rolls = rollsFor(chosen);
-
-  const onCastAccessibilityAction = (event: { nativeEvent: { actionName: string } }) => {
-    const picked = CAST_MODE_ACTIONS.find((action) => action.name === event.nativeEvent.actionName);
-    if (picked) onCast(chosen, picked.mode);
-  };
 
   return (
     <>
@@ -81,7 +71,7 @@ export const CastSheet: React.FC<CastSheetProps> = ({ spellName, options, save, 
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityActions={holdable ? CAST_MODE_ACTIONS.map(({ name }) => ({ name, label: name })) : undefined}
-        onAccessibilityAction={holdable ? onCastAccessibilityAction : undefined}
+        onAccessibilityAction={holdable ? onCastModeAccessibilityAction((mode) => onCast(chosen, mode)) : undefined}
         onPress={() => onCast(chosen)}
         onLongPress={holdable ? () => setModeOpen(true) : undefined}
         delayLongPress={350}

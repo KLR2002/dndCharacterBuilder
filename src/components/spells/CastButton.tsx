@@ -4,12 +4,7 @@ import { useAppTheme } from "../../context/ThemeContext";
 import { formatModifier } from "../../rules/abilities";
 import type { D20Mode } from "../../rules/dice";
 import type { CastOffer } from "../../rules/spellCast";
-import { RollModeSheet } from "../dice/RollModeSheet";
-
-const CAST_MODE_ACTIONS: { name: string; mode: D20Mode }[] = [
-  { name: "Cast with advantage", mode: "advantage" },
-  { name: "Cast with disadvantage", mode: "disadvantage" },
-];
+import { CAST_MODE_ACTIONS, onCastModeAccessibilityAction, RollModeSheet } from "../dice/RollModeSheet";
 
 interface CastButtonProps {
   name: string;
@@ -31,11 +26,6 @@ export const CastButton: React.FC<CastButtonProps> = ({ name, cast, attack, atta
   const blocked = cast.state === "blocked";
   const holdable = attack && (cast.state === "free" || (cast.state === "spend" && cast.options.length === 1));
 
-  const onCastAccessibilityAction = (event: { nativeEvent: { actionName: string } }) => {
-    const chosen = CAST_MODE_ACTIONS.find((action) => action.name === event.nativeEvent.actionName);
-    if (chosen) onCast(chosen.mode);
-  };
-
   return (
     <>
       <TouchableOpacity
@@ -43,7 +33,7 @@ export const CastButton: React.FC<CastButtonProps> = ({ name, cast, attack, atta
         accessibilityLabel={`Cast ${name}`}
         accessibilityState={{ disabled: blocked }}
         accessibilityActions={holdable ? CAST_MODE_ACTIONS.map(({ name: actionName }) => ({ name: actionName, label: actionName })) : undefined}
-        onAccessibilityAction={holdable ? onCastAccessibilityAction : undefined}
+        onAccessibilityAction={holdable ? onCastModeAccessibilityAction(onCast) : undefined}
         disabled={blocked}
         onPress={(event?: { stopPropagation?: () => void }) => {
           // Inside a tappable row on the Actions tab, the row's own tap must not also open its detail on web.

@@ -10,6 +10,18 @@ export const ROLL_MODE_CHOICES: { mode: D20Mode; label: string; primary?: boolea
   { mode: "advantage", label: "Advantage" },
 ];
 
+export const CAST_MODE_ACTIONS: { name: string; mode: D20Mode }[] = [
+  { name: "Cast with advantage", mode: "advantage" },
+  { name: "Cast with disadvantage", mode: "disadvantage" },
+];
+
+export function onCastModeAccessibilityAction(onMode: (mode: D20Mode) => void) {
+  return (event: { nativeEvent: { actionName: string } }) => {
+    const chosen = CAST_MODE_ACTIONS.find((action) => action.name === event.nativeEvent.actionName);
+    if (chosen) onMode(chosen.mode);
+  };
+}
+
 interface RollModeSheetProps {
   visible: boolean;
   title: string;
@@ -19,7 +31,6 @@ interface RollModeSheetProps {
   onClose: () => void;
 }
 
-/** The d20 mode sheet a held roll button opens: Disadvantage, Roll and Advantage. */
 export function RollModeSheet({ visible, title, subtitle, onChoose, onClose }: RollModeSheetProps) {
   return (
     <Modal visible={visible} onClose={onClose} title={title} subtitle={subtitle}>
