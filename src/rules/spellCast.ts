@@ -71,12 +71,13 @@ export function wildShapeCastBlock(
 
 /**
  * The slots a spell of this level may spend from the ledger: every free standard slot and the free pact slot
- * at or above its level, lowest first, with the pact slot before a standard slot of the same level. A non-null
- * `blocked` reason, such as `wildShapeCastBlock`'s, blocks the cast whatever the slots.
+ * at or above its level, lowest first, with the pact slot before a standard slot of the same level. A spell with
+ * no At Higher Levels text (`higherLevels` null or blank) offers only the first of those, since a higher slot
+ * would add nothing. A non-null `blocked` reason, such as `wildShapeCastBlock`'s, blocks the cast whatever the slots.
  */
 export function castOffer(
   ledger: SpellbookLedger,
-  spell: { level: number; savingThrows?: readonly string[] },
+  spell: { level: number; savingThrows?: readonly string[]; higherLevels?: string | null },
   owner: { spellSaveDc: number },
   blocked: string | null = null,
 ): CastOffer {
@@ -96,7 +97,8 @@ export function castOffer(
   if (options.length === 0) {
     return { state: "blocked", reason: `No ${ordinal(spell.level)}-level or higher slots`, save };
   }
-  return { state: "spend", options, save };
+  const hasUpcast = (spell.higherLevels ?? "").trim() !== "";
+  return { state: "spend", options: hasUpcast ? options : options.slice(0, 1), save };
 }
 
 /**

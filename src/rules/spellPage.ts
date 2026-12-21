@@ -884,7 +884,7 @@ function buildRow(
           )
         : castOffer(
             ledger,
-            { level, savingThrows: entry.details?.savingThrows },
+            { level, savingThrows: entry.details?.savingThrows, higherLevels: entry.details?.higherLevels },
             profile,
             wildShapeCastBlock(character, {
               druidSpell: druid !== null && entry.ownerKey === druid.ownerKey,
