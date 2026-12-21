@@ -241,6 +241,20 @@ test("a cantrip level that is only the spellcasting modifier sets addModifier an
   ]);
 });
 
+test("a reviewed override names the one roll a spell makes, whatever the extractor reads from the tags", () => {
+  // The name is the reviewed spell's; the sentence and the second cantrip set are invented.
+  const rolls = spellRollsOf({
+    name: "Toll the Dead",
+    source: "XGE",
+    entries: ["The target takes {@damage 1d8} necrotic damage, or {@damage 1d12} if it is hurt."],
+    scalingLevelDice: [
+      { label: "necrotic damage", scaling: { "1": "1d8", "5": "2d8" } },
+      { label: "necrotic damage", scaling: { "1": "1d12", "5": "2d12" } },
+    ],
+  });
+  assert.deepStrictEqual(rolls, [{ kind: "damage", dice: "1d8", type: "necrotic", cantrip: { 1: "1d8", 5: "2d8", 11: "3d8", 17: "4d8" } }]);
+});
+
 test("scrapeSpells gives each spell its rolls, and a spell without dice carries no rolls field", async () => {
   const client = {
     fetchJson: async (endpoint: string) => {
