@@ -388,6 +388,11 @@ export const SpellsTab: React.FC = () => {
               <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 2 }}>
                 Spells prepared for the day
               </Text>
+              {currentPage.prepared.alwaysPrepared > 0 && (
+                <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 2 }}>
+                  + {currentPage.prepared.alwaysPrepared} always prepared
+                </Text>
+              )}
             </View>
             <Badge
               label={currentPage.prepared.text}

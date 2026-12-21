@@ -42,7 +42,7 @@ export const CastButton: React.FC<CastButtonProps> = ({ name, cast, attack, atta
         }}
         onLongPress={holdable ? () => setModeOpen(true) : undefined}
         delayLongPress={350}
-        style={[styles.castButton, { borderColor: blocked ? theme.border : theme.accentBorder }]}>
+        style={styles.castButton}>
         <Text style={{ color: blocked ? theme.textMuted : theme.accentHover, fontWeight: "700", fontSize: 13 }}>Cast</Text>
       </TouchableOpacity>
       {holdable && !blocked ? (
@@ -68,7 +68,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 8,
-    borderWidth: 1,
   },
 });

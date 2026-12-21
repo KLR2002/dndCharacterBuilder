@@ -1965,6 +1965,16 @@ export function buildScreens({ integrated }) {
           ]
         : []),
       { shot: true, name: "Spells", route: WIZARD_ROUTE, tabs: ["Spells"], ready: /add spells/i },
+      // The prepared card's always-prepared count sits on its own line, beside the badge that reads only the prepared count.
+      {
+        shot: true,
+        name: "Spells cleric always prepared",
+        route: `/character/${CLERIC_DOMAIN_ID}`,
+        tabs: ["Spells"],
+        ready: /PREPARED SPELLS/,
+        scrollTo: "PREPARED SPELLS",
+        expect: { texts: ["Spells prepared for the day", "+ 2 always prepared"], fitsWidth: true },
+      },
       { shot: true, name: "Spells add spells picker", route: WIZARD_ROUTE, tabs: ["Spells"], open: [{ tap: { text: "Add Spells", exact: true } }], modal: "Add Spells (Wizard)" },
       // A prepared spell with two slot levels to spend: Cast opens the sheet, which states the save and lists both levels.
       {
