@@ -17,6 +17,24 @@ export interface SpellRollOverride {
   rolls: SpellRoll[];
 }
 
+/** Toll the Dead's dice depend on the target's hit points: the cast rolls one set, chosen when it is cast. */
+const TOLL_THE_DEAD_ROLLS: SpellRoll[] = [
+  {
+    kind: "damage",
+    dice: "1d8",
+    type: "necrotic",
+    cantrip: { 1: "1d8", 5: "2d8", 11: "3d8", 17: "4d8" },
+    choice: "Target at full HP",
+  },
+  {
+    kind: "damage",
+    dice: "1d12",
+    type: "necrotic",
+    cantrip: { 1: "1d12", 5: "2d12", 11: "3d12", 17: "4d12" },
+    choice: "Target missing HP",
+  },
+];
+
 export const SPELL_ROLL_OVERRIDES: SpellRollOverride[] = [
   {
     name: "Elemental Weapon",
@@ -93,8 +111,8 @@ export const SPELL_ROLL_OVERRIDES: SpellRollOverride[] = [
   {
     name: "Storm of Vengeance",
     source: "PHB",
-    reason: "its damage comes in rounds on later turns, not when cast",
-    rolls: [],
+    reason: "the cloud's 2d6 thunder is rolled when it appears; its later turns' damage is rolled on those turns, not when cast",
+    rolls: [{ kind: "damage", dice: "2d6", type: "thunder" }],
   },
   {
     name: "Forbiddance",
@@ -159,14 +177,14 @@ export const SPELL_ROLL_OVERRIDES: SpellRollOverride[] = [
   {
     name: "Toll the Dead",
     source: "XGE",
-    reason: "the d12 is the wounded-target alternative to the d8, so the first roll alone is the cast's roll",
-    rolls: [{ kind: "damage", dice: "1d8", type: "necrotic", cantrip: { 1: "1d8", 5: "2d8", 11: "3d8", 17: "4d8" } }],
+    reason: "the d12 is the wounded-target alternative to the d8, so the cast rolls one of the two",
+    rolls: TOLL_THE_DEAD_ROLLS,
   },
   {
     name: "Toll the Dead",
     source: "XPHB",
-    reason: "the d12 is the wounded-target alternative to the d8, so the first roll alone is the cast's roll",
-    rolls: [{ kind: "damage", dice: "1d8", type: "necrotic", cantrip: { 1: "1d8", 5: "2d8", 11: "3d8", 17: "4d8" } }],
+    reason: "the d12 is the wounded-target alternative to the d8, so the cast rolls one of the two",
+    rolls: TOLL_THE_DEAD_ROLLS,
   },
   {
     name: "Call Lightning",
