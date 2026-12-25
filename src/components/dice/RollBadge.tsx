@@ -8,11 +8,10 @@ import { pressRollBadge } from "../../rules/actionRolls.ts";
 import type { ConditionMode } from "../../rules/conditionEffects.ts";
 import type { D20Mode } from "../../rules/dice.ts";
 import { badgeVariantColors, type BadgeVariant } from "../ui/Badge";
+import { modeMarker } from "./modeMarker";
 import { RollModeSheet } from "./RollModeSheet";
 
 const NO_CONDITION_MODE: ConditionMode = { mode: "none", causes: [] };
-
-const MODE_MARKER = { advantage: "arrow-up", disadvantage: "arrow-down" } as const;
 
 export interface RollBadgeProps {
   /** The badge text, e.g. "+5 to hit" or "1d8 + 3 slashing". */
@@ -78,7 +77,7 @@ export function RollBadge({
   const isD20 = modifier !== undefined;
   // A failed save rolls nothing, so it has no sheet and no advantage or disadvantage to choose.
   const holdable = isD20 && failure === undefined;
-  const marker = holdable && conditionMode.mode !== "none" ? MODE_MARKER[conditionMode.mode] : null;
+  const marker = holdable ? modeMarker(conditionMode.mode) : undefined;
 
   // The sheet and the accessibility actions roll exactly their mode with no cause; the tap rolls the Condition Mode.
   const rollWith = (mode: D20Mode, causes?: string[]) => {

@@ -2,8 +2,9 @@
 // roll seam the caller passes in, and nothing here touches storage.
 
 import type { Character } from "../types/character.ts";
-import type { RollAndPublish } from "./actionRolls.ts";
+import { sourceWithCauses, type RollAndPublish } from "./actionRolls.ts";
 import { endConcentration, startConcentration, type ConcentrationRecord } from "./concentration.ts";
+import { conditionMode, type ConditionMode } from "./conditionEffects.ts";
 import { rollD20, type D20Mode, type RandomSource, type Roll } from "./dice.ts";
 import type { HitPointAction, HitPointPoolPatch } from "./hitPointPool.ts";
 import type { RollLogEntryInput } from "./rollLog.ts";
@@ -45,11 +46,21 @@ export function keepConcentrationPatch(held: ConcentrationRecord): Partial<Chara
   return { concentration: startConcentration(held) };
 }
 
-/** What one save's result card needs: the completed Roll, its DC and mode, and the spell it would keep. */
+/**
+ * The mode a Concentration Save rolls with. A plain press (no `chosen`) takes the Condition Mode of the
+ * Constitution save and names its causes; a mode the player picks on the sheet rolls with no cause.
+ */
+export function concentrationSaveMode(conditions: readonly string[], chosen?: D20Mode): ConditionMode {
+  if (chosen !== undefined) return { mode: chosen, causes: [] };
+  return conditionMode(conditions, { kind: "save", ability: "con" });
+}
+
+/** What one save's result card needs: the completed Roll, its DC, mode and causes, and the spell it would keep. */
 export interface ConcentrationSaveRollInput {
   roll: Roll;
   dc: number;
   mode: D20Mode;
+  causes?: string[];
   held: ConcentrationRecord;
   characterName?: string;
   /** Called with the patch that restores the held spell when the player presses Keep on a failed save. */
@@ -62,7 +73,8 @@ export interface ConcentrationSaveRollInput {
  */
 export function concentrationSaveRollEntry(input: ConcentrationSaveRollInput): RollLogEntryInput {
   const { kept } = resolveConcentrationSave(input.roll, input.dc);
-  const source = kept ? `Concentration Save · DC ${input.dc}` : `Concentration Save · DC ${input.dc} · Concentration ends`;
+  const dcSource = sourceWithCauses(`Concentration Save · DC ${input.dc}`, input.causes);
+  const source = kept ? dcSource : `${dcSource} · Concentration ends`;
   return {
     roll: input.roll,
     source,
@@ -77,6 +89,8 @@ export function concentrationSaveRollEntry(input: ConcentrationSaveRollInput): R
 export interface ConcentrationSaveOptions {
   constitutionBonus: number;
   mode: D20Mode;
+  /** The conditions behind `mode`, named on the card after the DC. */
+  causes?: string[];
   dc: number;
   held: ConcentrationRecord;
   characterName?: string;
@@ -93,6 +107,7 @@ export function rollConcentrationSave(options: ConcentrationSaveOptions, rollAnd
       roll,
       dc: options.dc,
       mode: options.mode,
+      causes: options.causes,
       held: options.held,
       characterName: options.characterName,
       onKeep: options.onKeep,
