@@ -1409,6 +1409,7 @@ export const EXHAUSTION_LOWER_ID = "char_exhaustion_lower";
 export const EXHAUSTION_BADGE_ID = "char_exhaustion_badge";
 export const EXHAUSTION_REMOVE_ID = "char_exhaustion_remove";
 export const EXHAUSTION_HALVED_ID = "char_exhaustion_halved";
+export const GRAPPLED_SPEED_ID = "char_grappled_speed";
 function conditionedFighterCharacter({ id, name, createdAt, conditions }) {
   return makeChar({
     id,
@@ -1786,6 +1787,8 @@ export function buildSeed({ root, integrated }) {
       conditionedFighterCharacter({ id: EXHAUSTION_REMOVE_ID, name: "Vesna", createdAt: 36, conditions: ["Exhaustion 2"] }),
       // Its maximum of 12 reads 6 at Exhaustion 4; current HP sits at that 6.
       { ...conditionedFighterCharacter({ id: EXHAUSTION_HALVED_ID, name: "Brann", createdAt: 37, conditions: ["Exhaustion 4"] }), currentHp: 6 },
+      // Grappled sets the walking speed to 0; the Movement Speeds detail names the cause.
+      conditionedFighterCharacter({ id: GRAPPLED_SPEED_ID, name: "Ferro", createdAt: 38, conditions: ["Grappled"] }),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
       folderCharacter({ id: TRIP_DAY1_ID, name: "Aria", folderId: FOLDER_DAY1_ID, createdAt: 91 }),
@@ -2480,6 +2483,16 @@ export function buildScreens({ integrated }) {
         tabs: ["Stats"],
         ready: /hit points/i,
         expect: { texts: ["/ 6", "Exhaustion 4"], absent: ["/ 12"], fitsWidth: true },
+      },
+      {
+        shot: true,
+        name: "Grappled speed detail",
+        route: `/character/${GRAPPLED_SPEED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [{ tap: { text: "SPEED", exact: true } }],
+        modal: "Movement Speeds",
+        expect: { textsMatching: [/Walking Speed: 0 ft/, /• Grappled/], absentMatching: [/Walking Speed: 30 ft/], fitsWidth: true },
       },
       { shot: true, name: "Home", route: "/", ready: /5e Character Builder/ },
       // "New character" creates a draft on the Class step and opens the Creation Flow at /build/<id> directly.
