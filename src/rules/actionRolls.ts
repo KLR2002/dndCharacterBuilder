@@ -107,6 +107,11 @@ export function rollActionDamage(
   return lastRoll(made);
 }
 
+/** A roll's source with the causes of its Condition Mode after it, like "Strength check · Poisoned, Exhaustion 1". */
+export function sourceWithCauses(source: string, causes?: readonly string[]): string {
+  return causes?.length ? `${source} · ${causes.join(", ")}` : source;
+}
+
 /** What a RollBadge hands its press handler: the badge's own props. */
 export interface RollBadgePress {
   modifier?: number;
@@ -142,10 +147,9 @@ export function pressRollBadge(
     return lastRoll(made);
   }
   if (badge.modifier !== undefined) {
-    const causes = badge.causes?.length ? ` · ${badge.causes.join(", ")}` : "";
     return rollActionAttack(
       { attackBonus: badge.modifier, damage: badge.pool ?? "" },
-      { source: `${badge.source}${causes}`, damageSource: badge.poolSource ?? badge.source, characterName: badge.characterName },
+      { source: sourceWithCauses(badge.source, badge.causes), damageSource: badge.poolSource ?? badge.source, characterName: badge.characterName },
       mode,
       rollAndPublish,
       random,
