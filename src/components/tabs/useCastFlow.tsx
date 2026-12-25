@@ -59,6 +59,7 @@ export function useCastFlow(): CastFlow {
         characterName: currentCharacter.name,
         save: cast.showSave ? (cast.row.cast?.save ?? null) : null,
         mode: cast.mode,
+        conditions: currentCharacter.conditions ?? [],
         alternative: cast.alternative,
       },
       rollAndPublish,
