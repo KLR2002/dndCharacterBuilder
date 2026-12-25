@@ -1365,6 +1365,41 @@ function actionsCharacter() {
   });
 }
 
+// A level 1 Fighter with a Longsword equipped and the given conditions, for the Condition Mode scenarios. Its
+// ability modifiers are Str +3, Dex +1, Con +2, Int +0, Wis +0, Cha -1; Str and Con saves are proficient (+5, +4);
+// its Longsword to-hit is +5.
+export const CONDITIONED_POISONED_ID = "char_conditioned_poisoned";
+export const CONDITIONED_INVISIBLE_ID = "char_conditioned_invisible";
+export const CONDITIONED_BOTH_ID = "char_conditioned_both";
+function conditionedFighterCharacter({ id, name, createdAt, conditions }) {
+  return makeChar({
+    id,
+    name,
+    createdAt,
+    updatedAt: createdAt,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 8 },
+    classes: [{ className: "Fighter", source: catalogSource("classes", "Fighter"), level: 1 }],
+    currentHp: 12,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    conditions,
+    items: [
+      {
+        id: "item_longsword",
+        name: "Longsword",
+        source: catalogSource("items", "Longsword"),
+        quantity: 1,
+        isEquipped: true,
+        damage: "1d8",
+        damageType: "slashing",
+      },
+    ],
+  });
+}
+
 // A draft on the Background step: a level 1 Human Fighter with no background picked yet. The home list shows
 // it as "Draft · Background", and opening it lands on the Background step of the Creation Flow, not the sheet.
 export const DRAFT_ID = "char_draft";
@@ -1699,6 +1734,9 @@ export function buildSeed({ root, integrated }) {
       concentratingCastCharacter(),
       actionsCastCharacter(),
       actionsCharacter(),
+      conditionedFighterCharacter({ id: CONDITIONED_POISONED_ID, name: "Pell", createdAt: 26, conditions: ["Poisoned"] }),
+      conditionedFighterCharacter({ id: CONDITIONED_INVISIBLE_ID, name: "Wren", createdAt: 27, conditions: ["Invisible"] }),
+      conditionedFighterCharacter({ id: CONDITIONED_BOTH_ID, name: "Sable Vane", createdAt: 28, conditions: ["Invisible", "Poisoned"] }),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
       folderCharacter({ id: TRIP_DAY1_ID, name: "Aria", folderId: FOLDER_DAY1_ID, createdAt: 91 }),
@@ -1973,6 +2011,38 @@ export function buildScreens({ integrated }) {
         modal: "Concentration Save",
         expect: { texts: ["Concentration Save", "DC 10 Constitution save", "Concentration (Hold Person)", "Roll"], fitsWidth: true },
       },
+      // A Poisoned Character's ability checks, skills and initiative carry a down arrow and "disadvantage" in their labels;
+      // its saves carry none.
+      {
+        shot: true,
+        name: "Poisoned roll markers",
+        route: `/character/${CONDITIONED_POISONED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        expect: {
+          labels: [
+            "Roll Strength check, +3, disadvantage",
+            "Roll Dexterity check, +1, disadvantage",
+            "Roll Constitution check, +2, disadvantage",
+            "Roll Intelligence check, +0, disadvantage",
+            "Roll Wisdom check, +0, disadvantage",
+            "Roll Charisma check, -1, disadvantage",
+            "Roll Initiative, +1, disadvantage",
+            "Roll Athletics, +3, disadvantage",
+            "Roll Perception, +0, disadvantage",
+            "Roll Constitution save, +4",
+          ],
+          absentLabels: [
+            "Roll Strength save, +5, disadvantage",
+            "Roll Dexterity save, +1, disadvantage",
+            "Roll Constitution save, +4, disadvantage",
+            "Roll Intelligence save, +0, disadvantage",
+            "Roll Wisdom save, +0, disadvantage",
+            "Roll Charisma save, -1, disadvantage",
+          ],
+          fitsWidth: true,
+        },
+      },
       // The Initiative box opens its breakdown (integrated mode only, where the Rogue's and the Wizard's Initiative Bonuses exist).
       ...(INTEGRATED
         ? [
@@ -2218,6 +2288,9 @@ export function buildScreens({ integrated }) {
       { name: "Stats battle master superiority dice", route: BATTLE_MASTER_ROUTE, tabs: ["Stats"], ready: /hit points/i, scrollTo: "Superiority Dice: 4d8 + 2d6", expect: { texts: ["Superiority Dice: 4d8 + 2d6"], fitsWidth: true } },
       { name: "Features battle master superiority counters", route: BATTLE_MASTER_ROUTE, tabs: ["Features"], ready: /resource trackers/i, scrollTo: "Superiority Dice [d6]", expect: { texts: ["Superiority Dice [d8]", "Superiority Dice [d6]"], fitsWidth: true } },
       { name: "Actions battle master maneuver dice", route: BATTLE_MASTER_ROUTE, tabs: ["Actions"], ready: /battle master maneuvers/i, scrollTo: "BATTLE MASTER MANEUVERS", expect: { texts: ["Die: d8 / d6", "+d8 / d6"], fitsWidth: true } },
+      // Invisible gives the to-hit badges an up arrow; Invisible with Poisoned cancels to none.
+      { shot: true, name: "Invisible roll marker", route: `/character/${CONDITIONED_INVISIBLE_ID}`, tabs: ["Actions"], ready: "EQUIPPED WEAPON ATTACKS", scrollTo: "EQUIPPED WEAPON ATTACKS", expect: { labels: ["Roll Longsword attack, +5, advantage"], fitsWidth: true } },
+      { shot: true, name: "Invisible and Poisoned roll markers", route: `/character/${CONDITIONED_BOTH_ID}`, tabs: ["Actions"], ready: "EQUIPPED WEAPON ATTACKS", scrollTo: "EQUIPPED WEAPON ATTACKS", expect: { labels: ["Roll Longsword attack, +5"], absentLabels: ["Roll Longsword attack, +5, advantage", "Roll Longsword attack, +5, disadvantage"], fitsWidth: true } },
       // Cast on the Actions tab: a cantrip row shows its dice beside a Cast, and a spent slot level blocks the Cast with its reason.
       { shot: true, name: "Spell attack cast row", route: `/character/${ACTIONS_CAST_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["1d10 fire", "Cast"], fitsWidth: true } },
       { shot: true, name: "Spell attack cast sheet", route: `/character/${CAST_WIZARD_ID}`, tabs: ["Actions"], ready: /attack action/i, open: [{ tap: { label: "Cast Burning Hands", exact: true } }], modal: "Cast Burning Hands", expect: { texts: ["DC 13 DEX save", "1st level", "2nd level", "Cast"], fitsWidth: true } },

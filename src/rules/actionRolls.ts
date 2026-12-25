@@ -114,6 +114,8 @@ export interface RollBadgePress {
   source: string;
   poolSource?: string;
   characterName?: string;
+  /** The conditions behind the roll's mode, named after the source on the roll card. A sheet's choice has none. */
+  causes?: string[];
 }
 
 /**
@@ -128,9 +130,10 @@ export function pressRollBadge(
   random?: RandomSource,
 ): Roll | null {
   if (badge.modifier !== undefined) {
+    const causes = badge.causes?.length ? ` · ${badge.causes.join(", ")}` : "";
     return rollActionAttack(
       { attackBonus: badge.modifier, damage: badge.pool ?? "" },
-      { source: badge.source, damageSource: badge.poolSource ?? badge.source, characterName: badge.characterName },
+      { source: `${badge.source}${causes}`, damageSource: badge.poolSource ?? badge.source, characterName: badge.characterName },
       mode,
       rollAndPublish,
       random,

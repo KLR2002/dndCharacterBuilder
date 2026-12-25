@@ -5,9 +5,14 @@ import { useAppTheme } from "../../context/ThemeContext";
 import { useRollLog } from "../../context/RollLogContext";
 import { formatModifier } from "../../rules/abilities.ts";
 import { pressRollBadge } from "../../rules/actionRolls.ts";
+import type { ConditionMode } from "../../rules/conditionEffects.ts";
 import type { D20Mode } from "../../rules/dice.ts";
 import { badgeVariantColors, type BadgeVariant } from "../ui/Badge";
 import { RollModeSheet } from "./RollModeSheet";
+
+const NO_CONDITION_MODE: ConditionMode = { mode: "none", causes: [] };
+
+const MODE_MARKER = { advantage: "arrow-up", disadvantage: "arrow-down" } as const;
 
 export interface RollBadgeProps {
   /** The badge text, e.g. "+5 to hit" or "1d8 + 3 slashing". */
@@ -19,8 +24,13 @@ export interface RollBadgeProps {
   source: string;
   /** The rolling character, named in the Roll Log heading. */
   characterName?: string;
-  /** A d20 roll with this modifier (an attack, check, save or skill bonus). Tap rolls it with no advantage. */
+  /** A d20 roll with this modifier (an attack, check, save or skill bonus). Tap rolls it with the Condition Mode. */
   modifier?: number;
+  /**
+   * The Condition Mode of this d20 roll, from the conditions module. Tap rolls with its mode and names its causes
+   * on the roll card; the mode's arrow shows on the badge. Defaults to a plain roll.
+   */
+  conditionMode?: ConditionMode;
   /**
    * A damage pool like "1d8 + 3". Alone, tap rolls it. Together with `modifier`, the attack's result card
    * offers it as "Roll damage" ("Roll critical damage" after a natural 20).
@@ -34,7 +44,7 @@ export interface RollBadgeProps {
 }
 
 /**
- * A bonus or damage badge that rolls. Tap rolls at once with no advantage; a long-press opens the roll
+ * A bonus or damage badge that rolls. Tap rolls at once with its Condition Mode; a long-press opens the roll
  * sheet (the shared Modal) with Disadvantage, Roll and Advantage. Holding is not reachable by keyboard or
  * screen reader, so the badge also exposes "Roll with advantage" and "Roll with disadvantage" as
  * accessibility actions (the default activate rolls), and on web the context-menu key on the focused badge
@@ -47,6 +57,7 @@ export function RollBadge({
   source,
   characterName,
   modifier,
+  conditionMode = NO_CONDITION_MODE,
   pool,
   poolSource,
   variant = "surface",
@@ -59,15 +70,17 @@ export function RollBadge({
   const [focused, setFocused] = useState(false);
 
   const isD20 = modifier !== undefined;
+  const marker = isD20 && conditionMode.mode !== "none" ? MODE_MARKER[conditionMode.mode] : null;
 
-  const rollWith = (mode: D20Mode) => {
-    pressRollBadge({ modifier, pool, source, poolSource, characterName }, mode, rollAndPublish);
+  // The sheet and the accessibility actions roll exactly their mode with no cause; the tap rolls the Condition Mode.
+  const rollWith = (mode: D20Mode, causes?: string[]) => {
+    pressRollBadge({ modifier, pool, source, poolSource, characterName, causes }, mode, rollAndPublish);
   };
 
   const onPress = (event?: { stopPropagation?: () => void }) => {
     // The badge sits inside a tappable row; the row's own tap must not also fire on web.
     event?.stopPropagation?.();
-    rollWith("none");
+    rollWith(conditionMode.mode, conditionMode.causes);
   };
 
   const onAccessibilityAction = (event: { nativeEvent: { actionName: string } }) => {
@@ -96,7 +109,7 @@ export function RollBadge({
   // The accessible name carries the roll's source and value ("Roll Longsword attack, +5",
   // "Roll Longsword damage, 1d8 + 3"), so badges on the same screen stay distinguishable.
   const accessibleName = isD20
-    ? `Roll ${source}, ${formatModifier(modifier)}`
+    ? `Roll ${source}, ${formatModifier(modifier)}${marker ? `, ${conditionMode.mode}` : ""}`
     : `Roll ${poolSource ?? source}, ${pool ?? label}`;
 
   return (
@@ -138,6 +151,7 @@ export function RollBadge({
           ]}>
           {label}
         </Text>
+        {marker ? <Ionicons name={marker} size={isSmall ? 11 : 13} color={textColor} /> : null}
       </Pressable>
       {isD20 ? (
         <RollModeSheet
