@@ -62,6 +62,22 @@ test("Wild Shape blocks the cast offer of an Actions row with the Wild Shape rea
   assert.equal(row.castable?.cast?.state === "blocked" ? row.castable.cast.reason : null, WILD_SHAPE_CAST_REASON);
 });
 
+test("a Stunned caster's spell rows show Cast blocked with Stunned, and their attack and damage still roll", () => {
+  const stunnedFireBolt = entry({ ...fireBoltWizard(5), conditions: ["Stunned"] }, "Fire Bolt");
+  const stunnedHands = entry({ ...burningHandsWizard(), conditions: ["Stunned"] }, "Burning Hands");
+  const freeFireBolt = entry(fireBoltWizard(5), "Fire Bolt");
+  const freeHands = entry(burningHandsWizard(), "Burning Hands");
+
+  for (const row of [stunnedFireBolt, stunnedHands]) {
+    assert.equal(row.castable?.cast?.state, "blocked", row.name);
+    assert.equal(row.castable?.cast?.state === "blocked" ? row.castable.cast.reason : null, "Stunned", row.name);
+  }
+  assert.notEqual(freeFireBolt.attackBonus, undefined);
+  assert.equal(stunnedFireBolt.attackBonus, freeFireBolt.attackBonus);
+  assert.equal(stunnedFireBolt.damage, freeFireBolt.damage);
+  assert.equal(stunnedHands.damage, freeHands.damage);
+});
+
 test("an Actions row's castable is the same row the Spells tab casts, so its cast spends a slot", () => {
   const character = burningHandsWizard();
   const row = entry(character, "Burning Hands");

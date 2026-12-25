@@ -79,6 +79,14 @@ test("Wild Shape blocks both an Innate cantrip and an Innate spell with a use", 
   assert.equal(blockedReason(spellOf(shaped, "Sample Cinder", "Sample Veil").castable.cast), "Can't cast in Wild Shape");
 });
 
+test("Stunned blocks both Innate spells with its name, and a source whose ability is not picked reads Stunned", () => {
+  const stunned: Character = { ...cinder, conditions: ["Stunned"] };
+  assert.equal(blockedReason(spellOf(stunned, "Sample Cinder", "Sample Ember").castable.cast), "Stunned");
+  assert.equal(blockedReason(spellOf(stunned, "Sample Cinder", "Sample Veil").castable.cast), "Stunned");
+  const chooser = makeChar({ classes: [mage(4)], asiSelections: [takenFeat("Sample Chooser")], conditions: ["Stunned"] });
+  assert.equal(blockedReason(spellOf(chooser, "Sample Chooser", "Sample Ember").castable.cast), "Stunned");
+});
+
 test("an Innate spell from a source whose casting ability is not picked is blocked with the reason it needs", () => {
   const chooser = makeChar({ classes: [mage(4)], asiSelections: [takenFeat("Sample Chooser")] });
   const ember = spellOf(chooser, "Sample Chooser", "Sample Ember");

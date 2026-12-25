@@ -11,6 +11,7 @@ import {
 } from "./characterSpells.ts";
 import { formatModifier } from "./abilities.ts";
 import { startConcentration } from "./concentration.ts";
+import { incapacitatingCondition } from "./conditionEffects.ts";
 import { sourceWithCauses, type RollAndPublish } from "./actionRolls.ts";
 import { isNatural20, parseDicePool, rollD20, rollDamage, type D20Mode, type RandomSource } from "./dice.ts";
 import type { RollLogEntryInput } from "./rollLog.ts";
@@ -67,6 +68,17 @@ export function wildShapeCastBlock(
   if (!character.activeWildShape) return null;
   if (cast.druidSpell && cast.druidLevel >= BEAST_SPELLS_DRUID_LEVEL) return null;
   return WILD_SHAPE_CAST_REASON;
+}
+
+/**
+ * The reason every cast of the character is blocked, or null when none is: the name of an incapacitating condition
+ * the character has, which wins over Wild Shape's reason, else `wildShapeCastBlock`'s.
+ */
+export function castBlock(
+  character: { conditions?: readonly string[]; activeWildShape?: unknown },
+  cast: { druidSpell: boolean; druidLevel: number },
+): string | null {
+  return incapacitatingCondition(character.conditions ?? []) ?? wildShapeCastBlock(character, cast);
 }
 
 /**
