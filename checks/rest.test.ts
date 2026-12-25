@@ -244,6 +244,21 @@ test("applyLongRest decrements Exhaustion conditions and preserves other conditi
   assert.deepEqual(r5.conditions, ["Stunned", "Prone"]);
 });
 
+test("applyLongRest at Exhaustion 4 lowers it to 3 and heals to the full maximum, not the halved one", () => {
+  const char = makeChar({
+    classes: [cl("Fighter", 3)],
+    baseAbilityScores: { str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10 },
+    rolledHitPoints: { "Fighter__2": 9 },
+    conditions: ["Exhaustion 4"],
+    currentHp: 15,
+    tempHp: 5,
+  });
+  const r = applyLongRest(char);
+  assert.deepEqual(r.conditions, ["Exhaustion 3"]);
+  assert.equal(r.currentHp, 31);
+  assert.equal(r.tempHp, 0);
+});
+
 test("applyLongRest resets activeWildShape to null", () => {
   const char = makeChar({
     classes: [cl("Druid", 4)],

@@ -98,9 +98,21 @@ export function setExhaustionLevel(conditions: readonly string[], level: number)
   ];
 }
 
-/** The patch that sets a Character's Exhaustion Level. Every Exhaustion write goes through it. */
-export function exhaustionPatch(character: Pick<Character, "conditions">, level: number): Partial<Character> {
-  return { conditions: setExhaustionLevel(character.conditions ?? [], level) };
+/**
+ * The patch that sets a Character's Exhaustion Level. Every Exhaustion write goes through it. `maximumOf` is the one
+ * hit point maximum (`maxHp`, or the Evaluated Character's), read with the new conditions: when current HP is above
+ * it, the patch sets current HP to it. Temp HP and a level that falls leave current HP alone.
+ */
+export function exhaustionPatch(
+  character: Character,
+  level: number,
+  maximumOf: (character: Character) => number
+): Partial<Character> {
+  const conditions = setExhaustionLevel(character.conditions ?? [], level);
+  const current = character.currentHp ?? maximumOf(character);
+  const maximum = maximumOf({ ...character, conditions });
+  if (current > maximum) return { conditions, currentHp: maximum };
+  return { conditions };
 }
 
 /** The first name in `candidates` the list holds, matched case-insensitively and returned as written in `candidates`. */

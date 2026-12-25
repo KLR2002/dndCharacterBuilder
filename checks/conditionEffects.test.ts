@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { AbilityKey } from "../src/types/character.ts";
+import type { AbilityKey, Character } from "../src/types/character.ts";
+import { makeChar } from "./testUtils.ts";
+import { maxHp } from "../src/rules/hp.ts";
 import {
   automaticFailure,
   conditionMode,
@@ -137,39 +139,77 @@ test("setExhaustionLevel caps at 6 and treats a level below 1 as none", () => {
   assert.deepEqual(setExhaustionLevel(["Exhaustion 2"], -1), []);
 });
 
-// The Exhaustion stepper's patch
+// The Exhaustion stepper's patch. Current HP is 1 in these, well below any maximum, so only the conditions move.
+
+const patchOf = (conditions: string[], level: number) =>
+  exhaustionPatch(makeChar({ conditions, currentHp: 1 }), level, maxHp);
 
 test("stepping up from no Exhaustion gives Exhaustion 1, then Exhaustion 2", () => {
-  const once = exhaustionPatch({ conditions: [] }, 1);
+  const once = patchOf([], 1);
   assert.deepEqual(once, { conditions: ["Exhaustion 1"] });
-  assert.deepEqual(exhaustionPatch({ conditions: once.conditions }, 2), { conditions: ["Exhaustion 2"] });
+  assert.deepEqual(patchOf(once.conditions ?? [], 2), { conditions: ["Exhaustion 2"] });
 });
 
 test("stepping down three times from Exhaustion 2 removes Exhaustion on the last step", () => {
   let conditions: string[] = ["Exhaustion 2"];
-  conditions = exhaustionPatch({ conditions }, 1).conditions ?? [];
+  conditions = patchOf(conditions, 1).conditions ?? [];
   assert.deepEqual(conditions, ["Exhaustion 1"]);
-  conditions = exhaustionPatch({ conditions }, 0).conditions ?? [];
+  conditions = patchOf(conditions, 0).conditions ?? [];
   assert.deepEqual(conditions, []);
-  conditions = exhaustionPatch({ conditions }, -1).conditions ?? [];
+  conditions = patchOf(conditions, -1).conditions ?? [];
   assert.deepEqual(conditions, []);
 });
 
 test("the stepper stops at Exhaustion 6", () => {
-  assert.deepEqual(exhaustionPatch({ conditions: ["Exhaustion 6"] }, 7), { conditions: ["Exhaustion 6"] });
+  assert.deepEqual(patchOf(["Exhaustion 6"], 7), { conditions: ["Exhaustion 6"] });
 });
 
 test("a saved plain Exhaustion steps up to Exhaustion 2", () => {
-  assert.deepEqual(exhaustionPatch({ conditions: ["Exhaustion"] }, 2), { conditions: ["Exhaustion 2"] });
+  assert.deepEqual(patchOf(["Exhaustion"], 2), { conditions: ["Exhaustion 2"] });
 });
 
 test("the stepper keeps other conditions in their order", () => {
-  assert.deepEqual(exhaustionPatch({ conditions: ["Poisoned", "Exhaustion 1", "Prone"] }, 3), {
+  assert.deepEqual(patchOf(["Poisoned", "Exhaustion 1", "Prone"], 3), {
     conditions: ["Poisoned", "Exhaustion 3", "Prone"],
   });
-  assert.deepEqual(exhaustionPatch({ conditions: ["Poisoned", "Exhaustion 1", "Prone"] }, 0), {
+  assert.deepEqual(patchOf(["Poisoned", "Exhaustion 1", "Prone"], 0), {
     conditions: ["Poisoned", "Prone"],
   });
+});
+
+// Exhaustion halves the hit point maximum, and the stepper moves current HP with it
+
+const fighter31 = (extra: Partial<Character> = {}) =>
+  makeChar({
+    classes: [{ className: "Fighter", source: "PHB", level: 3 }],
+    baseAbilityScores: { str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10 },
+    rolledHitPoints: { Fighter__2: 9 },
+    ...extra,
+  });
+
+test("Exhaustion 4 on a maximum of 31 drops current HP to 15 and writes no temp HP", () => {
+  const c = fighter31({ currentHp: 28, tempHp: 5 });
+  assert.equal(maxHp(c), 31);
+  const patch = exhaustionPatch(c, 4, maxHp);
+  assert.deepEqual(patch, { conditions: ["Exhaustion 4"], currentHp: 15 });
+  assert.equal("tempHp" in patch, false);
+});
+
+test("going back to Exhaustion 3 restores the maximum and leaves current HP out of the patch", () => {
+  const c = fighter31({ currentHp: 15, tempHp: 5, conditions: ["Exhaustion 4"] });
+  assert.equal(maxHp(c), 15);
+  assert.deepEqual(exhaustionPatch(c, 3, maxHp), { conditions: ["Exhaustion 3"] });
+  assert.equal(maxHp({ ...c, conditions: ["Exhaustion 3"] }), 31);
+});
+
+test("current HP at or below the halved maximum is not changed", () => {
+  assert.deepEqual(exhaustionPatch(fighter31({ currentHp: 15 }), 4, maxHp), { conditions: ["Exhaustion 4"] });
+  assert.deepEqual(exhaustionPatch(fighter31({ currentHp: 9 }), 4, maxHp), { conditions: ["Exhaustion 4"] });
+});
+
+test("a manual maximum override of 31 is halved too", () => {
+  const c = makeChar({ maxHpOverride: 31, currentHp: 28 });
+  assert.deepEqual(exhaustionPatch(c, 4, maxHp), { conditions: ["Exhaustion 4"], currentHp: 15 });
 });
 
 // Incapacitating conditions

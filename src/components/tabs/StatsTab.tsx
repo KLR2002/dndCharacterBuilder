@@ -223,7 +223,7 @@ export const StatsTab: React.FC = () => {
     updateCharacter(currentCharacter.id, conditionToggle(currentCharacter, name));
   };
   const setExhaustion = (level: number) => {
-    updateCharacter(currentCharacter.id, exhaustionPatch(currentCharacter, level));
+    updateCharacter(currentCharacter.id, exhaustionPatch(currentCharacter, level, c => evaluateCharacter(c, addCatalogs()).hp.max));
   };
 
   const handleUseHitDie = (die?: string) => {
