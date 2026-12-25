@@ -1,6 +1,7 @@
 # 09: Incapacitated blocks Cast
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** cf600f29; final tree 1526c2e0 passed check:all, check:live, layout:check (SRD and --integrated); review repair merged in 1526c2e0
 
 Spec: `.scratch/condition-effects/spec.md`
 
@@ -15,8 +16,8 @@ While a character has Incapacitated, Paralyzed, Petrified, Stunned or Unconsciou
 
 ## Acceptance Criteria
 
-- [ ] AC-16: a Stunned character with free slots sees every Spells-tab Cast blocked with "Stunned"; with Wild Shape and Stunned together the reason is "Stunned".
-- [ ] AC-17: on the Actions tab every spell row's Cast is blocked with the same reason while its to-hit and damage badges still roll.
+- [x] AC-16: a Stunned character with free slots sees every Spells-tab Cast blocked with "Stunned"; with Wild Shape and Stunned together the reason is "Stunned".
+- [x] AC-17: on the Actions tab every spell row's Cast is blocked with the same reason while its to-hit and damage badges still roll.
 
 ## Verification
 

@@ -1,6 +1,7 @@
 # 10: One reader of condition names
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 9d89e642; final tree 1526c2e0 passed check:all, check:live, layout:check (SRD and --integrated); review repair merged in 1526c2e0
 
 Spec: `.scratch/condition-effects/spec.md`
 
@@ -14,7 +15,7 @@ A guard test, in the style of `checks/proficiencyReadersGuard.test.ts`, that fai
 
 ## Acceptance Criteria
 
-- [ ] The guard passes on the integrated tree and fails against a planted component that matches "Poisoned".
+- [x] The guard passes on the integrated tree and fails against a planted component that matches "Poisoned".
 
 ## Verification
 

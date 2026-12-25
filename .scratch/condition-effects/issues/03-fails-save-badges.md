@@ -1,6 +1,7 @@
 # 03: "Fails" save badges
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** c5d8006b; final tree 1526c2e0 passed check:all, check:live, layout:check (SRD and --integrated); review repair merged in 1526c2e0
 
 Spec: `.scratch/condition-effects/spec.md`
 
@@ -16,7 +17,7 @@ The log entry shape: it keeps an empty Roll (no dice, total 0) and carries an `o
 
 ## Acceptance Criteria
 
-- [ ] AC-8: a Stunned character's Dexterity save badge reads "Fails"; a tap rolls no dice and the Roll Log gets "Dexterity save · Stunned" as a failure; long-press opens no sheet and no advantage or disadvantage actions are offered; the Constitution save badge rolls as usual.
+- [x] AC-8: a Stunned character's Dexterity save badge reads "Fails"; a tap rolls no dice and the Roll Log gets "Dexterity save · Stunned" as a failure; long-press opens no sheet and no advantage or disadvantage actions are offered; the Constitution save badge rolls as usual.
 
 ## Verification
 

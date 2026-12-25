@@ -1,6 +1,7 @@
 # 05: Concentration Save follows Condition Mode
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 05a230c6; final tree 1526c2e0 passed check:all, check:live, layout:check (SRD and --integrated); review repair merged in 1526c2e0
 
 Spec: `.scratch/condition-effects/spec.md`
 
@@ -14,7 +15,7 @@ The Concentration Save prompt rolls its Constitution save with the Constitution 
 
 ## Acceptance Criteria
 
-- [ ] AC-10: a concentrating character at "Exhaustion 3" with the prompt open: the Roll button shows the down-arrow marker, Roll keeps the lower of two d20s, and the card's source reads "Concentration Save · DC 10 · Exhaustion 3".
+- [x] AC-10: a concentrating character at "Exhaustion 3" with the prompt open: the Roll button shows the down-arrow marker, Roll keeps the lower of two d20s, and the card's source reads "Concentration Save · DC 10 · Exhaustion 3".
 
 ## Verification
 

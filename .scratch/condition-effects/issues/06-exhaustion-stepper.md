@@ -1,6 +1,7 @@
 # 06: Exhaustion stepper
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** ec39b6e7; final tree 1526c2e0 passed check:all, check:live, layout:check (SRD and --integrated); review repair merged in 1526c2e0
 
 Spec: `.scratch/condition-effects/spec.md`
 
@@ -14,7 +15,7 @@ In the conditions picker the Exhaustion row gets a − level + stepper, from 1 t
 
 ## Acceptance Criteria
 
-- [ ] AC-11: from no Exhaustion, + twice then − twice reads level 1, level 2 (active, badge "Exhaustion 2"), then 1, then removes it (the row reads 0); − does nothing at 0 and + stops at 6; plain "Exhaustion" shows as level 1; the badge's × removes it at any level.
+- [x] AC-11: from no Exhaustion, + twice then − twice reads level 1, level 2 (active, badge "Exhaustion 2"), then 1, then removes it (the row reads 0); − does nothing at 0 and + stops at 6; plain "Exhaustion" shows as level 1; the badge's × removes it at any level.
 
 ## Verification
 

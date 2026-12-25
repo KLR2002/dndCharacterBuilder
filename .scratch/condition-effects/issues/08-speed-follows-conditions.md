@@ -1,6 +1,7 @@
 # 08: Speed follows conditions
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 2f8e637c; final tree 1526c2e0 passed check:all, check:live, layout:check (SRD and --integrated); review repair merged in 1526c2e0
 
 Spec: `.scratch/condition-effects/spec.md`
 
@@ -15,8 +16,8 @@ Grappled, Restrained and Exhaustion 5 or 6 set every movement speed to 0 (walk, 
 
 ## Acceptance Criteria
 
-- [ ] AC-14: walk 30 and swim 30 read 0 ft when Grappled, Restrained or at Exhaustion 5, each detail naming the cause; at Exhaustion 2 or 3 both read 15 (25 ft reads 12) with "Exhaustion 2" or "Exhaustion 3" in the detail; Exhaustion 6 changes nothing more than 5.
-- [ ] AC-15: a beast with walk 40 ft in Wild Shape reads 0 ft when Grappled and 20 ft at Exhaustion 2.
+- [x] AC-14: walk 30 and swim 30 read 0 ft when Grappled, Restrained or at Exhaustion 5, each detail naming the cause; at Exhaustion 2 or 3 both read 15 (25 ft reads 12) with "Exhaustion 2" or "Exhaustion 3" in the detail; Exhaustion 6 changes nothing more than 5.
+- [x] AC-15: a beast with walk 40 ft in Wild Shape reads 0 ft when Grappled and 20 ft at Exhaustion 2.
 
 ## Verification
 

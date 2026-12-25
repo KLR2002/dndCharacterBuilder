@@ -1,6 +1,7 @@
 # 04: Cast spell attacks follow Condition Mode
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** ae42b427; final tree 1526c2e0 passed check:all, check:live, layout:check (SRD and --integrated); review repair merged in 1526c2e0
 
 Spec: `.scratch/condition-effects/spec.md`
 
@@ -14,7 +15,7 @@ A Cast of a spell that makes an attack roll uses the attack Condition Mode and n
 
 ## Acceptance Criteria
 
-- [ ] AC-9: a Prone character casting Fire Bolt rolls the spell attack with disadvantage and the card's source ends "· Prone"; the hold sheet's explicit mode names no cause; a save-only spell has no d20.
+- [x] AC-9: a Prone character casting Fire Bolt rolls the spell attack with disadvantage and the card's source ends "· Prone"; the hold sheet's explicit mode names no cause; a save-only spell has no d20.
 
 ## Verification
 

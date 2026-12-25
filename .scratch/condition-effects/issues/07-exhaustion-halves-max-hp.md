@@ -1,6 +1,7 @@
 # 07: Exhaustion halves max HP
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 07269f43; final tree 1526c2e0 passed check:all, check:live, layout:check (SRD and --integrated); review repair merged in 1526c2e0
 
 Spec: `.scratch/condition-effects/spec.md`
 
@@ -15,8 +16,8 @@ At Exhaustion 4 and above the hit point maximum is halved, rounded down, inside 
 
 ## Acceptance Criteria
 
-- [ ] AC-12: maximum 31, current HP 28, temp HP 5: setting Exhaustion to 4 reads maximum 15, current HP 15, temp HP 5; setting it to 3 restores maximum 31 with current HP still 15.
-- [ ] AC-13: at "Exhaustion 4" with maximum 31, a Long Rest gives Exhaustion 3 and current HP 31.
+- [x] AC-12: maximum 31, current HP 28, temp HP 5: setting Exhaustion to 4 reads maximum 15, current HP 15, temp HP 5; setting it to 3 restores maximum 31 with current HP still 15.
+- [x] AC-13: at "Exhaustion 4" with maximum 31, a Long Rest gives Exhaustion 3 and current HP 31.
 
 ## Verification
 

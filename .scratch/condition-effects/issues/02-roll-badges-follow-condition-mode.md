@@ -1,6 +1,7 @@
 # 02: Roll badges follow Condition Mode
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** 6eafd9f5; final tree 1526c2e0 passed check:all, check:live, layout:check (SRD and --integrated); review repair merged in 1526c2e0
 
 Spec: `.scratch/condition-effects/spec.md`
 
@@ -16,9 +17,9 @@ Every d20 roll badge (the Stats tab's ability checks, skills, initiative and sav
 
 ## Acceptance Criteria
 
-- [ ] AC-5: with Poisoned and "Exhaustion 1", tapping the Strength check badge keeps the lower of two d20s and the card's source reads "Strength check · Poisoned, Exhaustion 1"; the same holds for skills, initiative, saves (by the ability's row in the table) and every to-hit badge.
-- [ ] AC-6: long-press then Roll rolls a single d20 with source "Strength check" and no cause; Disadvantage and Advantage in the sheet roll exactly that mode with no cause. The badge's accessibility actions "Roll with advantage" and "Roll with disadvantage" do likewise.
-- [ ] AC-7: with Poisoned every ability check, skill and initiative badge shows a down-arrow marker and "disadvantage" in its accessibility label, save badges show none; with Invisible the Actions tab's to-hit badges show an up-arrow ("advantage"); with Invisible and Poisoned they show none.
+- [x] AC-5: with Poisoned and "Exhaustion 1", tapping the Strength check badge keeps the lower of two d20s and the card's source reads "Strength check · Poisoned, Exhaustion 1"; the same holds for skills, initiative, saves (by the ability's row in the table) and every to-hit badge.
+- [x] AC-6: long-press then Roll rolls a single d20 with source "Strength check" and no cause; Disadvantage and Advantage in the sheet roll exactly that mode with no cause. The badge's accessibility actions "Roll with advantage" and "Roll with disadvantage" do likewise.
+- [x] AC-7: with Poisoned every ability check, skill and initiative badge shows a down-arrow marker and "disadvantage" in its accessibility label, save badges show none; with Invisible the Actions tab's to-hit badges show an up-arrow ("advantage"); with Invisible and Poisoned they show none.
 
 ## Verification
 

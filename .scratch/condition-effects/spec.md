@@ -1,6 +1,6 @@
 # Spec: Conditions that affect rolls
 
-**Status:** ready-for-agent (10 tickets in `issues/`)
+**Status:** done (10 tickets in `issues/`)
 
 Decided with the user on 2026-12-25, in a grilling session. Base: `origin/master` at `ff4af3d2`. Branch: `feat/condition-effects`.
 

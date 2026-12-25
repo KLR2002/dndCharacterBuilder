@@ -1,6 +1,7 @@
 # 01: Condition rules module
 
-**Status:** ready-for-agent
+**Status:** done
+**Landed:** a05da0ab; final tree 1526c2e0 passed check:all, check:live, layout:check (SRD and --integrated); review repair merged in 1526c2e0
 
 Spec: `.scratch/condition-effects/spec.md`
 
@@ -17,10 +18,10 @@ One rules module that owns the 2014 condition rules, with no UI yet. Asked for a
 
 ## Acceptance Criteria
 
-- [ ] AC-1: Restrained and Poisoned give an attack disadvantage (causes Poisoned, Restrained), a Strength check disadvantage (Poisoned), a Dexterity save disadvantage (Restrained) and a Wisdom save none.
-- [ ] AC-2: Invisible and Poisoned give an attack a plain Roll with no causes.
-- [ ] AC-3: "Exhaustion 1" and plain "Exhaustion" give disadvantage on ability checks only, cause "Exhaustion 1"; "Exhaustion 3" gives disadvantage on checks, attacks and a Constitution save, cause "Exhaustion 3".
-- [ ] AC-4: for each of Paralyzed, Petrified, Stunned and Unconscious, Strength and Dexterity saves are an Automatic Failure naming that condition, and the other four saves are not.
+- [x] AC-1: Restrained and Poisoned give an attack disadvantage (causes Poisoned, Restrained), a Strength check disadvantage (Poisoned), a Dexterity save disadvantage (Restrained) and a Wisdom save none.
+- [x] AC-2: Invisible and Poisoned give an attack a plain Roll with no causes.
+- [x] AC-3: "Exhaustion 1" and plain "Exhaustion" give disadvantage on ability checks only, cause "Exhaustion 1"; "Exhaustion 3" gives disadvantage on checks, attacks and a Constitution save, cause "Exhaustion 3".
+- [x] AC-4: for each of Paralyzed, Petrified, Stunned and Unconscious, Strength and Dexterity saves are an Automatic Failure naming that condition, and the other four saves are not.
 
 ## Verification
 
