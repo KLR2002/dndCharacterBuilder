@@ -19,6 +19,7 @@ import {
 import { hitPointPatch } from "../../rules/hitPointPool";
 import { formatModifier } from "../../rules/abilities";
 import { evaluateCharacter } from "../../rules/characterEvaluation";
+import { conditionMode } from "../../rules/conditionEffects";
 import { listSuperiorityPools } from "../../rules/combatDice";
 import { proficiencySheet } from "../../rules/proficiencySheet";
 import { checkSource, INITIATIVE_SOURCE, saveSource } from "../../rules/statRolls";
@@ -496,6 +497,7 @@ export const StatsTab: React.FC = () => {
             testID="roll-badge-initiative"
             label={formatModifier(initiative)}
             modifier={initiative}
+            conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "check" })}
             source={INITIATIVE_SOURCE}
             characterName={currentCharacter.name}
             variant="accent"
@@ -695,6 +697,7 @@ export const StatsTab: React.FC = () => {
                 testID={`roll-badge-check-${key}`}
                 label={formatModifier(mod)}
                 modifier={mod}
+                conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "check" })}
                 source={checkSource(key)}
                 characterName={currentCharacter.name}
                 variant="accent"
@@ -732,6 +735,7 @@ export const StatsTab: React.FC = () => {
                   testID={`roll-badge-save-${key}`}
                   label={formatModifier(save.bonus)}
                   modifier={save.bonus}
+                  conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "save", ability: key })}
                   source={saveSource(key)}
                   characterName={currentCharacter.name}
                   variant={save.isProficient ? "accent" : "surface"}
@@ -883,6 +887,7 @@ export const StatsTab: React.FC = () => {
                       testID={`roll-badge-skill-${skill.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
                       label={formatModifier(skill.bonus)}
                       modifier={skill.bonus}
+                      conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "check" })}
                       source={skill.name}
                       characterName={currentCharacter.name}
                       variant={skill.isExpertise ? "warning" : skill.isProficient ? "accent" : "surface"}

@@ -275,6 +275,42 @@ test("a damage-only roll (the damage badge's tap) publishes just the damage", ()
   assert.equal(roll.total, 9);
 });
 
+test("a tap with a Condition Mode keeps the lower of two d20s and names the causes; a sheet mode names none", () => {
+  const badge = { modifier: 2, source: "Strength check", characterName: "Elowen" };
+  const entries: RollLogEntryInput[] = [];
+  const publish = recordingSeam(entries);
+
+  const tapped = pressRollBadge({ ...badge, causes: ["Poisoned", "Exhaustion 1"] }, "disadvantage", publish, fixedFaces([15, 4]));
+  assert.deepEqual(tapped?.dice.map((die) => [die.face, die.dropped]), [[15, true], [4, false]]);
+  assert.equal(tapped?.total, 4 + 2);
+  assert.equal(entries[0].source, "Strength check · Poisoned, Exhaustion 1");
+  assert.equal(entries[0].d20Mode, "disadvantage");
+
+  // The long-press sheet's Roll: one d20, the plain source, no cause.
+  const plain = pressRollBadge(badge, "none", publish, fixedFaces([15, 4]));
+  assert.equal(plain?.dice.length, 1);
+  assert.equal(entries[1].source, "Strength check");
+  assert.equal(entries[1].d20Mode, "none");
+
+  // The sheet's Disadvantage: exactly that mode, no cause.
+  pressRollBadge(badge, "disadvantage", publish, fixedFaces([15, 4]));
+  assert.equal(entries[2].source, "Strength check");
+  assert.equal(entries[2].d20Mode, "disadvantage");
+});
+
+test("the damage follow-up of a tapped attack keeps its own source, without the causes", () => {
+  const entries: RollLogEntryInput[] = [];
+  pressRollBadge(
+    { modifier: 4, pool: "1d4 + 2", source: "Dagger attack", poolSource: "Dagger damage", causes: ["Prone"] },
+    "disadvantage",
+    recordingSeam(entries),
+    fixedFaces([15, 4, 3]),
+  );
+  assert.equal(entries[0].source, "Dagger attack · Prone");
+  entries[0].followUp!.onPress();
+  assert.equal(entries[1].source, "Dagger damage");
+});
+
 test("the ledger gives spell attack rows the casting profile's attack bonus", () => {
   const char = spellcasterWithSpentResources();
   const evaluated = evaluateCharacter(char, { activeBooks: ALL_BOOKS });
