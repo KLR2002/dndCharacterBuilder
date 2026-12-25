@@ -109,8 +109,8 @@ The same holds for every skill badge, the initiative badge, every save badge (by
 ### AC-11: Exhaustion stepper
 
 **Given** a Character with no Exhaustion, with the conditions picker open
-**When** the player presses + on the Exhaustion row twice, then − three times
-**Then** the row reads level 1, then 2 and shows active, and the active-conditions badge reads "Exhaustion 2"; the third − removes Exhaustion. + stops at 6. A saved plain "Exhaustion" shows as level 1. The badge's × removes Exhaustion at any level.
+**When** the player presses + on the Exhaustion row twice, then − twice
+**Then** the row reads level 1, then 2 and shows active, and the active-conditions badge reads "Exhaustion 2"; the first − lowers it to 1 and the second removes Exhaustion (the row reads 0). − does nothing at 0 and + stops at 6. A saved plain "Exhaustion" shows as level 1. The badge's × removes Exhaustion at any level.
 
 ### AC-12: Exhaustion halves the hit point maximum
 
