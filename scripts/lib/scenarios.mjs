@@ -1365,6 +1365,30 @@ function actionsCharacter() {
   });
 }
 
+// A level 3 Wizard with Fire Bolt known, Prone: a Cast of the cantrip rolls its spell attack with disadvantage and
+// the card names Prone.
+export const CONDITIONED_CASTER_ID = "char_conditioned_caster";
+function conditionedCasterCharacter() {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  return makeChar({
+    id: CONDITIONED_CASTER_ID,
+    name: "Fenn",
+    createdAt: 30,
+    updatedAt: 30,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    conditions: ["Prone"],
+    knownSpells: [{ name: "Fire Bolt", source: catalogSource("spells", "Fire Bolt"), ownerKey }],
+  });
+}
+
 // A level 1 Fighter with a Longsword equipped and the given conditions, for the Condition Mode scenarios. Its
 // ability modifiers are Str +3, Dex +1, Con +2, Int +0, Wis +0, Cha -1; Str and Con saves are proficient (+5, +4);
 // its Longsword to-hit is +5.
@@ -1739,6 +1763,7 @@ export function buildSeed({ root, integrated }) {
       conditionedFighterCharacter({ id: CONDITIONED_INVISIBLE_ID, name: "Wren", createdAt: 27, conditions: ["Invisible"] }),
       conditionedFighterCharacter({ id: CONDITIONED_BOTH_ID, name: "Sable Vane", createdAt: 28, conditions: ["Invisible", "Poisoned"] }),
       conditionedFighterCharacter({ id: CONDITIONED_STUNNED_ID, name: "Quill", createdAt: 29, conditions: ["Stunned"] }),
+      conditionedCasterCharacter(),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
       folderCharacter({ id: TRIP_DAY1_ID, name: "Aria", folderId: FOLDER_DAY1_ID, createdAt: 91 }),
@@ -2108,6 +2133,16 @@ export function buildScreens({ integrated }) {
             },
           ]
         : []),
+      // A Prone caster's Cast on Fire Bolt rolls the spell attack with disadvantage: the card's source names Prone.
+      {
+        shot: true,
+        name: "Spells cast Prone attack card",
+        route: `/character/${CONDITIONED_CASTER_ID}`,
+        tabs: ["Spells"],
+        ready: /add spells/i,
+        open: [{ tap: { label: "Cast Fire Bolt", exact: true } }],
+        expect: { texts: ["Fenn · Fire Bolt attack · Prone"], fitsWidth: true },
+      },
       // Concentrating on Hold Person: Cast on it again offers one slot, so it casts at once and asks before replacing.
       {
         shot: true,
