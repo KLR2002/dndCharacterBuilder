@@ -2315,7 +2315,8 @@ export function buildScreens({ integrated }) {
         name: "Stunned fails tap shows the card",
         route: `/character/${CONDITIONED_STUNNED_ID}`,
         tabs: ["Stats"],
-        ready: /hit points/i,
+        // The card's heading only shows after the tap; waiting for the page text would swipe over the card.
+        ready: "Quill · Dexterity save · Stunned",
         open: [{ tap: { label: "Dexterity save fails, Stunned" } }],
         expect: {
           labels: ["Quill · Dexterity save · Stunned, Fails"],

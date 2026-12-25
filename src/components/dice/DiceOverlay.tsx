@@ -213,7 +213,7 @@ export function DiceOverlay() {
       ) : null}
       {Platform.OS === "web" ? (
         <View accessibilityLiveRegion="polite" testID="dice-announce-region" style={styles.liveRegion}>
-          <Text style={styles.liveRegionText}>
+          <Text numberOfLines={1} style={styles.liveRegionText}>
             {latest === null ? "" : announcement}
           </Text>
         </View>
@@ -259,8 +259,10 @@ const styles = StyleSheet.create({
   block: {
     paddingLeft: 10,
   },
+  // The right padding keeps the heading clear of the dismiss button in the card's corner.
   cardBody: {
     gap: 4,
+    paddingRight: 32,
   },
   dismissBtn: {
     position: "absolute",
