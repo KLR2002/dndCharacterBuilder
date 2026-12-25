@@ -166,3 +166,41 @@ export function isIncapacitatingCondition(name: string): boolean {
 export function incapacitatingCondition(conditions: readonly string[]): string | null {
   return firstOf(conditions, INCAPACITATING_CONDITIONS);
 }
+
+export type MovementMode = "walk" | "swim" | "climb" | "fly";
+export type SpeedRecord = Partial<Record<MovementMode, number>>;
+
+/**
+ * What a condition does to a movement speed: multiply by `factor` (0 stops it, 0.5 halves it, rounded down), and
+ * `cause` names the condition as the list shows it, or null when nothing applies. Grappled and Restrained come first,
+ * then Exhaustion from level 5 (stop) or level 2 to 4 (half).
+ */
+export function speedEffect(conditions: readonly string[]): { factor: 0 | 0.5 | 1; cause: string | null } {
+  const stopped = firstOf(conditions, ["Grappled", "Restrained"]);
+  if (stopped) return { factor: 0, cause: stopped };
+  const level = exhaustionLevel(conditions);
+  if (level >= 5) return { factor: 0, cause: `${EXHAUSTION} ${level}` };
+  if (level >= 2) return { factor: 0.5, cause: `${EXHAUSTION} ${level}` };
+  return { factor: 1, cause: null };
+}
+
+/**
+ * The speed each mode reads under the conditions, with its cause, for every mode the record gives. Walk is always
+ * present (a missing walk speed reads 0); swim, climb and fly count only when above 0. Modes the conditions leave
+ * alone are absent from the result.
+ */
+export function speedCauses(
+  record: SpeedRecord,
+  conditions: readonly string[]
+): Partial<Record<MovementMode, { speed: number; cause: string }>> {
+  const { factor, cause } = speedEffect(conditions);
+  if (cause === null || factor === 1) return {};
+  const result: Partial<Record<MovementMode, { speed: number; cause: string }>> = {};
+  const modes: MovementMode[] = ["walk", "swim", "climb", "fly"];
+  for (const mode of modes) {
+    const base = record[mode];
+    if (mode !== "walk" && !(base != null && base > 0)) continue;
+    result[mode] = { speed: Math.floor((base ?? 0) * factor), cause };
+  }
+  return result;
+}

@@ -4,6 +4,7 @@ import type { RulesOptions, ResolvedAncestry } from "./types.ts";
 import { armorCategory } from "./ac.ts";
 import { effectiveScores, hasFeat } from "./abilities.ts";
 import { findHeldRace } from "./raceLookup.ts";
+import { speedCauses } from "./conditionEffects.ts";
 import { currentCompendium } from "../services/compendium.ts";
 
 export interface MovementSpeedDetail {
@@ -205,11 +206,17 @@ export function characterSpeeds(character: Character, opts: RulesOptions): Movem
     }
   }
 
+  const conditioned = speedCauses({ walk: totalWalk, swim, climb, fly }, character.conditions ?? []);
+  for (const mode of ["walk", "swim", "climb", "fly"] as const) {
+    const hit = conditioned[mode];
+    if (hit) details.push({ mode, speed: hit.speed, source: hit.cause });
+  }
+
   return {
-    walk: totalWalk,
-    swim,
-    climb,
-    fly,
+    walk: conditioned.walk?.speed ?? totalWalk,
+    swim: conditioned.swim?.speed ?? swim,
+    climb: conditioned.climb?.speed ?? climb,
+    fly: conditioned.fly?.speed ?? fly,
     flyRestricted,
     details,
   };

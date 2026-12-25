@@ -1,6 +1,7 @@
 import type { Character, ResourceCounter } from "../types/character";
 import type { BeastData } from "../types/dnd5e";
 import { enterWildShape, type WildShapeHpPatch } from "./wildShapeHp.ts";
+import { speedCauses } from "./conditionEffects.ts";
 
 export interface WildShapeLimits {
   hasWildShape: boolean;
@@ -222,4 +223,25 @@ export function adoptWildShape(character: Character, beast: BeastData): WildShap
       ac: beast.ac,
     }),
   };
+}
+
+/**
+ * The beast's speed line on the Wild Shape card: walk always, swim and fly when the beast has them. A speed the
+ * conditions change reads its new value and the cause, e.g. "Walk 0ft (Grappled)".
+ */
+export function beastSpeedLine(speed: BeastData["speed"], conditions: readonly string[]): string {
+  const affected = speedCauses(speed, conditions);
+  const parts: string[] = [];
+  const modes = [
+    ["walk", "Walk"],
+    ["swim", "Swim"],
+    ["fly", "Fly"],
+  ] as const;
+  for (const [mode, label] of modes) {
+    const base = speed[mode] ?? 0;
+    if (mode !== "walk" && !base) continue;
+    const hit = affected[mode];
+    parts.push(`${label} ${hit ? hit.speed : base}ft${hit ? ` (${hit.cause})` : ""}`);
+  }
+  return parts.join(", ");
 }
