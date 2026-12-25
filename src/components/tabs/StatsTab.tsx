@@ -19,7 +19,7 @@ import {
 import { hitPointPatch } from "../../rules/hitPointPool";
 import { formatModifier } from "../../rules/abilities";
 import { evaluateCharacter } from "../../rules/characterEvaluation";
-import { conditionMode } from "../../rules/conditionEffects";
+import { automaticFailure, conditionMode } from "../../rules/conditionEffects";
 import { listSuperiorityPools } from "../../rules/combatDice";
 import { proficiencySheet } from "../../rules/proficiencySheet";
 import { checkSource, INITIATIVE_SOURCE, saveSource } from "../../rules/statRolls";
@@ -736,6 +736,7 @@ export const StatsTab: React.FC = () => {
                   label={formatModifier(save.bonus)}
                   modifier={save.bonus}
                   conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "save", ability: key })}
+                  failure={automaticFailure(currentCharacter.conditions || [], key) ?? undefined}
                   source={saveSource(key)}
                   characterName={currentCharacter.name}
                   variant={save.isProficient ? "accent" : "surface"}

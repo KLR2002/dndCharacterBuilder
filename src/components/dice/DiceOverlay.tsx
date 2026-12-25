@@ -5,7 +5,7 @@ import { ACCENT_PALETTES } from "../../constants/theme";
 import { useAppTheme } from "../../context/ThemeContext";
 import { useRollLog } from "../../context/RollLogContext";
 import { useResponsiveLayout } from "../../hooks/useResponsiveLayout";
-import { entryHeading, type RollLogEntry } from "../../rules/rollLog.ts";
+import { entryHeading, entryResultText, type RollLogEntry } from "../../rules/rollLog.ts";
 import { Button } from "../ui/Button";
 import { DiceTray } from "./DiceTray";
 import { useDiceAnimation } from "./useDiceAnimation";
@@ -111,7 +111,7 @@ function ResultCard({
               <Pressable
                 testID="result-card-body"
                 accessibilityRole="button"
-                accessibilityLabel={`${entryHeading(entry)}, total ${entry.roll.total}`}
+                accessibilityLabel={`${entryHeading(entry)}, ${entryResultText(entry)}`}
                 accessibilityHint="Opens the Roll Log"
                 onPress={onOpenLog}
                 style={styles.cardBody}>
@@ -165,7 +165,7 @@ export function DiceOverlay() {
   }, [latestBatchId, hasFollowUp, dismissResult]);
 
   // Every Roll of the batch, heading and total, in the order it was published.
-  const announcement = latest ? latest.map((entry) => `${entryHeading(entry)}, total ${entry.roll.total}`).join(". ") : "";
+  const announcement = latest ? latest.map((entry) => `${entryHeading(entry)}, ${entryResultText(entry)}`).join(". ") : "";
 
   // One announcement mechanism per platform, so a screen reader hears each result exactly once.
   // Android and iOS announce explicitly: the card mounts fresh on every Roll (after a dismissal or
@@ -213,7 +213,7 @@ export function DiceOverlay() {
       ) : null}
       {Platform.OS === "web" ? (
         <View accessibilityLiveRegion="polite" testID="dice-announce-region" style={styles.liveRegion}>
-          <Text style={styles.liveRegionText}>
+          <Text numberOfLines={1} style={styles.liveRegionText}>
             {latest === null ? "" : announcement}
           </Text>
         </View>
@@ -259,8 +259,10 @@ const styles = StyleSheet.create({
   block: {
     paddingLeft: 10,
   },
+  // The right padding keeps the heading clear of the dismiss button in the card's corner.
   cardBody: {
     gap: 4,
+    paddingRight: 32,
   },
   dismissBtn: {
     position: "absolute",

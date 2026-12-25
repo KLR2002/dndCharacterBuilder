@@ -19,6 +19,8 @@ export interface PublishRollInput {
   critical?: boolean;
   /** An optional follow-up rendered as its own button on the result card, separate from the card's press target. */
   followUp?: RollFollowUp;
+  /** Text shown in place of the dice and total, such as "Fails" for a save that rolls no dice. */
+  outcome?: string;
 }
 
 /** The tray's two segments. */
