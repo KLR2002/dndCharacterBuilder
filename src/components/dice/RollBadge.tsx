@@ -38,6 +38,11 @@ export interface RollBadgeProps {
   pool?: string;
   /** The damage roll's source when it differs from `source`, e.g. "Longsword damage". */
   poolSource?: string;
+  /**
+   * The condition that makes this save fail without a Roll, such as "Stunned". The badge reads "Fails" in
+   * place of its bonus, and a tap logs the failure with no dice. It has no roll sheet.
+   */
+  failure?: string;
   variant?: BadgeVariant;
   size?: "sm" | "md";
   testID?: string;
@@ -60,6 +65,7 @@ export function RollBadge({
   conditionMode = NO_CONDITION_MODE,
   pool,
   poolSource,
+  failure,
   variant = "surface",
   size = "md",
   testID,
@@ -70,11 +76,13 @@ export function RollBadge({
   const [focused, setFocused] = useState(false);
 
   const isD20 = modifier !== undefined;
-  const marker = isD20 && conditionMode.mode !== "none" ? MODE_MARKER[conditionMode.mode] : null;
+  // A failed save rolls nothing, so it has no sheet and no advantage or disadvantage to choose.
+  const holdable = isD20 && failure === undefined;
+  const marker = holdable && conditionMode.mode !== "none" ? MODE_MARKER[conditionMode.mode] : null;
 
   // The sheet and the accessibility actions roll exactly their mode with no cause; the tap rolls the Condition Mode.
   const rollWith = (mode: D20Mode, causes?: string[]) => {
-    pressRollBadge({ modifier, pool, source, poolSource, characterName, causes }, mode, rollAndPublish);
+    pressRollBadge({ modifier, pool, source, poolSource, characterName, causes, failure }, mode, rollAndPublish);
   };
 
   const onPress = (event?: { stopPropagation?: () => void }) => {
@@ -91,7 +99,7 @@ export function RollBadge({
 
   // Web keyboard path to the roll sheet: the context-menu key while the badge is focused.
   useEffect(() => {
-    if (Platform.OS !== "web" || !focused || !isD20) return;
+    if (Platform.OS !== "web" || !focused || !holdable) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "ContextMenu") {
         event.preventDefault();
@@ -100,7 +108,7 @@ export function RollBadge({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [focused, isD20]);
+  }, [focused, holdable]);
 
   const { backgroundColor: bg, textColor, borderColor } = badgeVariantColors(theme, variant);
 
@@ -108,9 +116,12 @@ export function RollBadge({
 
   // The accessible name carries the roll's source and value ("Roll Longsword attack, +5",
   // "Roll Longsword damage, 1d8 + 3"), so badges on the same screen stay distinguishable.
-  const accessibleName = isD20
-    ? `Roll ${source}, ${formatModifier(modifier)}${marker ? `, ${conditionMode.mode}` : ""}`
-    : `Roll ${poolSource ?? source}, ${pool ?? label}`;
+  const accessibleName =
+    failure !== undefined
+      ? `${source} fails, ${failure}`
+      : isD20
+        ? `Roll ${source}, ${formatModifier(modifier)}${marker ? `, ${conditionMode.mode}` : ""}`
+        : `Roll ${poolSource ?? source}, ${pool ?? label}`;
 
   return (
     <>
@@ -119,16 +130,16 @@ export function RollBadge({
         accessibilityRole="button"
         accessibilityLabel={accessibleName}
         accessibilityActions={
-          isD20
+          holdable
             ? [
                 { name: "Roll with advantage", label: "Roll with advantage" },
                 { name: "Roll with disadvantage", label: "Roll with disadvantage" },
               ]
             : undefined
         }
-        onAccessibilityAction={isD20 ? onAccessibilityAction : undefined}
+        onAccessibilityAction={holdable ? onAccessibilityAction : undefined}
         onPress={onPress}
-        onLongPress={isD20 ? () => setSheetOpen(true) : undefined}
+        onLongPress={holdable ? () => setSheetOpen(true) : undefined}
         delayLongPress={350}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -149,11 +160,11 @@ export function RollBadge({
             styles.label,
             { color: textColor, fontSize: isSmall ? 11 : 13 },
           ]}>
-          {label}
+          {failure !== undefined ? "Fails" : label}
         </Text>
         {marker ? <Ionicons name={marker} size={isSmall ? 11 : 13} color={textColor} /> : null}
       </Pressable>
-      {isD20 ? (
+      {holdable ? (
         <RollModeSheet
           visible={sheetOpen}
           title={source}

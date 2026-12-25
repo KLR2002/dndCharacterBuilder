@@ -5,6 +5,7 @@ import { planLevelUp, rollPlanHitPoints } from "../src/rules/levelUpFlow.ts";
 import { rollD20, rollDamage, rollDie, type RandomSource } from "../src/rules/dice.ts";
 import { evaluateRolls, parseRollExpression } from "../src/rules/rollExpression.ts";
 import { d100Value } from "../src/rules/diceSolids.ts";
+import { failedRollInput } from "../src/rules/rollLog.ts";
 import {
   planThrow,
   recordDice,
@@ -134,4 +135,17 @@ test("runThrow without a solid die decides every face with the fallback and retu
   });
   assert.equal(result.result, 2);
   assert.equal(result.thrown, null);
+});
+
+test("runThrow of a failed save, which rolls no dice, throws nothing and returns its input", () => {
+  const result = runThrow(() => failedRollInput("Dexterity save", "Stunned", "Kara"), {
+    world: { W: 800, H: 600 },
+    origin: [700, 500],
+    size: 30,
+    physics: seededRandom(1),
+    fallback: () => 2,
+  });
+  assert.equal(result.thrown, null);
+  assert.equal(result.result.outcome, "Fails");
+  assert.deepEqual(result.result.roll.dice, []);
 });

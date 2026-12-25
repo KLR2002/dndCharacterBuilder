@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rollD20, rollDicePool, type RandomSource } from "../src/rules/dice.ts";
-import { entryHeading, formatRollTime, makeRollLogEntry, rollMarkers } from "../src/rules/rollLog.ts";
+import { entryHeading, entryResultText, failedRollInput, formatRollTime, makeRollLogEntry, rollMarkers } from "../src/rules/rollLog.ts";
 
 /** A random source with fixed faces, cycling: each die lands on the next queued face. */
 function fixedFaces(faces: number[]): RandomSource {
@@ -85,6 +85,23 @@ test("a label replaces the source in the heading and keeps the character prefix"
   assert.equal(named.label, "d20");
   const bare = makeRollLogEntry({ roll: rollD20(0, "none", fixedFaces([12])), source: "Dice tray", label: "a(d20,d20)+5" }, 2, 0);
   assert.equal(entryHeading(bare), "a(d20,d20)+5");
+});
+
+test("a failed save logs its source with the condition, no dice, a zero total and the outcome; no marker", () => {
+  const entry = makeRollLogEntry(failedRollInput("Dexterity save", "Stunned", "Kara"), 1, 0);
+  assert.equal(entryHeading(entry), "Kara · Dexterity save · Stunned");
+  assert.equal(entry.source, "Dexterity save · Stunned");
+  assert.equal(entry.outcome, "Fails");
+  assert.deepEqual(entry.roll, { dice: [], modifier: 0, total: 0 });
+  assert.equal(entry.d20Mode, "none");
+  assert.deepEqual(rollMarkers(entry), []);
+  assert.equal(entryResultText(entry), "Fails");
+});
+
+test("an entry without an outcome carries none and reads its total", () => {
+  const entry = makeRollLogEntry({ roll: rollD20(5, "none", fixedFaces([15])), source: "Longsword attack" }, 1, 0);
+  assert.equal(entry.outcome, undefined);
+  assert.equal(entryResultText(entry), "total 20");
 });
 
 test("a single publish is a batch of one: index 0, size 1, its own batch id", () => {

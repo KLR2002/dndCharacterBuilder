@@ -72,17 +72,25 @@ export function RollResultView({ entry, accentId }: { entry: RollLogEntry; accen
         {entryHeading(entry)}
       </Text>
       <View style={styles.facesRow}>
-        {roll.dice.map((die, index) => (
-          <DieFaceChip key={index} sides={die.sides} face={die.face} dropped={die.dropped} subtracted={die.subtracted} accentId={accentId} />
-        ))}
-        {roll.modifier !== 0 ? (
-          <Text testID="result-modifier" style={[styles.modifierText, { color: theme.textSecondary }]}>
-            {formatModifier(roll.modifier)}
+        {entry.outcome !== undefined ? (
+          <Text testID="result-outcome" style={[styles.outcomeText, { color: theme.text }]}>
+            {entry.outcome}
           </Text>
-        ) : null}
-        <Text testID="result-total" style={[styles.totalText, { color: theme.text }]}>
-          {roll.total}
-        </Text>
+        ) : (
+          <>
+            {roll.dice.map((die, index) => (
+              <DieFaceChip key={index} sides={die.sides} face={die.face} dropped={die.dropped} subtracted={die.subtracted} accentId={accentId} />
+            ))}
+            {roll.modifier !== 0 ? (
+              <Text testID="result-modifier" style={[styles.modifierText, { color: theme.textSecondary }]}>
+                {formatModifier(roll.modifier)}
+              </Text>
+            ) : null}
+            <Text testID="result-total" style={[styles.totalText, { color: theme.text }]}>
+              {roll.total}
+            </Text>
+          </>
+        )}
       </View>
       {rollMarkers(entry).map((marker) => {
         const meta = MARKER_META[marker];
@@ -111,13 +119,21 @@ export function RollLogRow({ entry, accentId }: { entry: RollLogEntry; accentId?
         <Text style={[styles.logTime, { color: theme.textMuted }]}>{formatRollTime(entry.time)}</Text>
       </View>
       <View style={styles.logFaces}>
-        {entry.roll.dice.map((die, index) => (
-          <DieFaceChip key={index} sides={die.sides} face={die.face} dropped={die.dropped} subtracted={die.subtracted} />
-        ))}
-        {entry.roll.modifier !== 0 ? (
-          <Text style={[styles.logMod, { color: theme.textSecondary }]}>{formatModifier(entry.roll.modifier)}</Text>
-        ) : null}
-        <Text style={[styles.logTotal, { color: theme.text }]}>{entry.roll.total}</Text>
+        {entry.outcome !== undefined ? (
+          <Text testID="log-entry-outcome" style={[styles.logOutcome, { color: theme.text }]}>
+            {entry.outcome}
+          </Text>
+        ) : (
+          <>
+            {entry.roll.dice.map((die, index) => (
+              <DieFaceChip key={index} sides={die.sides} face={die.face} dropped={die.dropped} subtracted={die.subtracted} />
+            ))}
+            {entry.roll.modifier !== 0 ? (
+              <Text style={[styles.logMod, { color: theme.textSecondary }]}>{formatModifier(entry.roll.modifier)}</Text>
+            ) : null}
+            <Text style={[styles.logTotal, { color: theme.text }]}>{entry.roll.total}</Text>
+          </>
+        )}
       </View>
       {rollMarkers(entry).map((marker) => (
         <Text key={marker} style={[styles.logMarker, { color: marker === "natural1" ? theme.danger : theme.accentHover }]}>
@@ -189,6 +205,10 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     marginLeft: 2,
   },
+  outcomeText: {
+    fontSize: 22,
+    fontWeight: "700",
+  },
   markerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -238,6 +258,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
+  },
+  logOutcome: {
+    fontSize: 16,
+    fontWeight: "700",
   },
   logMarker: {
     fontSize: 11,

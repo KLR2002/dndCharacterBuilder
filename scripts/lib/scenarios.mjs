@@ -1371,6 +1371,7 @@ function actionsCharacter() {
 export const CONDITIONED_POISONED_ID = "char_conditioned_poisoned";
 export const CONDITIONED_INVISIBLE_ID = "char_conditioned_invisible";
 export const CONDITIONED_BOTH_ID = "char_conditioned_both";
+export const CONDITIONED_STUNNED_ID = "char_conditioned_stunned";
 function conditionedFighterCharacter({ id, name, createdAt, conditions }) {
   return makeChar({
     id,
@@ -1737,6 +1738,7 @@ export function buildSeed({ root, integrated }) {
       conditionedFighterCharacter({ id: CONDITIONED_POISONED_ID, name: "Pell", createdAt: 26, conditions: ["Poisoned"] }),
       conditionedFighterCharacter({ id: CONDITIONED_INVISIBLE_ID, name: "Wren", createdAt: 27, conditions: ["Invisible"] }),
       conditionedFighterCharacter({ id: CONDITIONED_BOTH_ID, name: "Sable Vane", createdAt: 28, conditions: ["Invisible", "Poisoned"] }),
+      conditionedFighterCharacter({ id: CONDITIONED_STUNNED_ID, name: "Quill", createdAt: 29, conditions: ["Stunned"] }),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
       folderCharacter({ id: TRIP_DAY1_ID, name: "Aria", folderId: FOLDER_DAY1_ID, createdAt: 91 }),
@@ -2291,6 +2293,37 @@ export function buildScreens({ integrated }) {
       // Invisible gives the to-hit badges an up arrow; Invisible with Poisoned cancels to none.
       { shot: true, name: "Invisible roll marker", route: `/character/${CONDITIONED_INVISIBLE_ID}`, tabs: ["Actions"], ready: "EQUIPPED WEAPON ATTACKS", scrollTo: "EQUIPPED WEAPON ATTACKS", expect: { labels: ["Roll Longsword attack, +5, advantage"], fitsWidth: true } },
       { shot: true, name: "Invisible and Poisoned roll markers", route: `/character/${CONDITIONED_BOTH_ID}`, tabs: ["Actions"], ready: "EQUIPPED WEAPON ATTACKS", scrollTo: "EQUIPPED WEAPON ATTACKS", expect: { labels: ["Roll Longsword attack, +5"], absentLabels: ["Roll Longsword attack, +5, advantage", "Roll Longsword attack, +5, disadvantage"], fitsWidth: true } },
+      // Stunned makes the Strength and Dexterity saves fail: their badges read "Fails" and name the condition; the
+      // Constitution save rolls as usual.
+      {
+        shot: true,
+        name: "Stunned fails saves",
+        route: `/character/${CONDITIONED_STUNNED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        expect: {
+          labels: ["Strength save fails, Stunned", "Dexterity save fails, Stunned", "Roll Constitution save, +4"],
+          absentLabels: ["Roll Strength save, +5", "Roll Dexterity save, +1"],
+          texts: ["Fails"],
+          fitsWidth: true,
+        },
+      },
+      // A tap on the Dexterity save logs "Dexterity save · Stunned" as a failure on the result card, with no dice,
+      // and the badge opens no roll sheet.
+      {
+        shot: true,
+        name: "Stunned fails tap shows the card",
+        route: `/character/${CONDITIONED_STUNNED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [{ tap: { label: "Dexterity save fails, Stunned" } }],
+        expect: {
+          labels: ["Quill · Dexterity save · Stunned, Fails"],
+          texts: ["Fails"],
+          absent: ["Advantage", "Disadvantage"],
+          fitsWidth: true,
+        },
+      },
       // Cast on the Actions tab: a cantrip row shows its dice beside a Cast, and a spent slot level blocks the Cast with its reason.
       { shot: true, name: "Spell attack cast row", route: `/character/${ACTIONS_CAST_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["1d10 fire", "Cast"], fitsWidth: true } },
       { shot: true, name: "Spell attack cast sheet", route: `/character/${CAST_WIZARD_ID}`, tabs: ["Actions"], ready: /attack action/i, open: [{ tap: { label: "Cast Burning Hands", exact: true } }], modal: "Cast Burning Hands", expect: { texts: ["DC 13 DEX save", "1st level", "2nd level", "Cast"], fitsWidth: true } },

@@ -156,6 +156,24 @@ test("rolling an attack, its damage and a spell attack through the badge path le
   assert.deepEqual(JSON.parse(JSON.stringify(char)), before);
 });
 
+test("a failed save badge publishes a dice-less failure entry and draws no die", () => {
+  const entries: RollLogEntryInput[] = [];
+  let drawn = 0;
+  const publish = recordingSeam(entries, () => {
+    drawn += 1;
+    return 1;
+  });
+  const roll = pressRollBadge({ modifier: 0, source: "Dexterity save", characterName: "Kara", failure: "Stunned" }, "none", publish);
+  assert.equal(drawn, 0);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].source, "Dexterity save · Stunned");
+  assert.equal(entries[0].outcome, "Fails");
+  assert.equal(entries[0].characterName, "Kara");
+  assert.equal(entries[0].followUp, undefined);
+  assert.deepEqual(entries[0].roll, { dice: [], modifier: 0, total: 0 });
+  assert.deepEqual(roll, { dice: [], modifier: 0, total: 0 });
+});
+
 test("a natural 20 offers critical damage with doubled dice and the modifier once", () => {
   const char = spellcasterWithSpentResources();
   const evaluated = evaluateCharacter(char, { activeBooks: ALL_BOOKS });
