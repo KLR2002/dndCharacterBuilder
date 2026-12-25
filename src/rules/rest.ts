@@ -86,6 +86,11 @@ export function applyShortRest(
   };
 }
 
+/** The conditions a Long Rest leaves: the Exhaustion Level lowered by one, the other conditions kept in order. */
+export function conditionsAfterLongRest(conditions: readonly string[]): string[] {
+  return setExhaustionLevel(conditions, exhaustionLevel(conditions) - 1);
+}
+
 /**
  * Applies the benefits of a Long Rest (8 hours in 5e rules):
  * - Heals `currentHp` to full `maxHp(character)`.
@@ -101,8 +106,7 @@ export function applyLongRest(
   character: Character,
   diceToRecover?: Record<string, number>
 ): Character {
-  const conditions = character.conditions ?? [];
-  const nextConditions = setExhaustionLevel(conditions, exhaustionLevel(conditions) - 1);
+  const nextConditions = conditionsAfterLongRest(character.conditions ?? []);
   // The maximum is read after the level falls, so Exhaustion 4 heals to the full maximum.
   const max = maxHp({ ...character, conditions: nextConditions });
   const nextUsedHitDice = recoverHitDiceLongRest(character, diceToRecover).usedHitDice;

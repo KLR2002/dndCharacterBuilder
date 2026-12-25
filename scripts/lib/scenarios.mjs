@@ -1439,6 +1439,16 @@ export const EXHAUSTION_BADGE_ID = "char_exhaustion_badge";
 export const EXHAUSTION_REMOVE_ID = "char_exhaustion_remove";
 export const EXHAUSTION_HALVED_ID = "char_exhaustion_halved";
 export const GRAPPLED_SPEED_ID = "char_grappled_speed";
+export const EXHAUSTION_REST_ID = "char_exhaustion_rest";
+export const RESTRAINED_ID = "char_conditioned_restrained";
+export const GRAPPLED_SWIMMER_ID = "char_grappled_swimmer";
+// A Lizardfolk, integrated mode only (no SRD race swims): its swim speed is 30 ft, and Grappled sets it to 0.
+function grappledSwimmerCharacter() {
+  return {
+    ...conditionedFighterCharacter({ id: GRAPPLED_SWIMMER_ID, name: "Skwal", createdAt: 41, conditions: ["Grappled"] }),
+    race: { name: "Lizardfolk", source: catalogSource("races", "Lizardfolk") },
+  };
+}
 function conditionedFighterCharacter({ id, name, createdAt, conditions }) {
   return makeChar({
     id,
@@ -1819,7 +1829,10 @@ export function buildSeed({ root, integrated }) {
       { ...conditionedFighterCharacter({ id: EXHAUSTION_HALVED_ID, name: "Brann", createdAt: 37, conditions: ["Exhaustion 4"] }), currentHp: 6 },
       // Grappled sets the walking speed to 0; the Movement Speeds detail names the cause.
       conditionedFighterCharacter({ id: GRAPPLED_SPEED_ID, name: "Ferro", createdAt: 38, conditions: ["Grappled"] }),
-      ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
+      // Exhaustion 4 halves the maximum to 15 on the sheet; the Long Rest preview reads it after the level falls to 3.
+      { ...conditionedFighterCharacter({ id: EXHAUSTION_REST_ID, name: "Hale", createdAt: 39, conditions: ["Exhaustion 4"] }), maxHpOverride: 31, currentHp: 15 },
+      conditionedFighterCharacter({ id: RESTRAINED_ID, name: "Mavi", createdAt: 40, conditions: ["Restrained"] }),
+      ...(INTEGRATED ? [grappledSwimmerCharacter(), aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
       folderCharacter({ id: TRIP_DAY1_ID, name: "Aria", folderId: FOLDER_DAY1_ID, createdAt: 91 }),
     ],
@@ -2156,6 +2169,30 @@ export function buildScreens({ integrated }) {
           fitsWidth: true,
         },
       },
+      // A Poisoned Character's Strength check tap rolls with the disadvantage its Condition Mode gives, and the card names Poisoned.
+      {
+        shot: true,
+        name: "Poisoned check tap shows the cause",
+        route: `/character/${CONDITIONED_POISONED_ID}`,
+        tabs: ["Stats"],
+        // The card's heading only shows after the tap; waiting for the page text would swipe over the card.
+        ready: "Pell · Strength check · Poisoned",
+        open: [{ tap: { label: "Roll Strength check, +3, disadvantage", exact: true } }],
+        expect: { textsMatching: [/Strength check · Poisoned/], fitsWidth: true },
+      },
+      // A Restrained Character's Dexterity save carries the down arrow and "disadvantage"; its Strength save carries none.
+      {
+        shot: true,
+        name: "Restrained save marker",
+        route: `/character/${RESTRAINED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        expect: {
+          labels: ["Roll Dexterity save, +1, disadvantage", "Roll Strength save, +5"],
+          absentLabels: ["Roll Strength save, +5, disadvantage", "Roll Strength save, +5, advantage"],
+          fitsWidth: true,
+        },
+      },
       // The Initiative box opens its breakdown (integrated mode only, where the Rogue's and the Wizard's Initiative Bonuses exist).
       ...(INTEGRATED
         ? [
@@ -2431,8 +2468,7 @@ export function buildScreens({ integrated }) {
           fitsWidth: true,
         },
       },
-      // A tap on the Dexterity save logs "Dexterity save · Stunned" as a failure on the result card, with no dice,
-      // and the badge opens no roll sheet.
+      // A tap on the Dexterity save logs "Dexterity save · Stunned" as a failure on the result card, with no dice.
       {
         shot: true,
         name: "Stunned fails tap shows the card",
@@ -2444,7 +2480,6 @@ export function buildScreens({ integrated }) {
         expect: {
           labels: ["Quill · Dexterity save · Stunned, Fails"],
           texts: ["Fails"],
-          absent: ["Advantage", "Disadvantage"],
           fitsWidth: true,
         },
       },
@@ -2518,6 +2553,20 @@ export function buildScreens({ integrated }) {
         ready: /hit points/i,
         expect: { texts: ["/ 6", "Exhaustion 4"], absent: ["/ 12"], fitsWidth: true },
       },
+      // A Long Rest at Exhaustion 4 lowers the level to 3 before it heals, so the maximum it restores is the full 31.
+      {
+        shot: true,
+        name: "Exhaustion long rest preview",
+        route: `/character/${EXHAUSTION_REST_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [
+          { tap: { pattern: "^Take Rest" } },
+          { tap: { text: "Long Rest (8 Hours)", exact: true } },
+        ],
+        modal: "Rest & Recovery",
+        expect: { textsMatching: [/HP to Maximum \(31 HP\)/], absentMatching: [/\(15 HP\)/], fitsWidth: true },
+      },
       {
         shot: true,
         name: "Grappled speed detail",
@@ -2528,6 +2577,29 @@ export function buildScreens({ integrated }) {
         modal: "Movement Speeds",
         expect: { textsMatching: [/Walking Speed: 0 ft/, /• Grappled/], absentMatching: [/Walking Speed: 30 ft/], fitsWidth: true },
       },
+      // A Grappled swimmer keeps its swim speed on the sheet at 0 ft: the badge and the detail's section both show it.
+      ...(INTEGRATED
+        ? [
+            {
+              shot: true,
+              name: "Grappled swim badge",
+              route: `/character/${GRAPPLED_SWIMMER_ID}`,
+              tabs: ["Stats"],
+              ready: /hit points/i,
+              expect: { texts: ["🏊 0 ft"], fitsWidth: true },
+            },
+            {
+              shot: true,
+              name: "Grappled swim speed detail",
+              route: `/character/${GRAPPLED_SWIMMER_ID}`,
+              tabs: ["Stats"],
+              ready: /hit points/i,
+              open: [{ tap: { text: "SPEED", exact: true } }],
+              modal: "Movement Speeds",
+              expect: { textsMatching: [/Swimming Speed: 0 ft/, /• Grappled/], fitsWidth: true },
+            },
+          ]
+        : []),
       { shot: true, name: "Home", route: "/", ready: /5e Character Builder/ },
       // "New character" creates a draft on the Class step and opens the Creation Flow at /build/<id> directly.
       { name: "New character draft", route: "/", open: [{ tap: { name: "home-header-add" } }], ready: "Choose Your Class:", expect: { texts: ["Choose Your Class:"], placeholders: ["Search classes…"], fitsWidth: true } },

@@ -19,6 +19,7 @@ import {
 import { hitPointPatch } from "../../rules/hitPointPool";
 import { formatModifier } from "../../rules/abilities";
 import { evaluateCharacter } from "../../rules/characterEvaluation";
+import { shownSpeedModes } from "../../rules/speed";
 import {
   automaticFailure,
   conditionLabel,
@@ -187,6 +188,7 @@ export const StatsTab: React.FC = () => {
     .filter(part => part.kind === "infusion")
     .reduce((total, part) => total + part.value, 0);
   const speeds = evaluated.speeds;
+  const shownModes = shownSpeedModes(speeds);
   const initiative = evaluated.initiative;
   const saves = evaluated.saves;
   const skills = evaluated.skills;
@@ -531,13 +533,13 @@ export const StatsTab: React.FC = () => {
               `Walking Speed: ${speeds.walk} ft`,
               ...speeds.details.filter(d => d.mode === "walk").map(d => `• ${d.source}`),
               "",
-              ...(speeds.swim != null && speeds.swim > 0
+              ...(shownModes.includes("swim")
                 ? [`Swimming Speed: ${speeds.swim} ft`, ...speeds.details.filter(d => d.mode === "swim").map(d => `• ${d.source}`), ""]
                 : []),
-              ...(speeds.climb != null && speeds.climb > 0
+              ...(shownModes.includes("climb")
                 ? [`Climbing Speed: ${speeds.climb} ft`, ...speeds.details.filter(d => d.mode === "climb").map(d => `• ${d.source}`), ""]
                 : []),
-              ...(speeds.fly != null || speeds.flyRestricted
+              ...(shownModes.includes("fly")
                 ? [
                     `Flying Speed: ${speeds.fly ?? 0} ft${speeds.flyRestricted ? " (Restricted)" : ""}`,
                     ...speeds.details.filter(d => d.mode === "fly").map(d => `• ${d.source}`),
@@ -559,15 +561,15 @@ export const StatsTab: React.FC = () => {
           <Ionicons name="walk" size={18} color={theme.accentHover} />
           <Text style={[styles.statBoxValue, { color: theme.text }]}>{speeds.walk} ft</Text>
           <Text style={[styles.statBoxLabel, { color: theme.textMuted }]}>SPEED</Text>
-          {((speeds.swim != null && speeds.swim > 0) || (speeds.climb != null && speeds.climb > 0) || speeds.fly != null || speeds.flyRestricted) && (
+          {shownModes.length > 0 && (
             <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 4, marginTop: 4 }}>
-              {speeds.swim != null && speeds.swim > 0 && (
+              {shownModes.includes("swim") && (
                 <Badge label={`🏊 ${speeds.swim} ft`} variant="secondary" size="sm" />
               )}
-              {speeds.climb != null && speeds.climb > 0 && (
+              {shownModes.includes("climb") && (
                 <Badge label={`🧗 ${speeds.climb} ft`} variant="secondary" size="sm" />
               )}
-              {speeds.fly != null && speeds.fly > 0 && !speeds.flyRestricted && (
+              {shownModes.includes("fly") && !speeds.flyRestricted && (
                 <Badge label={`🪽 ${speeds.fly} ft`} variant="accent" size="sm" />
               )}
               {speeds.flyRestricted && (
@@ -1201,9 +1203,10 @@ export const StatsTab: React.FC = () => {
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel="Lower exhaustion"
+                    accessibilityState={{ disabled: level <= 0 }}
                     disabled={level <= 0}
                     onPress={() => setExhaustion(level - 1)}
-                    style={styles.exhaustionStepButton}>
+                    style={[styles.exhaustionStepButton, { opacity: level <= 0 ? 0.4 : 1 }]}>
                     <Ionicons name="remove-circle-outline" size={24} color={stepperColor} />
                   </TouchableOpacity>
                   <Text
@@ -1214,9 +1217,10 @@ export const StatsTab: React.FC = () => {
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel="Raise exhaustion"
+                    accessibilityState={{ disabled: level >= MAX_EXHAUSTION }}
                     disabled={level >= MAX_EXHAUSTION}
                     onPress={() => setExhaustion(level + 1)}
-                    style={styles.exhaustionStepButton}>
+                    style={[styles.exhaustionStepButton, { opacity: level >= MAX_EXHAUSTION ? 0.4 : 1 }]}>
                     <Ionicons name="add-circle-outline" size={24} color={stepperColor} />
                   </TouchableOpacity>
                 </View>

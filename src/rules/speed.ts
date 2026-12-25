@@ -222,6 +222,14 @@ export function characterSpeeds(character: Character, opts: RulesOptions): Movem
   };
 }
 
+/**
+ * The modes beyond walking the sheet shows: each one the Character has a speed for, even at 0 ft after a condition.
+ * A mode the Character never had is absent.
+ */
+export function shownSpeedModes(speeds: MovementSpeeds): ("swim" | "climb" | "fly")[] {
+  return (["swim", "climb", "fly"] as const).filter(mode => speeds[mode] != null);
+}
+
 export function speed(character: Character, opts: RulesOptions): number {
   return characterSpeeds(character, opts).walk;
 }
