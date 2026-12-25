@@ -1,5 +1,5 @@
 import type { D20Mode } from "./dice.ts";
-import type { AbilityKey } from "../types/character.ts";
+import type { AbilityKey, Character } from "../types/character.ts";
 
 /** A roll the Condition Mode is asked for: an attack, an ability check (skills and initiative too), or one ability's save. */
 export type RollKind = { kind: "attack" } | { kind: "check" } | { kind: "save"; ability: AbilityKey };
@@ -8,7 +8,7 @@ export type ConditionMode = { mode: D20Mode; causes: string[] };
 
 const EXHAUSTION = "Exhaustion";
 const EXHAUSTION_PATTERN = /^exhaustion(?:\s+(\d+))?$/i;
-const MAX_EXHAUSTION = 6;
+export const MAX_EXHAUSTION = 6;
 
 /** A rule that applies while the Character has the named condition. Exhaustion applies from its `from` level up. */
 type Rule = { condition: string; from?: number };
@@ -55,6 +55,22 @@ const exhaustionLevelOf = (name: string): number | null => {
   return match[1] ? parseInt(match[1], 10) : 1;
 };
 
+/** Whether a name is an Exhaustion entry at any level, plain "Exhaustion" included. */
+export function isExhaustionName(name: string): boolean {
+  return exhaustionLevelOf(name) !== null;
+}
+
+/** The text a condition badge shows: an Exhaustion entry reads with its level, so a plain one reads "Exhaustion 1". */
+export function conditionLabel(name: string): string {
+  const level = exhaustionLevelOf(name);
+  return level === null ? name : `${EXHAUSTION} ${level}`;
+}
+
+/** The name a condition's detail is looked up by: every Exhaustion entry is the "Exhaustion" condition. */
+export function conditionRecordName(name: string): string {
+  return isExhaustionName(name) ? EXHAUSTION : name;
+}
+
 /** The Exhaustion Level the list gives: the highest level among its Exhaustion entries, 0 when there is none. */
 export function exhaustionLevel(conditions: readonly string[]): number {
   let level = 0;
@@ -80,6 +96,11 @@ export function setExhaustionLevel(conditions: readonly string[], level: number)
     `${EXHAUSTION} ${target}`,
     ...conditions.slice(replaceAt + 1).filter(isOther),
   ];
+}
+
+/** The patch that sets a Character's Exhaustion Level. Every Exhaustion write goes through it. */
+export function exhaustionPatch(character: Pick<Character, "conditions">, level: number): Partial<Character> {
+  return { conditions: setExhaustionLevel(character.conditions ?? [], level) };
 }
 
 /** The first name in `candidates` the list holds, matched case-insensitively and returned as written in `candidates`. */

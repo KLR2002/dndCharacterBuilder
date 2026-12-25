@@ -77,6 +77,12 @@ test("a stray Concentration in conditions never counts twice", () => {
   assert.equal(activeConditionCount(stray), 1);
 });
 
+test("Exhaustion counts once, whatever its level, and beside other conditions", () => {
+  assert.equal(activeConditionCount(makeChar({ conditions: ["Exhaustion 2"] })), 1);
+  assert.equal(activeConditionCount(makeChar({ conditions: ["Exhaustion 2", "Exhaustion 3"] })), 1);
+  assert.equal(activeConditionCount(makeChar({ conditions: ["Blinded", "Exhaustion"] })), 2);
+});
+
 const concentrationSpell = { details: { concentration: true } };
 const plainSpell = { details: { concentration: false } };
 
