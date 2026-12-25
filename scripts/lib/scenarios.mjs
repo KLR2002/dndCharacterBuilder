@@ -1179,6 +1179,35 @@ function castWizardCharacter({ id, name, used }) {
   });
 }
 
+// A level 3 Wizard with Fire Bolt and a prepared Burning Hands, Stunned with free slots: every Cast on the Spells and
+// Actions tabs is blocked with the condition's name, and the cantrip's dice still show on the Actions row.
+export const STUNNED_CASTER_ID = "char_stunned_caster";
+function stunnedCasterCharacter() {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  const spellSource = (spell) => catalogSource("spells", spell);
+  return makeChar({
+    id: STUNNED_CASTER_ID,
+    name: "Orrin",
+    createdAt: 39,
+    updatedAt: 39,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    conditions: ["Stunned"],
+    knownSpells: [
+      { name: "Fire Bolt", source: spellSource("Fire Bolt"), ownerKey },
+      { name: "Burning Hands", source: spellSource("Burning Hands"), ownerKey },
+    ],
+    preparedSpells: [`Burning Hands__${spellSource("Burning Hands")}__${ownerKey}`],
+  });
+}
+
 // A level 3 Wizard with Toll the Dead (XGE, so integrated mode only). Its two dice are alternatives, so Cast opens the
 // sheet with both listed, and the sheet's Rolls line names both.
 export const CAST_TOLL_ID = "char_cast_toll";
@@ -1778,6 +1807,7 @@ export function buildSeed({ root, integrated }) {
       conditionedFighterCharacter({ id: CONDITIONED_BOTH_ID, name: "Sable Vane", createdAt: 28, conditions: ["Invisible", "Poisoned"] }),
       conditionedFighterCharacter({ id: CONDITIONED_STUNNED_ID, name: "Quill", createdAt: 29, conditions: ["Stunned"] }),
       conditionedCasterCharacter(),
+      stunnedCasterCharacter(),
       concentratingExhaustedCharacter({ id: CONCENTRATING_EXHAUSTED_ID, name: "Ottie", createdAt: 31 }),
       concentratingExhaustedCharacter({ id: CONCENTRATING_EXHAUSTED_CARD_ID, name: "Pim", createdAt: 32 }),
       // The Exhaustion stepper: each scenario that changes the level has its own Character.
@@ -2199,6 +2229,8 @@ export function buildScreens({ integrated }) {
         open: [{ tap: { label: "Cast Fire Bolt", exact: true } }],
         expect: { texts: ["Fenn · Fire Bolt attack · Prone"], fitsWidth: true },
       },
+      // A Stunned caster's Spells tab: the cantrip and the prepared spell both read Cast blocked with the condition's name.
+      { shot: true, name: "Stunned cast blocked spells", route: `/character/${STUNNED_CASTER_ID}`, tabs: ["Spells"], ready: /add spells/i, expect: { texts: ["Fire Bolt", "Stunned"], fitsWidth: true } },
       // Concentrating on Hold Person: Cast on it again offers one slot, so it casts at once and asks before replacing.
       {
         shot: true,
@@ -2420,6 +2452,8 @@ export function buildScreens({ integrated }) {
       { shot: true, name: "Spell attack cast row", route: `/character/${ACTIONS_CAST_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["1d10 fire", "Cast"], fitsWidth: true } },
       { shot: true, name: "Spell attack cast sheet", route: `/character/${CAST_WIZARD_ID}`, tabs: ["Actions"], ready: /attack action/i, open: [{ tap: { label: "Cast Burning Hands", exact: true } }], modal: "Cast Burning Hands", expect: { texts: ["DC 13 DEX save", "1st level", "2nd level", "Cast"], fitsWidth: true } },
       { shot: true, name: "Spell attack cast blocked", route: `/character/${CAST_EMPTY_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["No 1st-level or higher slots"], fitsWidth: true } },
+      // A Stunned caster's Fire Bolt row: Cast reads blocked with the condition's name, and the attack's dice still show.
+      { shot: true, name: "Stunned cast blocked action row", route: `/character/${STUNNED_CASTER_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["1d10 fire", "Stunned"], fitsWidth: true } },
       { shot: true, name: "Rest modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Take Rest" } }], modal: "Rest & Recovery" },
       { name: "Conditions modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Conditions \\(" } }], modal: "Toggle Conditions" },
       // Exhaustion stepper: + twice reads level 2 on the row. The row's level is read from its accessibility label, so a
