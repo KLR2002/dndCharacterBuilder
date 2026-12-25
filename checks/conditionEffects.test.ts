@@ -5,6 +5,7 @@ import {
   automaticFailure,
   conditionMode,
   exhaustionLevel,
+  exhaustionPatch,
   incapacitatingCondition,
   setExhaustionLevel,
   type RollKind,
@@ -134,6 +135,41 @@ test("setExhaustionLevel adds, replaces and removes the Exhaustion entry and kee
 test("setExhaustionLevel caps at 6 and treats a level below 1 as none", () => {
   assert.deepEqual(setExhaustionLevel([], 7), ["Exhaustion 6"]);
   assert.deepEqual(setExhaustionLevel(["Exhaustion 2"], -1), []);
+});
+
+// The Exhaustion stepper's patch
+
+test("stepping up from no Exhaustion gives Exhaustion 1, then Exhaustion 2", () => {
+  const once = exhaustionPatch({ conditions: [] }, 1);
+  assert.deepEqual(once, { conditions: ["Exhaustion 1"] });
+  assert.deepEqual(exhaustionPatch({ conditions: once.conditions }, 2), { conditions: ["Exhaustion 2"] });
+});
+
+test("stepping down three times from Exhaustion 2 removes Exhaustion on the last step", () => {
+  let conditions: string[] = ["Exhaustion 2"];
+  conditions = exhaustionPatch({ conditions }, 1).conditions ?? [];
+  assert.deepEqual(conditions, ["Exhaustion 1"]);
+  conditions = exhaustionPatch({ conditions }, 0).conditions ?? [];
+  assert.deepEqual(conditions, []);
+  conditions = exhaustionPatch({ conditions }, -1).conditions ?? [];
+  assert.deepEqual(conditions, []);
+});
+
+test("the stepper stops at Exhaustion 6", () => {
+  assert.deepEqual(exhaustionPatch({ conditions: ["Exhaustion 6"] }, 7), { conditions: ["Exhaustion 6"] });
+});
+
+test("a saved plain Exhaustion steps up to Exhaustion 2", () => {
+  assert.deepEqual(exhaustionPatch({ conditions: ["Exhaustion"] }, 2), { conditions: ["Exhaustion 2"] });
+});
+
+test("the stepper keeps other conditions in their order", () => {
+  assert.deepEqual(exhaustionPatch({ conditions: ["Poisoned", "Exhaustion 1", "Prone"] }, 3), {
+    conditions: ["Poisoned", "Exhaustion 3", "Prone"],
+  });
+  assert.deepEqual(exhaustionPatch({ conditions: ["Poisoned", "Exhaustion 1", "Prone"] }, 0), {
+    conditions: ["Poisoned", "Prone"],
+  });
 });
 
 // Incapacitating conditions

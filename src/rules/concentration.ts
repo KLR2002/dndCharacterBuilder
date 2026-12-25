@@ -1,5 +1,5 @@
 import type { Character } from "../types/character.ts";
-import { isIncapacitatingCondition } from "./conditionEffects.ts";
+import { exhaustionLevel, isExhaustionName, isIncapacitatingCondition } from "./conditionEffects.ts";
 
 export type ConcentrationRecord = NonNullable<Character["concentration"]>;
 
@@ -70,10 +70,12 @@ export function concentrationAfterHp(
   return { concentration: endConcentration() };
 }
 
-/** The conditions a sheet lists: a held concentration counts once, and a stray Concentration entry in `conditions` is not counted. */
+/** The conditions a sheet lists: a held concentration counts once, a stray Concentration entry in `conditions` is not counted, and Exhaustion counts once at any level. */
 export function activeConditionCount(character: Pick<Character, "conditions" | "concentration">): number {
   const conditions = (character.conditions || []).filter(name => !isConcentrationName(name));
-  return conditions.length + (isConcentrating(character) ? 1 : 0);
+  const exhaustion = exhaustionLevel(conditions) > 0 ? 1 : 0;
+  const others = conditions.filter(name => !isExhaustionName(name)).length;
+  return others + exhaustion + (isConcentrating(character) ? 1 : 0);
 }
 
 /** Moves a legacy Concentration condition into the field. A held concentration keeps its spell. */
