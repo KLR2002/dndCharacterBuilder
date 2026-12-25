@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 import { ConcentrationSaveModal, type ConcentrationSaveRequest } from "../components/ConcentrationSaveModal";
 import { evaluateCharacter } from "../rules/characterEvaluation";
 import { concentrationLabel, type ConcentrationRecord } from "../rules/concentration";
-import { concentrationSaveRequest, resolveConcentrationSave, rollConcentrationSave } from "../rules/concentrationSave";
+import { concentrationSaveMode, concentrationSaveRequest, resolveConcentrationSave, rollConcentrationSave } from "../rules/concentrationSave";
 import type { D20Mode } from "../rules/dice";
 import { hitPointPatch, type HitPointAction, type HitPointTarget } from "../rules/hitPointPool";
 import { currentCompendium } from "../services/compendium";
@@ -16,6 +16,7 @@ interface PendingSave {
   held: ConcentrationRecord;
   dc: number;
   bonus: number;
+  conditions: string[];
 }
 
 interface ConcentrationSaveContextValue {
@@ -53,21 +54,25 @@ export function ConcentrationSaveProvider({ children }: { children: React.ReactN
         held: character.concentration,
         dc: request.dc,
         bonus: evaluated.saves.con.bonus,
+        conditions: character.conditions ?? [],
       });
       return true;
     },
     [activeBooks, updateCharacter]
   );
 
-  const roll = (mode: D20Mode) => {
+  // A plain press of Roll (no mode) rolls with the Condition Mode and names its causes; the sheet's mode has none.
+  const roll = (mode?: D20Mode) => {
     if (!pending) return;
     // The prompt closes before the Roll, so the dice card is not covered by a modal.
     setPending(null);
-    const { characterId, characterName, held, dc, bonus } = pending;
+    const { characterId, characterName, held, dc, bonus, conditions } = pending;
+    const choice = concentrationSaveMode(conditions, mode);
     const made = rollConcentrationSave(
       {
         constitutionBonus: bonus,
-        mode,
+        mode: choice.mode,
+        causes: choice.causes,
         dc,
         held,
         characterName,
@@ -85,7 +90,7 @@ export function ConcentrationSaveProvider({ children }: { children: React.ReactN
   const close = () => setPending(null);
 
   const request: ConcentrationSaveRequest | null = pending
-    ? { label: concentrationLabel(pending.held), dc: pending.dc }
+    ? { label: concentrationLabel(pending.held), dc: pending.dc, mode: concentrationSaveMode(pending.conditions).mode }
     : null;
 
   const value = useMemo(() => ({ applyHitPoints }), [applyHitPoints]);
