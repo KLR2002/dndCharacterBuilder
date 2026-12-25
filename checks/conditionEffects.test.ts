@@ -220,3 +220,51 @@ test("incapacitatingCondition names the first incapacitating condition in list o
   assert.equal(incapacitatingCondition(["Poisoned", "stunned"]), "Stunned");
   assert.equal(incapacitatingCondition(["Incapacitated"]), "Incapacitated");
 });
+
+// Every condition against every roll class, with the Condition Mode written out from the 2014 table in the spec.
+// Columns: attack, ability check, Dexterity save, Strength save, Constitution save.
+type Expected = { mode: "none" | "advantage" | "disadvantage"; causes: string[] };
+const NONE: Expected = { mode: "none", causes: [] };
+const DIS = (...causes: string[]): Expected => ({ mode: "disadvantage", causes });
+const ADV = (...causes: string[]): Expected => ({ mode: "advantage", causes });
+const EVERY_ROLL: [string, Expected[]][] = [
+  ["Blinded", [DIS("Blinded"), NONE, NONE, NONE, NONE]],
+  ["Charmed", [NONE, NONE, NONE, NONE, NONE]],
+  ["Deafened", [NONE, NONE, NONE, NONE, NONE]],
+  ["Frightened", [DIS("Frightened"), DIS("Frightened"), NONE, NONE, NONE]],
+  ["Grappled", [NONE, NONE, NONE, NONE, NONE]],
+  ["Incapacitated", [NONE, NONE, NONE, NONE, NONE]],
+  ["Invisible", [ADV("Invisible"), NONE, NONE, NONE, NONE]],
+  ["Paralyzed", [NONE, NONE, NONE, NONE, NONE]],
+  ["Petrified", [NONE, NONE, NONE, NONE, NONE]],
+  ["Poisoned", [DIS("Poisoned"), DIS("Poisoned"), NONE, NONE, NONE]],
+  ["Prone", [DIS("Prone"), NONE, NONE, NONE, NONE]],
+  ["Restrained", [DIS("Restrained"), NONE, DIS("Restrained"), NONE, NONE]],
+  ["Stunned", [NONE, NONE, NONE, NONE, NONE]],
+  ["Unconscious", [NONE, NONE, NONE, NONE, NONE]],
+  ["Exhaustion 1", [NONE, DIS("Exhaustion 1"), NONE, NONE, NONE]],
+  [
+    "Exhaustion 3",
+    [
+      DIS("Exhaustion 3"),
+      DIS("Exhaustion 3"),
+      DIS("Exhaustion 3"),
+      DIS("Exhaustion 3"),
+      DIS("Exhaustion 3"),
+    ],
+  ],
+];
+const EVERY_ROLL_KINDS: RollKind[] = [attack, check, save("dex"), save("str"), save("con")];
+const EVERY_ROLL_NAMES = ["attack", "ability check", "Dexterity save", "Strength save", "Constitution save"];
+
+test("every condition gives every roll class the Condition Mode the 2014 table names", () => {
+  for (const [condition, expectedByRoll] of EVERY_ROLL) {
+    EVERY_ROLL_KINDS.forEach((roll, index) => {
+      assert.deepEqual(
+        conditionMode([condition], roll),
+        expectedByRoll[index],
+        `${condition} on a ${EVERY_ROLL_NAMES[index]}`,
+      );
+    });
+  }
+});

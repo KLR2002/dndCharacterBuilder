@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ALL_BOOKS } from "../src/constants/books.ts";
 import { makeChar } from "./testUtils.ts";
-import { characterSpeeds } from "../src/rules/speed.ts";
+import { characterSpeeds, shownSpeedModes } from "../src/rules/speed.ts";
 import { beastSpeedLine } from "../src/rules/wildShape.ts";
 
 // A made-up swimmer: walk 30 and swim 30, passed to the speed reader as the race.
@@ -104,4 +104,56 @@ test("the beast speed line lists swim and fly only when the beast has them", () 
   assert.equal(beastSpeedLine({ walk: 40 }, []), "Walk 40ft");
   assert.equal(beastSpeedLine({ walk: 30, swim: 30, fly: 60 }, []), "Walk 30ft, Swim 30ft, Fly 60ft");
   assert.equal(beastSpeedLine({ walk: 30, swim: 30 }, ["Restrained"]), "Walk 0ft (Restrained), Swim 0ft (Restrained)");
+});
+
+test("Exhaustion 4 halves walk and swim like Exhaustion 2 does, 30 to 15", () => {
+  const four = characterSpeeds(makeChar({ conditions: ["Exhaustion 4"] }), opts(30));
+  assert.equal(four.walk, 15);
+  assert.equal(four.swim, 15);
+  assert.ok(four.details.some(d => d.mode === "swim" && d.speed === 15 && d.source === "Exhaustion 4"));
+});
+
+// A made-up climber with an unrestricted flying speed, passed to the speed reader as the race.
+const climbFlyer = { name: "Test Climb Flyer", speed: { walk: 30, climb: 30, fly: 40 }, traits: [] };
+const climbFlyOpts = { race: climbFlyer, activeBooks: ALL_BOOKS };
+
+test("Grappled zeroes a climb speed and an unrestricted fly speed, each detail naming Grappled", () => {
+  const speeds = characterSpeeds(makeChar({ conditions: ["Grappled"] }), climbFlyOpts);
+  assert.equal(speeds.climb, 0);
+  assert.equal(speeds.fly, 0);
+  assert.ok(speeds.details.some(d => d.mode === "climb" && d.speed === 0 && d.source === "Grappled"));
+  assert.ok(speeds.details.some(d => d.mode === "fly" && d.speed === 0 && d.source === "Grappled"));
+});
+
+test("Exhaustion 2 halves a climb speed and an unrestricted fly speed, 30 to 15 and 40 to 20", () => {
+  const speeds = characterSpeeds(makeChar({ conditions: ["Exhaustion 2"] }), climbFlyOpts);
+  assert.equal(speeds.climb, 15);
+  assert.equal(speeds.fly, 20);
+  assert.ok(speeds.details.some(d => d.mode === "climb" && d.speed === 15 && d.source === "Exhaustion 2"));
+  assert.ok(speeds.details.some(d => d.mode === "fly" && d.speed === 20 && d.source === "Exhaustion 2"));
+});
+
+test("shownSpeedModes lists a swim speed at 0 under Grappled, since the Character has one", () => {
+  const speeds = characterSpeeds(makeChar({ conditions: ["Grappled"] }), opts(30));
+  assert.equal(speeds.swim, 0);
+  assert.deepEqual(shownSpeedModes(speeds), ["swim"]);
+});
+
+test("shownSpeedModes lists nothing for a Character with no swim, climb or fly speed, with or without a condition", () => {
+  const walker = { name: "Test Walker", speed: { walk: 30 }, traits: [] };
+  const plain = characterSpeeds(makeChar(), { race: walker, activeBooks: ALL_BOOKS });
+  assert.deepEqual(shownSpeedModes(plain), []);
+  const grappled = characterSpeeds(makeChar({ conditions: ["Grappled"] }), { race: walker, activeBooks: ALL_BOOKS });
+  assert.deepEqual(shownSpeedModes(grappled), []);
+});
+
+test("shownSpeedModes keeps a restricted fly speed at 0, as the sheet shows it", () => {
+  const armor = {
+    id: "item_test_plate", name: "Test Plate", source: "PHB", quantity: 1, weight: 20, cost: "50 gp",
+    isEquipped: true, ac: 14, armorCategory: "heavy" as const,
+  };
+  const flyer = { name: "Test Flyer", speed: { walk: 30, fly: 30 }, traits: [] };
+  const speeds = characterSpeeds(makeChar({ items: [armor] }), { race: flyer, activeBooks: ALL_BOOKS, items: [armor] });
+  assert.equal(speeds.flyRestricted, true);
+  assert.deepEqual(shownSpeedModes(speeds), ["fly"]);
 });
