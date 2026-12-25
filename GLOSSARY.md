@@ -376,6 +376,22 @@ _Avoid_: Concentrating condition, sustained spell
 The Constitution saving throw a Character with Concentration makes after taking 2 or more damage at once, against DC 10 or half the damage, whichever is higher.
 _Avoid_: Concentration check, con check
 
+**Condition Mode**:
+The advantage or disadvantage a Character's active conditions give one kind of Roll (attacks, ability checks including skills and initiative, or one ability's saves). Advantage and disadvantage from different conditions cancel to a plain Roll. The player can override it for a single Roll.
+_Avoid_: Auto-advantage, condition modifier
+
+**Exhaustion Level**:
+How exhausted a Character is, from 1 to 6. Each level adds its own effect to those of every lower level: disadvantage on ability checks (1), speed halved (2), disadvantage on attacks and saves (3), hit point maximum halved (4), speed 0 (5), death (6). A Long Rest lowers it by 1.
+_Avoid_: Exhaustion stack, fatigue
+
+**Automatic Failure**:
+A saving throw a condition makes fail without a Roll: Strength and Dexterity saves while the Character is Paralyzed, Petrified, Stunned or Unconscious.
+_Avoid_: Auto-fail roll, forced failure
+
+**Incapacitated**:
+The condition, and every condition that includes it (Paralyzed, Petrified, Stunned, Unconscious), under which a Character takes no actions or reactions: it can't Cast, and its Concentration ends.
+_Avoid_: Disabled, helpless
+
 ## Organizing characters
 
 **Folder**:
