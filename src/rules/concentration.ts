@@ -1,11 +1,9 @@
 import type { Character } from "../types/character.ts";
+import { isIncapacitatingCondition } from "./conditionEffects.ts";
 
 export type ConcentrationRecord = NonNullable<Character["concentration"]>;
 
 const CONCENTRATION = "Concentration";
-
-/** Adding any of these conditions ends a held concentration (SRD). */
-const ENDING_CONDITIONS = ["Incapacitated", "Paralyzed", "Petrified", "Stunned", "Unconscious"];
 
 export function startConcentration(spell?: ConcentrationRecord): ConcentrationRecord {
   return spell ? { ...spell } : {};
@@ -43,10 +41,6 @@ export function isConcentrationName(name: string): boolean {
   return name.toLowerCase() === CONCENTRATION.toLowerCase();
 }
 
-function isEndingCondition(name: string): boolean {
-  return ENDING_CONDITIONS.some(ending => ending.toLowerCase() === name.toLowerCase());
-}
-
 /** The patch a picker row or an active-condition removal applies: Concentration starts or ends the field, any other name toggles `conditions`. Adding an incapacitating condition ends a held concentration; removing one does nothing. */
 export function conditionToggle(character: Character, name: string): Partial<Character> {
   if (isConcentrationName(name)) {
@@ -56,7 +50,7 @@ export function conditionToggle(character: Character, name: string): Partial<Cha
   if (current.includes(name)) return { conditions: current.filter(c => c !== name) };
   return {
     conditions: [...current, name],
-    ...(isEndingCondition(name) ? { concentration: endConcentration() } : {}),
+    ...(isIncapacitatingCondition(name) ? { concentration: endConcentration() } : {}),
   };
 }
 
