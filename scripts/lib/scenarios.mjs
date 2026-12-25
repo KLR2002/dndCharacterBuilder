@@ -1404,6 +1404,10 @@ export const CONDITIONED_POISONED_ID = "char_conditioned_poisoned";
 export const CONDITIONED_INVISIBLE_ID = "char_conditioned_invisible";
 export const CONDITIONED_BOTH_ID = "char_conditioned_both";
 export const CONDITIONED_STUNNED_ID = "char_conditioned_stunned";
+export const EXHAUSTION_PICKER_ID = "char_exhaustion_picker";
+export const EXHAUSTION_LOWER_ID = "char_exhaustion_lower";
+export const EXHAUSTION_BADGE_ID = "char_exhaustion_badge";
+export const EXHAUSTION_REMOVE_ID = "char_exhaustion_remove";
 function conditionedFighterCharacter({ id, name, createdAt, conditions }) {
   return makeChar({
     id,
@@ -1774,6 +1778,11 @@ export function buildSeed({ root, integrated }) {
       conditionedCasterCharacter(),
       concentratingExhaustedCharacter({ id: CONCENTRATING_EXHAUSTED_ID, name: "Ottie", createdAt: 31 }),
       concentratingExhaustedCharacter({ id: CONCENTRATING_EXHAUSTED_CARD_ID, name: "Pim", createdAt: 32 }),
+      // The Exhaustion stepper: each scenario that changes the level has its own Character.
+      conditionedFighterCharacter({ id: EXHAUSTION_PICKER_ID, name: "Tam", createdAt: 33, conditions: [] }),
+      conditionedFighterCharacter({ id: EXHAUSTION_LOWER_ID, name: "Ilse", createdAt: 34, conditions: [] }),
+      conditionedFighterCharacter({ id: EXHAUSTION_BADGE_ID, name: "Oren", createdAt: 35, conditions: ["Exhaustion"] }),
+      conditionedFighterCharacter({ id: EXHAUSTION_REMOVE_ID, name: "Vesna", createdAt: 36, conditions: ["Exhaustion 2"] }),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
       folderCharacter({ id: TRIP_DAY1_ID, name: "Aria", folderId: FOLDER_DAY1_ID, createdAt: 91 }),
@@ -2407,6 +2416,57 @@ export function buildScreens({ integrated }) {
       { shot: true, name: "Spell attack cast blocked", route: `/character/${CAST_EMPTY_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["No 1st-level or higher slots"], fitsWidth: true } },
       { shot: true, name: "Rest modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Take Rest" } }], modal: "Rest & Recovery" },
       { name: "Conditions modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Conditions \\(" } }], modal: "Toggle Conditions" },
+      // Exhaustion stepper: + twice reads level 2 on the row. The row's level is read from its accessibility label, so a
+      // press that does nothing fails the check.
+      {
+        shot: true,
+        name: "Exhaustion stepper picker",
+        route: `/character/${EXHAUSTION_PICKER_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [
+          { tap: { pattern: "^Conditions \\(" } },
+          { tap: { label: "Raise exhaustion", exact: true } },
+          { tap: { label: "Raise exhaustion", exact: true } },
+        ],
+        modal: "Toggle Conditions",
+        expect: { labels: ["Exhaustion level 2", "Lower exhaustion", "Raise exhaustion"], fitsWidth: true },
+      },
+      {
+        shot: true,
+        name: "Exhaustion stepper lower",
+        route: `/character/${EXHAUSTION_LOWER_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        // Two presses down from level 2 reach 0, where the − is disabled and the Exhaustion entry is gone.
+        open: [
+          { tap: { pattern: "^Conditions \\(" } },
+          { tap: { label: "Raise exhaustion", exact: true } },
+          { tap: { label: "Raise exhaustion", exact: true } },
+          { tap: { label: "Lower exhaustion", exact: true } },
+          { tap: { label: "Lower exhaustion", exact: true } },
+        ],
+        modal: "Toggle Conditions",
+        expect: { labels: ["Exhaustion level 0", "Raise exhaustion", "Lower exhaustion"], absentLabels: ["Exhaustion level 2", "Exhaustion level 1"], fitsWidth: true },
+      },
+      // A saved plain "Exhaustion" reads as level 1 on the badge; the badge's × is labelled with that level.
+      {
+        shot: true,
+        name: "Exhaustion badge",
+        route: `/character/${EXHAUSTION_BADGE_ID}`,
+        tabs: ["Stats"],
+        ready: "Active Conditions:",
+        expect: { texts: ["Exhaustion 1"], labels: ["Remove Exhaustion 1"], fitsWidth: true },
+      },
+      {
+        shot: true,
+        name: "Exhaustion badge removed",
+        route: `/character/${EXHAUSTION_REMOVE_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [{ tap: { label: "Remove Exhaustion 2", exact: true } }],
+        expect: { absent: ["Active Conditions:"], fitsWidth: true },
+      },
       { shot: true, name: "Home", route: "/", ready: /5e Character Builder/ },
       // "New character" creates a draft on the Class step and opens the Creation Flow at /build/<id> directly.
       { name: "New character draft", route: "/", open: [{ tap: { name: "home-header-add" } }], ready: "Choose Your Class:", expect: { texts: ["Choose Your Class:"], placeholders: ["Search classes…"], fitsWidth: true } },

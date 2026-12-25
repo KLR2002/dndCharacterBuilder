@@ -19,7 +19,16 @@ import {
 import { hitPointPatch } from "../../rules/hitPointPool";
 import { formatModifier } from "../../rules/abilities";
 import { evaluateCharacter } from "../../rules/characterEvaluation";
-import { automaticFailure, conditionMode } from "../../rules/conditionEffects";
+import {
+  automaticFailure,
+  conditionLabel,
+  conditionMode,
+  conditionRecordName,
+  exhaustionLevel,
+  exhaustionPatch,
+  isExhaustionName,
+  MAX_EXHAUSTION,
+} from "../../rules/conditionEffects";
 import { listSuperiorityPools } from "../../rules/combatDice";
 import { proficiencySheet } from "../../rules/proficiencySheet";
 import { checkSource, INITIATIVE_SOURCE, saveSource } from "../../rules/statRolls";
@@ -213,6 +222,9 @@ export const StatsTab: React.FC = () => {
   const toggleCondition = (name: string) => {
     updateCharacter(currentCharacter.id, conditionToggle(currentCharacter, name));
   };
+  const setExhaustion = (level: number) => {
+    updateCharacter(currentCharacter.id, exhaustionPatch(currentCharacter, level));
+  };
 
   const handleUseHitDie = (die?: string) => {
     const targetDie = die ?? hdEntries.find(([, p]) => p.remaining > 0)?.[0];
@@ -322,7 +334,8 @@ export const StatsTab: React.FC = () => {
               </TouchableOpacity>
             )}
             {listedConditions.map((cond: string) => {
-              const condData = allConditions.find((c) => c.name.toLowerCase() === cond.toLowerCase());
+              const recordName = conditionRecordName(cond).toLowerCase();
+              const condData = allConditions.find((c) => c.name.toLowerCase() === recordName);
               return (
                 <TouchableOpacity
                   key={cond}
@@ -337,8 +350,13 @@ export const StatsTab: React.FC = () => {
                     }
                   }}
                   style={[styles.conditionBadge, { backgroundColor: theme.danger + "25", borderColor: theme.danger }]}>
-                  <Text style={{ color: theme.danger, fontSize: 12, fontWeight: "600" }}>{cond}</Text>
-                  <TouchableOpacity onPress={() => toggleCondition(cond)} style={{ paddingLeft: 4 }} hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}>
+                  <Text style={{ color: theme.danger, fontSize: 12, fontWeight: "600" }}>{conditionLabel(cond)}</Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${conditionLabel(cond)}`}
+                    onPress={() => (isExhaustionName(cond) ? setExhaustion(0) : toggleCondition(cond))}
+                    style={{ paddingLeft: 4 }}
+                    hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}>
                     <Ionicons name="close-circle" size={14} color={theme.danger} />
                   </TouchableOpacity>
                 </TouchableOpacity>
@@ -1157,6 +1175,54 @@ export const StatsTab: React.FC = () => {
         onClose={() => setConditionModalVisible(false)}
         title="Toggle Conditions">
         {allConditions.map((cond) => {
+          if (isExhaustionName(cond.name)) {
+            const level = exhaustionLevel(currentCharacter.conditions || []);
+            const active = level > 0;
+            const stepperColor = active ? theme.danger : theme.textSecondary;
+            return (
+              <View
+                key={cond.name}
+                style={[
+                  styles.conditionSelectRow,
+                  {
+                    backgroundColor: active ? theme.danger + "20" : theme.surfaceHighlight,
+                    borderColor: active ? theme.danger : theme.border,
+                  },
+                ]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: active ? theme.danger : theme.text, fontWeight: "600", fontSize: 14 }}>
+                    {cond.name}
+                  </Text>
+                  <Text style={{ color: theme.textMuted, fontSize: 12 }} numberOfLines={2}>
+                    {cond.description?.replace(/\n/g, " ") || ""}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Lower exhaustion"
+                    disabled={level <= 0}
+                    onPress={() => setExhaustion(level - 1)}
+                    style={styles.exhaustionStepButton}>
+                    <Ionicons name="remove-circle-outline" size={24} color={stepperColor} />
+                  </TouchableOpacity>
+                  <Text
+                    accessibilityLabel={`Exhaustion level ${level}`}
+                    style={{ color: stepperColor, fontWeight: "700", fontSize: 14, minWidth: 18, textAlign: "center" }}>
+                    {level}
+                  </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Raise exhaustion"
+                    disabled={level >= MAX_EXHAUSTION}
+                    onPress={() => setExhaustion(level + 1)}
+                    style={styles.exhaustionStepButton}>
+                    <Ionicons name="add-circle-outline" size={24} color={stepperColor} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          }
           const isActive = isConcentrationName(cond.name)
             ? isConcentrating(currentCharacter)
             : (currentCharacter.conditions || []).includes(cond.name);
@@ -1504,5 +1570,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 6,
     gap: 8,
+  },
+  exhaustionStepButton: {
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
