@@ -2430,6 +2430,8 @@ export function buildScreens({ integrated }) {
           { tap: { label: "Raise exhaustion", exact: true } },
         ],
         modal: "Toggle Conditions",
+        // The Exhaustion row sits below the first rows of the list, so the shot scrolls to its description.
+        scrollTo: "Some special abilities",
         expect: { labels: ["Exhaustion level 2", "Lower exhaustion", "Raise exhaustion"], fitsWidth: true },
       },
       {
