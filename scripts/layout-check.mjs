@@ -304,6 +304,11 @@ async function checkExpected(page, expect) {
     if (!(await page.getByText(text, { exact: true }).first().waitFor({ state: "visible", timeout: 5000 }).then(() => true).catch(() => false)))
       out.push(`missing "${text}"`);
   }
+  // A pattern for text that varies with a roll (a card's outcome), where the exact text is not known in advance.
+  for (const pattern of expect.textsMatching ?? []) {
+    if (!(await page.getByText(pattern).first().waitFor({ state: "visible", timeout: 5000 }).then(() => true).catch(() => false)))
+      out.push(`missing text matching ${pattern}`);
+  }
   for (const placeholder of expect.placeholders ?? []) {
     if (!(await page.getByPlaceholder(placeholder).first().waitFor({ state: "visible", timeout: 5000 }).then(() => true).catch(() => false)))
       out.push(`missing the input with placeholder "${placeholder}"`);

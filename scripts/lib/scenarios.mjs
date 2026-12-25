@@ -1389,6 +1389,14 @@ function conditionedCasterCharacter() {
   });
 }
 
+// The concentrating Wizard at Exhaustion 3: its Constitution save rolls with disadvantage and names the cause.
+// Two of them, one per scenario: a scenario's damage stays on its character for the scenarios that follow it.
+export const CONCENTRATING_EXHAUSTED_ID = "char_concentrating_exhausted";
+export const CONCENTRATING_EXHAUSTED_CARD_ID = "char_concentrating_exhausted_card";
+function concentratingExhaustedCharacter({ id, name, createdAt }) {
+  return { ...concentratingCastCharacter(), id, name, createdAt, updatedAt: createdAt, conditions: ["Exhaustion 3"] };
+}
+
 // A level 1 Fighter with a Longsword equipped and the given conditions, for the Condition Mode scenarios. Its
 // ability modifiers are Str +3, Dex +1, Con +2, Int +0, Wis +0, Cha -1; Str and Con saves are proficient (+5, +4);
 // its Longsword to-hit is +5.
@@ -1764,6 +1772,8 @@ export function buildSeed({ root, integrated }) {
       conditionedFighterCharacter({ id: CONDITIONED_BOTH_ID, name: "Sable Vane", createdAt: 28, conditions: ["Invisible", "Poisoned"] }),
       conditionedFighterCharacter({ id: CONDITIONED_STUNNED_ID, name: "Quill", createdAt: 29, conditions: ["Stunned"] }),
       conditionedCasterCharacter(),
+      concentratingExhaustedCharacter({ id: CONCENTRATING_EXHAUSTED_ID, name: "Ottie", createdAt: 31 }),
+      concentratingExhaustedCharacter({ id: CONCENTRATING_EXHAUSTED_CARD_ID, name: "Pim", createdAt: 32 }),
       ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
       folderCharacter({ id: TRIP_DAY1_ID, name: "Aria", folderId: FOLDER_DAY1_ID, createdAt: 91 }),
@@ -2037,6 +2047,37 @@ export function buildScreens({ integrated }) {
         ],
         modal: "Concentration Save",
         expect: { texts: ["Concentration Save", "DC 10 Constitution save", "Concentration (Hold Person)", "Roll"], fitsWidth: true },
+      },
+      // At Exhaustion 3 the prompt's Roll carries the down arrow and reads "Roll, disadvantage"; the card below names the cause.
+      {
+        shot: true,
+        name: "Concentration save exhaustion marker",
+        fresh: true,
+        route: `/character/${CONCENTRATING_EXHAUSTED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [
+          { tap: { label: "Change hit points" } },
+          { tap: { label: "Amount", exact: true }, type: "12" },
+          { tap: { text: "Damage", exact: true, index: 1 }, nativeTap: { text: "Damage", exact: true, index: 0 } },
+        ],
+        modal: "Concentration Save",
+        expect: { texts: ["Concentration Save", "DC 10 Constitution save", "Concentration (Hold Person)", "Roll"], labels: ["Roll, disadvantage"], fitsWidth: true },
+      },
+      {
+        name: "Concentration save exhaustion card",
+        route: `/character/${CONCENTRATING_EXHAUSTED_CARD_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [
+          { tap: { label: "Change hit points" } },
+          { tap: { label: "Amount", exact: true }, type: "12" },
+          { tap: { text: "Damage", exact: true, index: 1 }, nativeTap: { text: "Damage", exact: true, index: 0 } },
+          { tap: { label: "Roll, disadvantage", exact: true } },
+        ],
+        shot: true,
+        // The dice are random, so the card may or may not say "Concentration ends"; the source reads the same either way.
+        expect: { textsMatching: [/^Pim · Concentration Save · DC 10 · Exhaustion 3( · Concentration ends)?$/], fitsWidth: true },
       },
       // A Poisoned Character's ability checks, skills and initiative carry a down arrow and "disadvantage" in their labels;
       // its saves carry none.
