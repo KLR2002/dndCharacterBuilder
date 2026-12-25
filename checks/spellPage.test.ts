@@ -4,7 +4,7 @@ import { ALL_BOOKS } from "../src/constants/books.ts";
 import { addSpellsOffer, castRowCharacter, spellDetailText, spellPage, type SpellPageRow } from "../src/rules/spellPage.ts";
 import { getEldritchBlastDamage } from "../src/rules/attacks.ts";
 import { swapSubclassSpell } from "../src/rules/characterSpells.ts";
-import { planCastRolls } from "../src/rules/spellCast.ts";
+import { planCastRolls, type CastOffer } from "../src/rules/spellCast.ts";
 import { integratedTestCompendium, makeChar } from "./testUtils.ts";
 import type { Character } from "../src/types/character.ts";
 
@@ -531,6 +531,60 @@ test("Wild Shape blocks an at-will invocation with the Wild Shape reason", () =>
   assert.equal(row.cast?.state, "blocked");
   assert.equal(row.cast?.state === "blocked" ? row.cast.reason : "", WILD_SHAPE);
   assert.equal(page.atWillCards[0].castable?.cast?.state, "blocked");
+});
+
+// Incapacitation blocks every Cast with the name of the condition, cantrips and leveled spells alike.
+const stunnedWizard = (extra: Partial<Character> = {}): Character =>
+  makeChar({
+    classes: [{ className: "Wizard", source: "PHB", level: 5 }],
+    knownSpells: [
+      { name: "Fire Bolt", source: "PHB", className: "Wizard", ability: "int" },
+      { name: "Magic Missile", source: "PHB", className: "Wizard", ability: "int" },
+    ],
+    preparedSpells: ["Magic Missile__PHB__Wizard__PHB"],
+    conditions: ["Stunned"],
+    ...extra,
+  });
+
+const reasonOf = (offer: CastOffer | null | undefined): string | undefined =>
+  offer?.state === "blocked" ? offer.reason : undefined;
+
+test("Stunned blocks every Cast on the Spells tab, a cantrip and a leveled spell alike, with the condition's name", () => {
+  const page = spellPage(stunnedWizard(), catalogs);
+  assert.equal(reasonOf(rowNamed(page, "Fire Bolt").cast), "Stunned");
+  assert.equal(reasonOf(rowNamed(page, "Magic Missile").cast), "Stunned");
+});
+
+test("each incapacitating condition blocks a Cast with its own name", () => {
+  for (const condition of ["Incapacitated", "Paralyzed", "Petrified", "Unconscious"]) {
+    const page = spellPage(stunnedWizard({ conditions: [condition] }), catalogs);
+    assert.equal(reasonOf(rowNamed(page, "Fire Bolt").cast), condition);
+    assert.equal(reasonOf(rowNamed(page, "Magic Missile").cast), condition);
+  }
+});
+
+test("a condition that is not incapacitating blocks no Cast", () => {
+  const page = spellPage(stunnedWizard({ conditions: ["Poisoned"] }), catalogs);
+  assert.equal(rowNamed(page, "Fire Bolt").cast?.state, "free");
+  assert.equal(rowNamed(page, "Magic Missile").cast?.state, "spend");
+});
+
+test("Wild Shape and Stunned together read as Stunned, and Wild Shape alone keeps its own reason", () => {
+  const shaped = spellPage(stunnedWizard({ activeWildShape: bear }), catalogs);
+  assert.equal(reasonOf(rowNamed(shaped, "Fire Bolt").cast), "Stunned");
+  assert.equal(reasonOf(rowNamed(shaped, "Magic Missile").cast), "Stunned");
+
+  const wildOnly = spellPage(stunnedWizard({ conditions: [], activeWildShape: bear }), catalogs);
+  assert.equal(reasonOf(rowNamed(wildOnly, "Fire Bolt").cast), WILD_SHAPE);
+});
+
+test("Stunned blocks a Mystic Arcanum cast and an at-will invocation cast", () => {
+  const tier = spellPage(arcanumWarlock({ conditions: ["Stunned"] }), catalogs).mysticArcanum[0];
+  assert.equal(reasonOf(tier.castable?.cast), "Stunned");
+
+  const page = spellPage({ ...eldritchWarlock(16, ["Chains of Carceri"]), conditions: ["Stunned"] }, catalogs);
+  assert.equal(reasonOf(rowNamed(page, "Hold Monster").cast), "Stunned");
+  assert.equal(reasonOf(page.atWillCards[0].castable?.cast), "Stunned");
 });
 
 test("Agonizing Blast adds the Charisma modifier to the Eldritch Blast cast from the Spell Page, and no other Warlock's", () => {

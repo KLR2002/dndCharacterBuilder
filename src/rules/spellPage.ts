@@ -26,7 +26,7 @@ import {
   castSpellRolls,
   describeCastRolls,
   makesSpellAttack,
-  wildShapeCastBlock,
+  castBlock,
   type CastOffer,
   type CastRollAlternative,
   type CastRollOptions,
@@ -461,7 +461,7 @@ function arcanumCastable(
       { spellLevel: tier.spellLevel, isSpent: tier.isSpent },
       details ?? {},
       { spellSaveDc: warlock.spellSaveDc },
-      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+      castBlock(character, { druidSpell: false, druidLevel: 0 }),
     ),
     castOwner: castOwnerOf(character, warlock, false),
     castAttack: makesSpellAttack(details ?? {}),
@@ -486,7 +486,7 @@ function atWillCastable(
     cast: atWillOffer(
       details ?? {},
       warlock,
-      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+      castBlock(character, { druidSpell: false, druidLevel: 0 }),
     ),
     castOwner: castOwnerOf(character, warlock, agonizingBlast(character, spellName) !== null),
     castAttack: makesSpellAttack(details ?? {}),
@@ -536,7 +536,7 @@ function innateCastable(
       remaining,
       details ?? {},
       { spellSaveDc: source.spellSaveDc ?? 0 },
-      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }) ?? abilityNotSet,
+      castBlock(character, { druidSpell: false, druidLevel: 0 }) ?? abilityNotSet,
     ),
     castOwner: {
       characterLevel: totalLevel(character),
@@ -908,13 +908,13 @@ function buildRow(
         ? atWillOffer(
             entry.details ?? {},
             profile,
-            wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+            castBlock(character, { druidSpell: false, druidLevel: 0 }),
           )
         : castOffer(
             ledger,
             { level, savingThrows: entry.details?.savingThrows, higherLevels: entry.details?.higherLevels },
             profile,
-            wildShapeCastBlock(character, {
+            castBlock(character, {
               druidSpell: druid !== null && entry.ownerKey === druid.ownerKey,
               druidLevel: druid?.level ?? 0,
             }),
