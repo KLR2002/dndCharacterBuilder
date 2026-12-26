@@ -1,0 +1,9 @@
+- Cast spells from the Spells and Actions tabs, with their dice rolls
+- Concentration tracking, with a Concentration Save when you take damage
+- Conditions change rolls, saves, speed, max HP and casting
+- Exhaustion levels
+- Export and import characters between devices
+- Subfolders, folder rename and drag-and-drop on Home
+- Home rows list every class with its levels
+- Optional setting to skip the beast download
+- Fixes for the Subrace and Subclass steps and the Android nav bar
