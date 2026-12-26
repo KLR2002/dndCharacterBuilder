@@ -18,7 +18,7 @@ How the app is prepared for [F-Droid](https://f-droid.org/docs/Submitting_to_F-D
 
 1. Set `version` and `android.versionCode` in `app.json`, and `version` in `package.json` and `package-lock.json`.
 2. Add the four changelog files.
-3. Commit, then tag the commit `vX.Y.Z` and push the tag. F-Droid finds new versions by the tag (`UpdateCheckMode: Tags`) and reads the version from `app.json`.
+3. Commit, then tag the commit `vX.Y.Z` and push the tag. F-Droid finds new versions by the tag (`UpdateCheckMode: Tags`) and reads the version from `app.json`. `checks/releaseVersion.test.ts` (in `check:all`) checks steps 1 and 2, and the `release-tag` CI job fails a pushed `v*` tag that does not equal `v` + the `app.json` version.
 
 ## Submitting (first time only)
 
