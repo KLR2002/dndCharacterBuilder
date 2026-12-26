@@ -6,12 +6,14 @@ Give `runAndroid` an injectable scenario source (a `buildScreens`-shaped depende
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Red first: temporarily add a scenario named `"Zz stats actions rest modal probe"` to `buildScreens` (SRD and integrated lists) and record which `androidRunner` tests fail. Paste that output in the report, then remove the probe.
-- [ ] With the change, the same probe scenario added makes no `androidRunner` test fail. Paste that run, then remove the probe again.
-- [ ] The runner's behaviour for real runs is unchanged: without the injected dependency it uses `buildScreens` as before.
-- [ ] `node --experimental-strip-types --test checks/androidRunner.test.ts checks/scenariosModule.test.ts` and `npm run check:all` pass.
+**Landed:** chore/retro-features-1-3 (merge of t3/retro-02-runner-tests-own-their). A probe scenario named with "stats", "actions" and "rest modal" failed 4 of 117 runner tests before and none after. Tests about the real list (--list, --integrated) keep it.
+
+- [x] Red first: temporarily add a scenario named `"Zz stats actions rest modal probe"` to `buildScreens` (SRD and integrated lists) and record which `androidRunner` tests fail. Paste that output in the report, then remove the probe.
+- [x] With the change, the same probe scenario added makes no `androidRunner` test fail. Paste that run, then remove the probe again.
+- [x] The runner's behaviour for real runs is unchanged: without the injected dependency it uses `buildScreens` as before.
+- [x] `node --experimental-strip-types --test checks/androidRunner.test.ts checks/scenariosModule.test.ts` and `npm run check:all` pass.
 
 ## Constraints
 
