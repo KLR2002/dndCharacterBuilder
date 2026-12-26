@@ -43,8 +43,8 @@
 // scenario names as JSON and exits). Exit: 0 success, 1 a build, install, seed copy, launch, ready
 // wait or screenshot failed for at least one scenario, 2 a refusal (an unmatched ONLY term, an
 // invalid WIDTHS entry, only web-only scenarios selected, no adb, a non-emulator device, no
-// emulator binary, no generated android/ project or one generated before the E2E wiring, no APK, an emulator that never booted), 130/143 a
-// signal ended the run.
+// emulator binary, no generated android/ project, one generated before the E2E wiring or from another
+// app.json versionCode, no APK, an emulator that never booted), 130/143 a signal ended the run.
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { homedir, tmpdir } from "node:os";

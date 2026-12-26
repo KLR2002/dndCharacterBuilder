@@ -118,9 +118,10 @@ const FAKE_SEED = JSON.stringify({
 });
 
 // The scenario list the runner tests select from, passed in through the runner's buildScreens dependency. Each
-// entry copies a real scenario's name, route and step fields (the ones the runner reads), so the scripted dumps
-// satisfy it as they satisfy the real one. A scenario added to the shared list cannot change which of these
-// tests' ONLY terms match, or how many scenarios run. The order is the shared list's order.
+// entry carries the fields the runner reads (name, route, ready, steps), modelled on a real scenario so the
+// scripted dumps satisfy it; routes and order need not match the shared list, since the fake device ignores
+// routes. A scenario added to the shared list cannot change which of these tests' ONLY terms match, or how many
+// scenarios run.
 type FixtureScenario = {
   name: string;
   route: string;
