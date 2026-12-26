@@ -4,12 +4,14 @@
 
 **Blocked by:** 02 (both touch `scripts/lib/android-runner.mjs` and `checks/androidRunner.test.ts`)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Red first: a runner test with mismatched versionCodes fails before the change.
-- [ ] Matching versionCodes build as before; `--no-build` runs skip the comparison or keep working (decide and say which in the report).
-- [ ] The message names both versionCodes and `npx expo prebuild --platform android --no-install`.
-- [ ] `docs/agents/driving-the-android-emulator.md` mentions the check where it describes the generated project, in one sentence.
+**Landed:** chore/retro-features-1-3 (merge of t3/retro-06-runner-names-a-stale-android @ 723a41b7). `--no-build` skips the comparison, like the marker check: it never runs Gradle, and the APK's versionCode needs aapt. Not run against a real emulator.
+
+- [x] Red first: a runner test with mismatched versionCodes fails before the change.
+- [x] Matching versionCodes build as before; `--no-build` runs skip the comparison or keep working (decide and say which in the report).
+- [x] The message names both versionCodes and `npx expo prebuild --platform android --no-install`.
+- [x] `docs/agents/driving-the-android-emulator.md` mentions the check where it describes the generated project, in one sentence.
 
 ## Constraints
 
