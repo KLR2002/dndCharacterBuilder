@@ -141,6 +141,14 @@ test("a message with different text around the '... N more ...' placeholder is s
   assert.equal(result.resolved, 1);
 });
 
+test("two missing-property messages that differ only in the 'and N more.' count compare equal", () => {
+  const missing = (count: number) =>
+    `checks/invented.test.ts(8,3): error TS2740: Type '{ name: string; }' is missing the following properties from type 'Gizmo': size, weight, colour, and ${count} more.\n`;
+  const result = compareToBaseline(parseTscOutput(missing(9)), toBaseline(parseTscOutput(missing(8))));
+  assert.deepEqual(result.newErrors, []);
+  assert.equal(result.resolved, 0);
+});
+
 test("the normalizer leaves a message without unions unchanged", () => {
   const plain = "Type 'string' is not assignable to type 'number'.";
   assert.equal(normalizeMessage(plain), plain);

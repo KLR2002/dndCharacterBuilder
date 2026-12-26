@@ -75,18 +75,20 @@ const UNION_RUN = new RegExp(
 );
 const UNION_MEMBER_TOKEN = new RegExp(UNION_MEMBER, "g");
 
-// tsc shortens a long object type to "... 69 more ..." and the count changes whenever a member is added.
+// tsc shortens a long object type to "... 69 more ..." and a long list of missing properties to "a, b, and 8
+// more."; either count changes whenever a member is added.
 const MORE_COUNT = /\.\.\. \d+ more \.\.\./g;
+const AND_MORE_COUNT = /, and \d+ more\./g;
 
 /**
  * Makes a message independent of two things tsc varies between runs: the order of the members of a union whose
- * members are all quoted literals or identifiers (sorted), and the count in an elided "... N more ..." (replaced
- * by a placeholder). Any other text is left as it is.
+ * members are all quoted literals or identifiers (sorted), and the count in an elided "... N more ..." or
+ * "and N more." (replaced by a placeholder). Any other text is left as it is.
  * @param {string} message
  * @returns {string}
  */
 export function normalizeMessage(message) {
-  const counted = message.replace(MORE_COUNT, "... N more ...");
+  const counted = message.replace(MORE_COUNT, "... N more ...").replace(AND_MORE_COUNT, ", and N more.");
   return counted.replace(UNION_RUN, (run) => (run.match(UNION_MEMBER_TOKEN) ?? []).sort().join(" | "));
 }
 
