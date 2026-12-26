@@ -4,9 +4,9 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `AGENTS.md` Navigation's probe line names `.cache/live-catalog/catalog.json` after `npm run catalog:live`, for questions about the synced catalog.
+- [x] `AGENTS.md` Navigation's probe line names `.cache/live-catalog/catalog.json` after `npm run catalog:live`, for questions about the synced catalog.
 
 ## Constraints
 

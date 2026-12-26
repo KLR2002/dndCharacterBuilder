@@ -4,10 +4,10 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The rule names the importer search as the way to pick `ONLY` terms.
-- [ ] The rest of the bullet (one width, wide widths, `--integrated`, never the full suite) is unchanged.
+- [x] The rule names the importer search as the way to pick `ONLY` terms.
+- [x] The rest of the bullet (one width, wide widths, `--integrated`, never the full suite) is unchanged.
 
 ## Constraints
 
