@@ -4,6 +4,7 @@ import type { Character } from "../src/types/character.ts";
 import { hitPointPatch, type HitPointAction, type HitPointTarget } from "../src/rules/hitPointPool.ts";
 import { isConcentrating, startConcentration } from "../src/rules/concentration.ts";
 import {
+  concentrationSaveMode,
   concentrationSaveRequest,
   concentrationSaveRollEntry,
   keepConcentrationPatch,
@@ -172,4 +173,44 @@ test("disadvantage keeps the lower die", () => {
   );
   assert.equal(roll.total, 4);
   assert.equal(entries[0].d20Mode, "disadvantage");
+});
+
+test("a Constitution save at Exhaustion 3 rolls with disadvantage and names the cause on a failed save", () => {
+  const choice = concentrationSaveMode(["Exhaustion 3"]);
+  assert.deepEqual(choice, { mode: "disadvantage", causes: ["Exhaustion 3"] });
+  const entries: RollLogEntryInput[] = [];
+  const roll = rollConcentrationSave(
+    { constitutionBonus: 0, mode: choice.mode, causes: choice.causes, dc: 10, held, onKeep: () => {} },
+    recordingSeam(entries, fixedFaces([4, 17])),
+  );
+  assert.equal(roll.total, 4);
+  assert.equal(entries[0].d20Mode, "disadvantage");
+  assert.equal(entries[0].source, "Concentration Save · DC 10 · Exhaustion 3 · Concentration ends");
+});
+
+test("a Constitution save at Exhaustion 3 names the cause on a passed save", () => {
+  const choice = concentrationSaveMode(["Exhaustion 3"]);
+  const entries: RollLogEntryInput[] = [];
+  rollConcentrationSave(
+    { constitutionBonus: 0, mode: choice.mode, causes: choice.causes, dc: 10, held, onKeep: () => {} },
+    recordingSeam(entries, fixedFaces([15, 12])),
+  );
+  assert.equal(entries[0].source, "Concentration Save · DC 10 · Exhaustion 3");
+  assert.equal(entries[0].followUp, undefined);
+});
+
+test("a sheet's chosen mode rolls with no cause, even at Exhaustion 3", () => {
+  assert.deepEqual(concentrationSaveMode(["Exhaustion 3"], "advantage"), { mode: "advantage", causes: [] });
+  assert.deepEqual(concentrationSaveMode(["Exhaustion 3"], "none"), { mode: "none", causes: [] });
+  const entries: RollLogEntryInput[] = [];
+  rollConcentrationSave(
+    { constitutionBonus: 0, mode: "advantage", dc: 10, held, onKeep: () => {} },
+    recordingSeam(entries, fixedFaces([15, 12])),
+  );
+  assert.equal(entries[0].source, "Concentration Save · DC 10");
+});
+
+test("a save with no Condition Mode rolls plain, with no cause", () => {
+  assert.deepEqual(concentrationSaveMode([]), { mode: "none", causes: [] });
+  assert.deepEqual(concentrationSaveMode(["Prone"]), { mode: "none", causes: [] });
 });

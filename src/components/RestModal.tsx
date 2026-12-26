@@ -4,7 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppTheme } from "../context/ThemeContext";
 import { evaluateCharacter } from "../rules/characterEvaluation";
 import { currentCompendium } from "../services/compendium";
-import { applyLongRest, applyShortRest } from "../rules/rest";
+import { applyLongRest, applyShortRest, conditionsAfterLongRest } from "../rules/rest";
 import { spendHitDie } from "../rules/hitDice";
 import { CHANGEABLE_AT_LONG_REST, offeredRuleChoices, pickRuleChoice } from "../rules/ruleChoices";
 import { Character } from "../types/character";
@@ -53,6 +53,11 @@ export const RestModal: React.FC<RestModalProps> = ({
 
   const evaluated = evaluateCharacter(character, { compendium: currentCompendium(), activeBooks });
   const maxHp = evaluated.hp.max;
+  // A Long Rest lowers Exhaustion before it heals, so the maximum it restores is read with the lowered conditions.
+  const longRestMaxHp = evaluateCharacter(
+    { ...character, conditions: conditionsAfterLongRest(character.conditions ?? []) },
+    { compendium: currentCompendium(), activeBooks }
+  ).hp.max;
   const totalLevel = evaluated.totalLevel;
 
   // Available Hit Dice
@@ -219,7 +224,7 @@ export const RestModal: React.FC<RestModalProps> = ({
 
             <Card style={{ gap: 8 }}>
               <Text style={{ color: theme.text, fontSize: 14 }}>
-                💚 Restores <Text style={{ color: theme.success, fontWeight: "700" }}>HP to Maximum</Text> ({maxHp} HP)
+                💚 Restores <Text style={{ color: theme.success, fontWeight: "700" }}>HP to Maximum</Text> ({longRestMaxHp} HP)
               </Text>
               <Text style={{ color: theme.text, fontSize: 14 }}>
                 🎲 Recovers up to <Text style={{ color: theme.accentHover, fontWeight: "700" }}>{Math.max(1, Math.floor(totalLevel / 2))} Hit Dice</Text>

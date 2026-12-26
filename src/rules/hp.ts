@@ -5,6 +5,10 @@ import { hitDieOf } from "./classData.ts";
 import { allCatalogClasses } from "./catalogs.ts";
 import { effectiveScores, hasFeat } from "./abilities.ts";
 import { totalLevel } from "./proficiencies.ts";
+import { exhaustionLevel } from "./conditionEffects.ts";
+
+/** The Exhaustion Level from which the hit point maximum is halved (SRD). */
+const EXHAUSTION_HALVES_MAX_HP = 4;
 
 /** The key a class level's rolled die face is recorded under on the Character. */
 export function rolledHitPointsKey(className: string, level: number): string {
@@ -36,7 +40,13 @@ export function dropRolledHitPoints(character: Character, className: string, lev
   };
 }
 
+/** The hit point maximum the Character has: its override or its class levels, halved at Exhaustion 4 and above. */
 export function maxHp(character: Character, opts: ResolvedAncestry = {}, classes: readonly ClassData[] = allCatalogClasses()): number {
+  const full = unhalvedMaxHp(character, opts, classes);
+  return exhaustionLevel(character.conditions ?? []) >= EXHAUSTION_HALVES_MAX_HP ? Math.max(1, Math.floor(full / 2)) : full;
+}
+
+function unhalvedMaxHp(character: Character, opts: ResolvedAncestry, classes: readonly ClassData[]): number {
   if (character.maxHpOverride != null && character.maxHpOverride > 0) return character.maxHpOverride;
   const con = effectiveScores(character, opts).modifiers.con;
   const isHillDwarf =

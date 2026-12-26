@@ -18,6 +18,8 @@ export interface RollLogEntry {
   time: number;
   /** An optional follow-up shown as its own button on the result card ("Roll damage" after an attack). */
   followUp?: RollFollowUp;
+  /** Text shown in place of the dice and total, such as "Fails" for a save that rolls no dice. */
+  outcome?: string;
   /** The id shared by the Rolls published together; a single Roll is a batch of one. */
   batchId: number;
   /** This Roll's position in its batch, from 0. */
@@ -50,6 +52,20 @@ export interface RollLogEntryInput {
   critical?: boolean;
   followUp?: RollFollowUp;
   label?: string;
+  outcome?: string;
+}
+
+/**
+ * The input for a save a condition fails without a Roll: no dice, a zero total, and the outcome "Fails"
+ * in place of the dice. The source names the condition, e.g. "Dexterity save · Stunned".
+ */
+export function failedRollInput(source: string, condition: string, characterName?: string): RollLogEntryInput {
+  return {
+    roll: { dice: [], modifier: 0, total: 0 },
+    source: `${source} · ${condition}`,
+    characterName,
+    outcome: "Fails",
+  };
 }
 
 /**
@@ -68,6 +84,7 @@ export function makeRollLogEntry(input: RollLogEntryInput, id: number, time: num
     critical: input.critical ?? false,
     time,
     followUp: input.followUp,
+    outcome: input.outcome,
     batchId: position.batchId,
     batchIndex: position.batchIndex,
     batchSize: position.batchSize,
@@ -81,6 +98,11 @@ export function makeRollLogEntry(input: RollLogEntryInput, id: number, time: num
 export function entryHeading(entry: Pick<RollLogEntry, "characterName" | "source" | "label">): string {
   const what = entry.label ?? entry.source;
   return entry.characterName ? `${entry.characterName} · ${what}` : what;
+}
+
+/** What a Roll reads as after its heading: its outcome when it has one (a Roll with no dice), else its total. */
+export function entryResultText(entry: Pick<RollLogEntry, "outcome" | "roll">): string {
+  return entry.outcome ?? `total ${entry.roll.total}`;
 }
 
 export type RollMarker = "natural20" | "natural1" | "critical";

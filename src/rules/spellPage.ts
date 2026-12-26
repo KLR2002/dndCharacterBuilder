@@ -26,7 +26,7 @@ import {
   castSpellRolls,
   describeCastRolls,
   makesSpellAttack,
-  wildShapeCastBlock,
+  castBlock,
   type CastOffer,
   type CastRollAlternative,
   type CastRollOptions,
@@ -34,6 +34,8 @@ import {
   type CastSlot,
 } from "./spellCast.ts";
 import { replacedConcentration, stopConcentrationQuestion } from "./concentration.ts";
+import { conditionMode } from "./conditionEffects.ts";
+import type { D20Mode } from "./dice.ts";
 import type { RollAndPublish } from "./actionRolls.ts";
 import { effectiveScores } from "./abilities.ts";
 import { totalLevel } from "./proficiencies.ts";
@@ -156,15 +158,37 @@ export function castRowReplaceQuestion(character: Character, row: CastableSpell)
   return held ? stopConcentrationQuestion(held) : null;
 }
 
-/** Publishes a spell's Rolls for a cast at `castLevel`. Rolls spend nothing: the caller spends the cost. */
-export function castRowRolls(
-  row: CastableSpell,
-  castLevel: number,
-  options: Omit<CastRollOptions, "name">,
-  rollAndPublish: RollAndPublish,
-): void {
+/** A cast's Rolls: the options of its Roll, with the d20 mode the player chose and the conditions the Condition Mode reads. */
+export interface CastRowRollOptions extends Omit<CastRollOptions, "name" | "mode" | "causes"> {
+  /** The d20 mode the player held for or chose on the sheet. Undefined for a plain Cast, which takes the Condition Mode. */
+  mode?: D20Mode;
+  /** The caster's conditions, which give the attack's Condition Mode for a plain Cast. */
+  conditions: readonly string[];
+}
+
+/**
+ * Publishes a spell's Rolls for a cast at `castLevel`. A plain Cast's attack rolls the Condition Mode of the caster's
+ * conditions and names its causes; a mode the player chose rolls exactly that, with no cause. Rolls spend nothing:
+ * the caller spends the cost.
+ */
+export function castRowRolls(row: CastableSpell, castLevel: number, options: CastRowRollOptions, rollAndPublish: RollAndPublish): void {
   if (!row.details) return;
-  castSpellRolls(row.details, castLevel, row.castOwner, { name: row.name, ...options }, rollAndPublish);
+  const attack =
+    options.mode === undefined ? conditionMode(options.conditions, { kind: "attack" }) : { mode: options.mode, causes: [] };
+  castSpellRolls(
+    row.details,
+    castLevel,
+    row.castOwner,
+    {
+      name: row.name,
+      characterName: options.characterName,
+      save: options.save,
+      alternative: options.alternative,
+      mode: attack.mode,
+      causes: attack.causes,
+    },
+    rollAndPublish,
+  );
 }
 
 /** What the caster of a class profile adds to a cast's Rolls: its total level, ability modifier and attack bonus. */
@@ -437,7 +461,7 @@ function arcanumCastable(
       { spellLevel: tier.spellLevel, isSpent: tier.isSpent },
       details ?? {},
       { spellSaveDc: warlock.spellSaveDc },
-      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+      castBlock(character, { druidSpell: false, druidLevel: 0 }),
     ),
     castOwner: castOwnerOf(character, warlock, false),
     castAttack: makesSpellAttack(details ?? {}),
@@ -462,7 +486,7 @@ function atWillCastable(
     cast: atWillOffer(
       details ?? {},
       warlock,
-      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+      castBlock(character, { druidSpell: false, druidLevel: 0 }),
     ),
     castOwner: castOwnerOf(character, warlock, agonizingBlast(character, spellName) !== null),
     castAttack: makesSpellAttack(details ?? {}),
@@ -512,7 +536,7 @@ function innateCastable(
       remaining,
       details ?? {},
       { spellSaveDc: source.spellSaveDc ?? 0 },
-      wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }) ?? abilityNotSet,
+      castBlock(character, { druidSpell: false, druidLevel: 0 }) ?? abilityNotSet,
     ),
     castOwner: {
       characterLevel: totalLevel(character),
@@ -884,13 +908,13 @@ function buildRow(
         ? atWillOffer(
             entry.details ?? {},
             profile,
-            wildShapeCastBlock(character, { druidSpell: false, druidLevel: 0 }),
+            castBlock(character, { druidSpell: false, druidLevel: 0 }),
           )
         : castOffer(
             ledger,
             { level, savingThrows: entry.details?.savingThrows, higherLevels: entry.details?.higherLevels },
             profile,
-            wildShapeCastBlock(character, {
+            castBlock(character, {
               druidSpell: druid !== null && entry.ownerKey === druid.ownerKey,
               druidLevel: druid?.level ?? 0,
             }),

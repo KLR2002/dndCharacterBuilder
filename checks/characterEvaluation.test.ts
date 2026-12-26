@@ -183,3 +183,9 @@ test("evaluateCharacter scopes an integrated Compendium's races to activeBooks",
   assert.equal(evaluateCharacter(char, { compendium, activeBooks: ["PHB"] }).resolvedAncestry.race, undefined);
   assert.equal(evaluateCharacter(char, { compendium, activeBooks: ["XGE"] }).resolvedAncestry.race?.name, "Xgefolk");
 });
+
+test("evaluateCharacter reads the hit point maximum halved at Exhaustion 4 and whole at Exhaustion 3", () => {
+  const char = makeChar({ classes: [cl("Fighter", 1)], maxHpOverride: 31 });
+  assert.equal(evaluateCharacter({ ...char, conditions: ["Exhaustion 4"] }, catalogs).hp.max, 15);
+  assert.equal(evaluateCharacter({ ...char, conditions: ["Exhaustion 3"] }, catalogs).hp.max, 31);
+});

@@ -19,6 +19,17 @@ import {
 import { hitPointPatch } from "../../rules/hitPointPool";
 import { formatModifier } from "../../rules/abilities";
 import { evaluateCharacter } from "../../rules/characterEvaluation";
+import { shownSpeedModes } from "../../rules/speed";
+import {
+  automaticFailure,
+  conditionLabel,
+  conditionMode,
+  conditionRecordName,
+  exhaustionLevel,
+  exhaustionPatch,
+  isExhaustionName,
+  MAX_EXHAUSTION,
+} from "../../rules/conditionEffects";
 import { listSuperiorityPools } from "../../rules/combatDice";
 import { proficiencySheet } from "../../rules/proficiencySheet";
 import { checkSource, INITIATIVE_SOURCE, saveSource } from "../../rules/statRolls";
@@ -177,6 +188,7 @@ export const StatsTab: React.FC = () => {
     .filter(part => part.kind === "infusion")
     .reduce((total, part) => total + part.value, 0);
   const speeds = evaluated.speeds;
+  const shownModes = shownSpeedModes(speeds);
   const initiative = evaluated.initiative;
   const saves = evaluated.saves;
   const skills = evaluated.skills;
@@ -211,6 +223,9 @@ export const StatsTab: React.FC = () => {
   // Conditions
   const toggleCondition = (name: string) => {
     updateCharacter(currentCharacter.id, conditionToggle(currentCharacter, name));
+  };
+  const setExhaustion = (level: number) => {
+    updateCharacter(currentCharacter.id, exhaustionPatch(currentCharacter, level, c => evaluateCharacter(c, addCatalogs()).hp.max));
   };
 
   const handleUseHitDie = (die?: string) => {
@@ -321,7 +336,8 @@ export const StatsTab: React.FC = () => {
               </TouchableOpacity>
             )}
             {listedConditions.map((cond: string) => {
-              const condData = allConditions.find((c) => c.name.toLowerCase() === cond.toLowerCase());
+              const recordName = conditionRecordName(cond).toLowerCase();
+              const condData = allConditions.find((c) => c.name.toLowerCase() === recordName);
               return (
                 <TouchableOpacity
                   key={cond}
@@ -336,8 +352,13 @@ export const StatsTab: React.FC = () => {
                     }
                   }}
                   style={[styles.conditionBadge, { backgroundColor: theme.danger + "25", borderColor: theme.danger }]}>
-                  <Text style={{ color: theme.danger, fontSize: 12, fontWeight: "600" }}>{cond}</Text>
-                  <TouchableOpacity onPress={() => toggleCondition(cond)} style={{ paddingLeft: 4 }} hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}>
+                  <Text style={{ color: theme.danger, fontSize: 12, fontWeight: "600" }}>{conditionLabel(cond)}</Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${conditionLabel(cond)}`}
+                    onPress={() => (isExhaustionName(cond) ? setExhaustion(0) : toggleCondition(cond))}
+                    style={{ paddingLeft: 4 }}
+                    hitSlop={{ top: 11, bottom: 11, left: 11, right: 11 }}>
                     <Ionicons name="close-circle" size={14} color={theme.danger} />
                   </TouchableOpacity>
                 </TouchableOpacity>
@@ -496,6 +517,7 @@ export const StatsTab: React.FC = () => {
             testID="roll-badge-initiative"
             label={formatModifier(initiative)}
             modifier={initiative}
+            conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "check" })}
             source={INITIATIVE_SOURCE}
             characterName={currentCharacter.name}
             variant="accent"
@@ -511,13 +533,13 @@ export const StatsTab: React.FC = () => {
               `Walking Speed: ${speeds.walk} ft`,
               ...speeds.details.filter(d => d.mode === "walk").map(d => `• ${d.source}`),
               "",
-              ...(speeds.swim != null && speeds.swim > 0
+              ...(shownModes.includes("swim")
                 ? [`Swimming Speed: ${speeds.swim} ft`, ...speeds.details.filter(d => d.mode === "swim").map(d => `• ${d.source}`), ""]
                 : []),
-              ...(speeds.climb != null && speeds.climb > 0
+              ...(shownModes.includes("climb")
                 ? [`Climbing Speed: ${speeds.climb} ft`, ...speeds.details.filter(d => d.mode === "climb").map(d => `• ${d.source}`), ""]
                 : []),
-              ...(speeds.fly != null || speeds.flyRestricted
+              ...(shownModes.includes("fly")
                 ? [
                     `Flying Speed: ${speeds.fly ?? 0} ft${speeds.flyRestricted ? " (Restricted)" : ""}`,
                     ...speeds.details.filter(d => d.mode === "fly").map(d => `• ${d.source}`),
@@ -539,15 +561,15 @@ export const StatsTab: React.FC = () => {
           <Ionicons name="walk" size={18} color={theme.accentHover} />
           <Text style={[styles.statBoxValue, { color: theme.text }]}>{speeds.walk} ft</Text>
           <Text style={[styles.statBoxLabel, { color: theme.textMuted }]}>SPEED</Text>
-          {((speeds.swim != null && speeds.swim > 0) || (speeds.climb != null && speeds.climb > 0) || speeds.fly != null || speeds.flyRestricted) && (
+          {shownModes.length > 0 && (
             <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 4, marginTop: 4 }}>
-              {speeds.swim != null && speeds.swim > 0 && (
+              {shownModes.includes("swim") && (
                 <Badge label={`🏊 ${speeds.swim} ft`} variant="secondary" size="sm" />
               )}
-              {speeds.climb != null && speeds.climb > 0 && (
+              {shownModes.includes("climb") && (
                 <Badge label={`🧗 ${speeds.climb} ft`} variant="secondary" size="sm" />
               )}
-              {speeds.fly != null && speeds.fly > 0 && !speeds.flyRestricted && (
+              {shownModes.includes("fly") && !speeds.flyRestricted && (
                 <Badge label={`🪽 ${speeds.fly} ft`} variant="accent" size="sm" />
               )}
               {speeds.flyRestricted && (
@@ -695,6 +717,7 @@ export const StatsTab: React.FC = () => {
                 testID={`roll-badge-check-${key}`}
                 label={formatModifier(mod)}
                 modifier={mod}
+                conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "check" })}
                 source={checkSource(key)}
                 characterName={currentCharacter.name}
                 variant="accent"
@@ -732,6 +755,8 @@ export const StatsTab: React.FC = () => {
                   testID={`roll-badge-save-${key}`}
                   label={formatModifier(save.bonus)}
                   modifier={save.bonus}
+                  conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "save", ability: key })}
+                  failure={automaticFailure(currentCharacter.conditions || [], key) ?? undefined}
                   source={saveSource(key)}
                   characterName={currentCharacter.name}
                   variant={save.isProficient ? "accent" : "surface"}
@@ -883,6 +908,7 @@ export const StatsTab: React.FC = () => {
                       testID={`roll-badge-skill-${skill.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
                       label={formatModifier(skill.bonus)}
                       modifier={skill.bonus}
+                      conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "check" })}
                       source={skill.name}
                       characterName={currentCharacter.name}
                       variant={skill.isExpertise ? "warning" : skill.isProficient ? "accent" : "surface"}
@@ -1151,6 +1177,56 @@ export const StatsTab: React.FC = () => {
         onClose={() => setConditionModalVisible(false)}
         title="Toggle Conditions">
         {allConditions.map((cond) => {
+          if (isExhaustionName(cond.name)) {
+            const level = exhaustionLevel(currentCharacter.conditions || []);
+            const active = level > 0;
+            const stepperColor = active ? theme.danger : theme.textSecondary;
+            return (
+              <View
+                key={cond.name}
+                style={[
+                  styles.conditionSelectRow,
+                  {
+                    backgroundColor: active ? theme.danger + "20" : theme.surfaceHighlight,
+                    borderColor: active ? theme.danger : theme.border,
+                  },
+                ]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: active ? theme.danger : theme.text, fontWeight: "600", fontSize: 14 }}>
+                    {cond.name}
+                  </Text>
+                  <Text style={{ color: theme.textMuted, fontSize: 12 }} numberOfLines={2}>
+                    {cond.description?.replace(/\n/g, " ") || ""}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0 }}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Lower exhaustion"
+                    accessibilityState={{ disabled: level <= 0 }}
+                    disabled={level <= 0}
+                    onPress={() => setExhaustion(level - 1)}
+                    style={[styles.exhaustionStepButton, { opacity: level <= 0 ? 0.4 : 1 }]}>
+                    <Ionicons name="remove-circle-outline" size={24} color={stepperColor} />
+                  </TouchableOpacity>
+                  <Text
+                    accessibilityLabel={`Exhaustion level ${level}`}
+                    style={{ color: stepperColor, fontWeight: "700", fontSize: 14, minWidth: 18, textAlign: "center" }}>
+                    {level}
+                  </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Raise exhaustion"
+                    accessibilityState={{ disabled: level >= MAX_EXHAUSTION }}
+                    disabled={level >= MAX_EXHAUSTION}
+                    onPress={() => setExhaustion(level + 1)}
+                    style={[styles.exhaustionStepButton, { opacity: level >= MAX_EXHAUSTION ? 0.4 : 1 }]}>
+                    <Ionicons name="add-circle-outline" size={24} color={stepperColor} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          }
           const isActive = isConcentrationName(cond.name)
             ? isConcentrating(currentCharacter)
             : (currentCharacter.conditions || []).includes(cond.name);
@@ -1498,5 +1574,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 6,
     gap: 8,
+  },
+  exhaustionStepButton: {
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

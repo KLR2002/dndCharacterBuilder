@@ -4,6 +4,7 @@ import { useCharacters } from "../context/CharacterContext";
 import { useAppTheme } from "../context/ThemeContext";
 import { useHpQuickEdit } from "../hooks/useHpQuickEdit";
 import { hitPointPatch } from "../rules/hitPointPool";
+import { beastSpeedLine } from "../rules/wildShape";
 import { revertWildShape } from "../rules/wildShapeHp";
 import { currentCompendium } from "../services/compendium";
 import type { Character } from "../types/character";
@@ -61,7 +62,7 @@ export const ActiveWildShapeCard: React.FC<ActiveWildShapeCardProps> = ({
       visible: true,
       title: b.name,
       subtitle: `CR ${b.cr} • ${b.size} ${b.type}`,
-      content: `**AC**: ${b.ac}\n**HP**: ${b.hp.average} (${b.hp.formula})\n**Speed**: Walk ${b.speed.walk || 0}ft${b.speed.swim ? `, Swim ${b.speed.swim}ft` : ""}${b.speed.fly ? `, Fly ${b.speed.fly}ft` : ""}\n\n**STR** ${b.abilities.str} | **DEX** ${b.abilities.dex} | **CON** ${b.abilities.con} | **INT** ${b.abilities.int} | **WIS** ${b.abilities.wis} | **CHA** ${b.abilities.cha}\n\n${(b.traits || []).map((t) => `**${t.name}**: ${t.description}`).join("\n\n")}\n\n${(b.actions || []).map((a) => `**${a.name}**: ${a.description}`).join("\n\n")}`,
+      content: `**AC**: ${b.ac}\n**HP**: ${b.hp.average} (${b.hp.formula})\n**Speed**: ${beastSpeedLine(b.speed, character.conditions ?? [])}\n\n**STR** ${b.abilities.str} | **DEX** ${b.abilities.dex} | **CON** ${b.abilities.con} | **INT** ${b.abilities.int} | **WIS** ${b.abilities.wis} | **CHA** ${b.abilities.cha}\n\n${(b.traits || []).map((t) => `**${t.name}**: ${t.description}`).join("\n\n")}\n\n${(b.actions || []).map((a) => `**${a.name}**: ${a.description}`).join("\n\n")}`,
     });
   };
 

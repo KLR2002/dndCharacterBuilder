@@ -91,6 +91,23 @@ test("a class level's recorded rolled die face replaces the fixed average for th
   const rolledFirst: Character = { ...c, rolledHitPoints: { "Fighter__1": 11 } };
   assert.equal(maxHp(rolledFirst), 29); // (11 + 2) + 8 + 8
 });
+test("Exhaustion 4 and above halves the maximum, rounded down, and Exhaustion 3 does not", () => {
+  const c = makeChar({ classes: [cl("Fighter", 3)], baseAbilityScores: scores({ con: 14 }), rolledHitPoints: { "Fighter__2": 9 } });
+  assert.equal(maxHp(c), 31);
+  assert.equal(maxHp({ ...c, conditions: ["Exhaustion 3"] }), 31);
+  assert.equal(maxHp({ ...c, conditions: ["Exhaustion 4"] }), 15);
+  assert.equal(maxHp({ ...c, conditions: ["Exhaustion 6"] }), 15);
+  assert.equal(maxHp({ ...c, conditions: ["Exhaustion"] }), 31);
+  const odd = makeChar({ classes: [cl("Fighter", 3)], baseAbilityScores: scores({ con: 14 }), rolledHitPoints: { "Fighter__2": 3 } });
+  assert.equal(maxHp({ ...odd, conditions: ["Exhaustion 4"] }), 12); // 25 halved
+});
+test("Exhaustion 4 halves a manual maximum override too, and never below 1", () => {
+  assert.equal(maxHp(makeChar({ maxHpOverride: 31 })), 31);
+  assert.equal(maxHp(makeChar({ maxHpOverride: 31, conditions: ["Exhaustion 4"] })), 15);
+  assert.equal(maxHp(makeChar({ maxHpOverride: 31, conditions: ["Exhaustion 3"] })), 31);
+  assert.equal(maxHp(makeChar({ maxHpOverride: 1, conditions: ["Exhaustion 4"] })), 1);
+  assert.equal(maxHp(makeChar({ classes: [cl("Wizard", 1)], conditions: ["Exhaustion 4"] })), 3); // 6 halved
+});
 test("a rolled level stores only the die face; maxHp adds the current Constitution modifier to it, minimum 1 per level", () => {
   const face7 = makeChar({ classes: [cl("Fighter", 1)], baseAbilityScores: scores({ con: 14 }), rolledHitPoints: { "Fighter__1": 7 } });
   assert.equal(maxHp(face7), 9); // face 7 + Con 2

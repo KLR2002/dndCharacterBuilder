@@ -1,5 +1,5 @@
 import { isNatural20, parseDicePool, rollD20, rollDamage, type D20Mode, type RandomSource, type Roll } from "./dice.ts";
-import type { RollLogEntryInput } from "./rollLog.ts";
+import { failedRollInput, type RollLogEntryInput } from "./rollLog.ts";
 
 /**
  * The rollable rows of the Actions tab: the Tactical Action Ledger's weapon attacks satisfy this shape,
@@ -107,6 +107,11 @@ export function rollActionDamage(
   return lastRoll(made);
 }
 
+/** A roll's source with the causes of its Condition Mode after it, like "Strength check · Poisoned, Exhaustion 1". */
+export function sourceWithCauses(source: string, causes?: readonly string[]): string {
+  return causes?.length ? `${source} · ${causes.join(", ")}` : source;
+}
+
 /** What a RollBadge hands its press handler: the badge's own props. */
 export interface RollBadgePress {
   modifier?: number;
@@ -114,12 +119,16 @@ export interface RollBadgePress {
   source: string;
   poolSource?: string;
   characterName?: string;
+  /** The conditions behind the roll's mode, named after the source on the roll card. A sheet's choice has none. */
+  causes?: string[];
+  /** The condition that makes this save fail without a Roll, such as "Stunned". The badge logs a failure, rolling nothing. */
+  failure?: string;
 }
 
 /**
- * The badge's tap, in one place so tests drive the same path the component does: a d20 badge rolls the
- * attack (with the damage follow-up when it has a pool), a damage-only badge rolls the pool. Rolls
- * spend nothing: this only publishes.
+ * The badge's tap, in one place so tests drive the same path the component does: a failed save logs its
+ * failure with no dice, a d20 badge rolls the attack (with the damage follow-up when it has a pool), a
+ * damage-only badge rolls the pool. Rolls spend nothing: this only publishes.
  */
 export function pressRollBadge(
   badge: RollBadgePress,
@@ -127,10 +136,20 @@ export function pressRollBadge(
   rollAndPublish: RollAndPublish,
   random?: RandomSource,
 ): Roll | null {
+  const condition = badge.failure;
+  if (condition !== undefined) {
+    const made: { roll: Roll | null } = { roll: null };
+    rollAndPublish(() => {
+      const input = failedRollInput(badge.source, condition, badge.characterName);
+      made.roll = input.roll;
+      return input;
+    });
+    return lastRoll(made);
+  }
   if (badge.modifier !== undefined) {
     return rollActionAttack(
       { attackBonus: badge.modifier, damage: badge.pool ?? "" },
-      { source: badge.source, damageSource: badge.poolSource ?? badge.source, characterName: badge.characterName },
+      { source: sourceWithCauses(badge.source, badge.causes), damageSource: badge.poolSource ?? badge.source, characterName: badge.characterName },
       mode,
       rollAndPublish,
       random,

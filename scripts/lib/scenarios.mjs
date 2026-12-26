@@ -1179,6 +1179,35 @@ function castWizardCharacter({ id, name, used }) {
   });
 }
 
+// A level 3 Wizard with Fire Bolt and a prepared Burning Hands, Stunned with free slots: every Cast on the Spells and
+// Actions tabs is blocked with the condition's name, and the cantrip's dice still show on the Actions row.
+export const STUNNED_CASTER_ID = "char_stunned_caster";
+function stunnedCasterCharacter() {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  const spellSource = (spell) => catalogSource("spells", spell);
+  return makeChar({
+    id: STUNNED_CASTER_ID,
+    name: "Orrin",
+    createdAt: 39,
+    updatedAt: 39,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    conditions: ["Stunned"],
+    knownSpells: [
+      { name: "Fire Bolt", source: spellSource("Fire Bolt"), ownerKey },
+      { name: "Burning Hands", source: spellSource("Burning Hands"), ownerKey },
+    ],
+    preparedSpells: [`Burning Hands__${spellSource("Burning Hands")}__${ownerKey}`],
+  });
+}
+
 // A level 3 Wizard with Toll the Dead (XGE, so integrated mode only). Its two dice are alternatives, so Cast opens the
 // sheet with both listed, and the sheet's Rolls line names both.
 export const CAST_TOLL_ID = "char_cast_toll";
@@ -1362,6 +1391,90 @@ function actionsCharacter() {
     resourceCounters: {
       second_wind: { id: "second_wind", name: "Second Wind", current: 1, max: 1, resetOn: "short" },
     },
+  });
+}
+
+// A level 3 Wizard with Fire Bolt known, Prone: a Cast of the cantrip rolls its spell attack with disadvantage and
+// the card names Prone.
+export const CONDITIONED_CASTER_ID = "char_conditioned_caster";
+function conditionedCasterCharacter() {
+  const classSource = catalogSource("classes", "Wizard");
+  const ownerKey = `Wizard__${classSource}`;
+  return makeChar({
+    id: CONDITIONED_CASTER_ID,
+    name: "Fenn",
+    createdAt: 30,
+    updatedAt: 30,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 8, dex: 14, con: 12, int: 16, wis: 12, cha: 10 },
+    classes: [{ className: "Wizard", source: classSource, level: 3 }],
+    currentHp: 15,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    conditions: ["Prone"],
+    knownSpells: [{ name: "Fire Bolt", source: catalogSource("spells", "Fire Bolt"), ownerKey }],
+  });
+}
+
+// The concentrating Wizard at Exhaustion 3: its Constitution save rolls with disadvantage and names the cause.
+// Two of them, one per scenario: a scenario's damage stays on its character for the scenarios that follow it.
+export const CONCENTRATING_EXHAUSTED_ID = "char_concentrating_exhausted";
+export const CONCENTRATING_EXHAUSTED_CARD_ID = "char_concentrating_exhausted_card";
+function concentratingExhaustedCharacter({ id, name, createdAt }) {
+  return { ...concentratingCastCharacter(), id, name, createdAt, updatedAt: createdAt, conditions: ["Exhaustion 3"] };
+}
+
+// A level 1 Fighter with a Longsword equipped and the given conditions, for the Condition Mode scenarios. Its
+// ability modifiers are Str +3, Dex +1, Con +2, Int +0, Wis +0, Cha -1; Str and Con saves are proficient (+5, +4);
+// its Longsword to-hit is +5.
+export const CONDITIONED_POISONED_ID = "char_conditioned_poisoned";
+export const CONDITIONED_INVISIBLE_ID = "char_conditioned_invisible";
+export const CONDITIONED_BOTH_ID = "char_conditioned_both";
+export const CONDITIONED_STUNNED_ID = "char_conditioned_stunned";
+export const EXHAUSTION_PICKER_ID = "char_exhaustion_picker";
+export const EXHAUSTION_LOWER_ID = "char_exhaustion_lower";
+export const EXHAUSTION_BADGE_ID = "char_exhaustion_badge";
+export const EXHAUSTION_REMOVE_ID = "char_exhaustion_remove";
+export const EXHAUSTION_HALVED_ID = "char_exhaustion_halved";
+export const GRAPPLED_SPEED_ID = "char_grappled_speed";
+export const EXHAUSTION_REST_ID = "char_exhaustion_rest";
+export const RESTRAINED_ID = "char_conditioned_restrained";
+export const GRAPPLED_SWIMMER_ID = "char_grappled_swimmer";
+// A Lizardfolk, integrated mode only (no SRD race swims): its swim speed is 30 ft, and Grappled sets it to 0.
+function grappledSwimmerCharacter() {
+  return {
+    ...conditionedFighterCharacter({ id: GRAPPLED_SWIMMER_ID, name: "Skwal", createdAt: 41, conditions: ["Grappled"] }),
+    race: { name: "Lizardfolk", source: catalogSource("races", "Lizardfolk") },
+  };
+}
+function conditionedFighterCharacter({ id, name, createdAt, conditions }) {
+  return makeChar({
+    id,
+    name,
+    createdAt,
+    updatedAt: createdAt,
+    startingOption: "equipment",
+    race: { name: "Human", source: catalogSource("races", "Human") },
+    background: { name: "Acolyte", source: catalogSource("backgrounds", "Acolyte") },
+    baseAbilityScores: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 8 },
+    classes: [{ className: "Fighter", source: catalogSource("classes", "Fighter"), level: 1 }],
+    currentHp: 12,
+    startingGrantsApplied: true,
+    backgroundGrantsApplied: true,
+    conditions,
+    items: [
+      {
+        id: "item_longsword",
+        name: "Longsword",
+        source: catalogSource("items", "Longsword"),
+        quantity: 1,
+        isEquipped: true,
+        damage: "1d8",
+        damageType: "slashing",
+      },
+    ],
   });
 }
 
@@ -1699,7 +1812,27 @@ export function buildSeed({ root, integrated }) {
       concentratingCastCharacter(),
       actionsCastCharacter(),
       actionsCharacter(),
-      ...(INTEGRATED ? [aberrantSorcererCharacter()] : []),
+      conditionedFighterCharacter({ id: CONDITIONED_POISONED_ID, name: "Pell", createdAt: 26, conditions: ["Poisoned"] }),
+      conditionedFighterCharacter({ id: CONDITIONED_INVISIBLE_ID, name: "Wren", createdAt: 27, conditions: ["Invisible"] }),
+      conditionedFighterCharacter({ id: CONDITIONED_BOTH_ID, name: "Sable Vane", createdAt: 28, conditions: ["Invisible", "Poisoned"] }),
+      conditionedFighterCharacter({ id: CONDITIONED_STUNNED_ID, name: "Quill", createdAt: 29, conditions: ["Stunned"] }),
+      conditionedCasterCharacter(),
+      stunnedCasterCharacter(),
+      concentratingExhaustedCharacter({ id: CONCENTRATING_EXHAUSTED_ID, name: "Ottie", createdAt: 31 }),
+      concentratingExhaustedCharacter({ id: CONCENTRATING_EXHAUSTED_CARD_ID, name: "Pim", createdAt: 32 }),
+      // The Exhaustion stepper: each scenario that changes the level has its own Character.
+      conditionedFighterCharacter({ id: EXHAUSTION_PICKER_ID, name: "Tam", createdAt: 33, conditions: [] }),
+      conditionedFighterCharacter({ id: EXHAUSTION_LOWER_ID, name: "Ilse", createdAt: 34, conditions: [] }),
+      conditionedFighterCharacter({ id: EXHAUSTION_BADGE_ID, name: "Oren", createdAt: 35, conditions: ["Exhaustion"] }),
+      conditionedFighterCharacter({ id: EXHAUSTION_REMOVE_ID, name: "Vesna", createdAt: 36, conditions: ["Exhaustion 2"] }),
+      // Its maximum of 12 reads 6 at Exhaustion 4; current HP sits at that 6.
+      { ...conditionedFighterCharacter({ id: EXHAUSTION_HALVED_ID, name: "Brann", createdAt: 37, conditions: ["Exhaustion 4"] }), currentHp: 6 },
+      // Grappled sets the walking speed to 0; the Movement Speeds detail names the cause.
+      conditionedFighterCharacter({ id: GRAPPLED_SPEED_ID, name: "Ferro", createdAt: 38, conditions: ["Grappled"] }),
+      // Exhaustion 4 halves the maximum to 15 on the sheet; the Long Rest preview reads it after the level falls to 3.
+      { ...conditionedFighterCharacter({ id: EXHAUSTION_REST_ID, name: "Hale", createdAt: 39, conditions: ["Exhaustion 4"] }), maxHpOverride: 31, currentHp: 15 },
+      conditionedFighterCharacter({ id: RESTRAINED_ID, name: "Mavi", createdAt: 40, conditions: ["Restrained"] }),
+      ...(INTEGRATED ? [grappledSwimmerCharacter(), aberrantSorcererCharacter()] : []),
       folderCharacter({ id: TRIP_DIRECT_ID, name: "Bo", folderId: FOLDER_TRIPS_ID, createdAt: 90 }),
       folderCharacter({ id: TRIP_DAY1_ID, name: "Aria", folderId: FOLDER_DAY1_ID, createdAt: 91 }),
     ],
@@ -1973,6 +2106,93 @@ export function buildScreens({ integrated }) {
         modal: "Concentration Save",
         expect: { texts: ["Concentration Save", "DC 10 Constitution save", "Concentration (Hold Person)", "Roll"], fitsWidth: true },
       },
+      // At Exhaustion 3 the prompt's Roll carries the down arrow and reads "Roll, disadvantage"; the card below names the cause.
+      {
+        shot: true,
+        name: "Concentration save exhaustion marker",
+        fresh: true,
+        route: `/character/${CONCENTRATING_EXHAUSTED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [
+          { tap: { label: "Change hit points" } },
+          { tap: { label: "Amount", exact: true }, type: "12" },
+          { tap: { text: "Damage", exact: true, index: 1 }, nativeTap: { text: "Damage", exact: true, index: 0 } },
+        ],
+        modal: "Concentration Save",
+        expect: { texts: ["Concentration Save", "DC 10 Constitution save", "Concentration (Hold Person)", "Roll"], labels: ["Roll, disadvantage"], fitsWidth: true },
+      },
+      {
+        name: "Concentration save exhaustion card",
+        route: `/character/${CONCENTRATING_EXHAUSTED_CARD_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [
+          { tap: { label: "Change hit points" } },
+          { tap: { label: "Amount", exact: true }, type: "12" },
+          { tap: { text: "Damage", exact: true, index: 1 }, nativeTap: { text: "Damage", exact: true, index: 0 } },
+          { tap: { label: "Roll, disadvantage", exact: true } },
+        ],
+        shot: true,
+        // The dice are random, so the card may or may not say "Concentration ends"; the source reads the same either way.
+        expect: { textsMatching: [/^Pim · Concentration Save · DC 10 · Exhaustion 3( · Concentration ends)?$/], fitsWidth: true },
+      },
+      // A Poisoned Character's ability checks, skills and initiative carry a down arrow and "disadvantage" in their labels;
+      // its saves carry none.
+      {
+        shot: true,
+        name: "Poisoned roll markers",
+        route: `/character/${CONDITIONED_POISONED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        expect: {
+          labels: [
+            "Roll Strength check, +3, disadvantage",
+            "Roll Dexterity check, +1, disadvantage",
+            "Roll Constitution check, +2, disadvantage",
+            "Roll Intelligence check, +0, disadvantage",
+            "Roll Wisdom check, +0, disadvantage",
+            "Roll Charisma check, -1, disadvantage",
+            "Roll Initiative, +1, disadvantage",
+            "Roll Athletics, +3, disadvantage",
+            "Roll Perception, +0, disadvantage",
+            "Roll Constitution save, +4",
+          ],
+          absentLabels: [
+            "Roll Strength save, +5, disadvantage",
+            "Roll Dexterity save, +1, disadvantage",
+            "Roll Constitution save, +4, disadvantage",
+            "Roll Intelligence save, +0, disadvantage",
+            "Roll Wisdom save, +0, disadvantage",
+            "Roll Charisma save, -1, disadvantage",
+          ],
+          fitsWidth: true,
+        },
+      },
+      // A Poisoned Character's Strength check tap rolls with the disadvantage its Condition Mode gives, and the card names Poisoned.
+      {
+        shot: true,
+        name: "Poisoned check tap shows the cause",
+        route: `/character/${CONDITIONED_POISONED_ID}`,
+        tabs: ["Stats"],
+        // The card's heading only shows after the tap; waiting for the page text would swipe over the card.
+        ready: "Pell · Strength check · Poisoned",
+        open: [{ tap: { label: "Roll Strength check, +3, disadvantage", exact: true } }],
+        expect: { textsMatching: [/Strength check · Poisoned/], fitsWidth: true },
+      },
+      // A Restrained Character's Dexterity save carries the down arrow and "disadvantage"; its Strength save carries none.
+      {
+        shot: true,
+        name: "Restrained save marker",
+        route: `/character/${RESTRAINED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        expect: {
+          labels: ["Roll Dexterity save, +1, disadvantage", "Roll Strength save, +5"],
+          absentLabels: ["Roll Strength save, +5, disadvantage", "Roll Strength save, +5, advantage"],
+          fitsWidth: true,
+        },
+      },
       // The Initiative box opens its breakdown (integrated mode only, where the Rogue's and the Wizard's Initiative Bonuses exist).
       ...(INTEGRATED
         ? [
@@ -2036,6 +2256,18 @@ export function buildScreens({ integrated }) {
             },
           ]
         : []),
+      // A Prone caster's Cast on Fire Bolt rolls the spell attack with disadvantage: the card's source names Prone.
+      {
+        shot: true,
+        name: "Spells cast Prone attack card",
+        route: `/character/${CONDITIONED_CASTER_ID}`,
+        tabs: ["Spells"],
+        ready: /add spells/i,
+        open: [{ tap: { label: "Cast Fire Bolt", exact: true } }],
+        expect: { texts: ["Fenn · Fire Bolt attack · Prone"], fitsWidth: true },
+      },
+      // A Stunned caster's Spells tab: the cantrip and the prepared spell both read Cast blocked with the condition's name.
+      { shot: true, name: "Stunned cast blocked spells", route: `/character/${STUNNED_CASTER_ID}`, tabs: ["Spells"], ready: /add spells/i, expect: { texts: ["Fire Bolt", "Stunned"], fitsWidth: true } },
       // Concentrating on Hold Person: Cast on it again offers one slot, so it casts at once and asks before replacing.
       {
         shot: true,
@@ -2218,12 +2450,156 @@ export function buildScreens({ integrated }) {
       { name: "Stats battle master superiority dice", route: BATTLE_MASTER_ROUTE, tabs: ["Stats"], ready: /hit points/i, scrollTo: "Superiority Dice: 4d8 + 2d6", expect: { texts: ["Superiority Dice: 4d8 + 2d6"], fitsWidth: true } },
       { name: "Features battle master superiority counters", route: BATTLE_MASTER_ROUTE, tabs: ["Features"], ready: /resource trackers/i, scrollTo: "Superiority Dice [d6]", expect: { texts: ["Superiority Dice [d8]", "Superiority Dice [d6]"], fitsWidth: true } },
       { name: "Actions battle master maneuver dice", route: BATTLE_MASTER_ROUTE, tabs: ["Actions"], ready: /battle master maneuvers/i, scrollTo: "BATTLE MASTER MANEUVERS", expect: { texts: ["Die: d8 / d6", "+d8 / d6"], fitsWidth: true } },
+      // Invisible gives the to-hit badges an up arrow; Invisible with Poisoned cancels to none.
+      { shot: true, name: "Invisible roll marker", route: `/character/${CONDITIONED_INVISIBLE_ID}`, tabs: ["Actions"], ready: "EQUIPPED WEAPON ATTACKS", scrollTo: "EQUIPPED WEAPON ATTACKS", expect: { labels: ["Roll Longsword attack, +5, advantage"], fitsWidth: true } },
+      { shot: true, name: "Invisible and Poisoned roll markers", route: `/character/${CONDITIONED_BOTH_ID}`, tabs: ["Actions"], ready: "EQUIPPED WEAPON ATTACKS", scrollTo: "EQUIPPED WEAPON ATTACKS", expect: { labels: ["Roll Longsword attack, +5"], absentLabels: ["Roll Longsword attack, +5, advantage", "Roll Longsword attack, +5, disadvantage"], fitsWidth: true } },
+      // Stunned makes the Strength and Dexterity saves fail: their badges read "Fails" and name the condition; the
+      // Constitution save rolls as usual.
+      {
+        shot: true,
+        name: "Stunned fails saves",
+        route: `/character/${CONDITIONED_STUNNED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        expect: {
+          labels: ["Strength save fails, Stunned", "Dexterity save fails, Stunned", "Roll Constitution save, +4"],
+          absentLabels: ["Roll Strength save, +5", "Roll Dexterity save, +1"],
+          texts: ["Fails"],
+          fitsWidth: true,
+        },
+      },
+      // A tap on the Dexterity save logs "Dexterity save · Stunned" as a failure on the result card, with no dice.
+      {
+        shot: true,
+        name: "Stunned fails tap shows the card",
+        route: `/character/${CONDITIONED_STUNNED_ID}`,
+        tabs: ["Stats"],
+        // The card's heading only shows after the tap; waiting for the page text would swipe over the card.
+        ready: "Quill · Dexterity save · Stunned",
+        open: [{ tap: { label: "Dexterity save fails, Stunned" } }],
+        expect: {
+          labels: ["Quill · Dexterity save · Stunned, Fails"],
+          texts: ["Fails"],
+          fitsWidth: true,
+        },
+      },
       // Cast on the Actions tab: a cantrip row shows its dice beside a Cast, and a spent slot level blocks the Cast with its reason.
       { shot: true, name: "Spell attack cast row", route: `/character/${ACTIONS_CAST_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["1d10 fire", "Cast"], fitsWidth: true } },
       { shot: true, name: "Spell attack cast sheet", route: `/character/${CAST_WIZARD_ID}`, tabs: ["Actions"], ready: /attack action/i, open: [{ tap: { label: "Cast Burning Hands", exact: true } }], modal: "Cast Burning Hands", expect: { texts: ["DC 13 DEX save", "1st level", "2nd level", "Cast"], fitsWidth: true } },
       { shot: true, name: "Spell attack cast blocked", route: `/character/${CAST_EMPTY_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["No 1st-level or higher slots"], fitsWidth: true } },
+      // A Stunned caster's Fire Bolt row: Cast reads blocked with the condition's name, and the attack's dice still show.
+      { shot: true, name: "Stunned cast blocked action row", route: `/character/${STUNNED_CASTER_ID}`, tabs: ["Actions"], ready: /attack action/i, scrollTo: "SPELL ATTACKS & COMBAT CANTRIPS", expect: { texts: ["1d10 fire", "Stunned"], fitsWidth: true } },
       { shot: true, name: "Rest modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Take Rest" } }], modal: "Rest & Recovery" },
       { name: "Conditions modal", route: RENDAR_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Conditions \\(" } }], modal: "Toggle Conditions" },
+      // Exhaustion stepper: + twice reads level 2 on the row. The row's level is read from its accessibility label, so a
+      // press that does nothing fails the check.
+      {
+        shot: true,
+        name: "Exhaustion stepper picker",
+        route: `/character/${EXHAUSTION_PICKER_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [
+          { tap: { pattern: "^Conditions \\(" } },
+          { tap: { label: "Raise exhaustion", exact: true } },
+          { tap: { label: "Raise exhaustion", exact: true } },
+        ],
+        modal: "Toggle Conditions",
+        // The Exhaustion row sits below the first rows of the list, so the shot scrolls to its description.
+        scrollTo: "Some special abilities",
+        expect: { labels: ["Exhaustion level 2", "Lower exhaustion", "Raise exhaustion"], fitsWidth: true },
+      },
+      {
+        shot: true,
+        name: "Exhaustion stepper lower",
+        route: `/character/${EXHAUSTION_LOWER_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        // Two presses down from level 2 reach 0, where the − is disabled and the Exhaustion entry is gone.
+        open: [
+          { tap: { pattern: "^Conditions \\(" } },
+          { tap: { label: "Raise exhaustion", exact: true } },
+          { tap: { label: "Raise exhaustion", exact: true } },
+          { tap: { label: "Lower exhaustion", exact: true } },
+          { tap: { label: "Lower exhaustion", exact: true } },
+        ],
+        modal: "Toggle Conditions",
+        expect: { labels: ["Exhaustion level 0", "Raise exhaustion", "Lower exhaustion"], absentLabels: ["Exhaustion level 2", "Exhaustion level 1"], fitsWidth: true },
+      },
+      // A saved plain "Exhaustion" reads as level 1 on the badge; the badge's × is labelled with that level.
+      {
+        shot: true,
+        name: "Exhaustion badge",
+        route: `/character/${EXHAUSTION_BADGE_ID}`,
+        tabs: ["Stats"],
+        ready: "Active Conditions:",
+        expect: { texts: ["Exhaustion 1"], labels: ["Remove Exhaustion 1"], fitsWidth: true },
+      },
+      {
+        shot: true,
+        name: "Exhaustion badge removed",
+        route: `/character/${EXHAUSTION_REMOVE_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [{ tap: { label: "Remove Exhaustion 2", exact: true } }],
+        expect: { absent: ["Active Conditions:"], fitsWidth: true },
+      },
+      // Exhaustion 4 halves the maximum on the HP card: "/ 6" for a maximum of 12.
+      {
+        shot: true,
+        name: "Exhaustion halves max HP",
+        route: `/character/${EXHAUSTION_HALVED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        expect: { texts: ["/ 6", "Exhaustion 4"], absent: ["/ 12"], fitsWidth: true },
+      },
+      // A Long Rest at Exhaustion 4 lowers the level to 3 before it heals, so the maximum it restores is the full 31.
+      {
+        shot: true,
+        name: "Exhaustion long rest preview",
+        route: `/character/${EXHAUSTION_REST_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [
+          { tap: { pattern: "^Take Rest" } },
+          { tap: { text: "Long Rest (8 Hours)", exact: true } },
+        ],
+        modal: "Rest & Recovery",
+        expect: { textsMatching: [/HP to Maximum \(31 HP\)/], absentMatching: [/\(15 HP\)/], fitsWidth: true },
+      },
+      {
+        shot: true,
+        name: "Grappled speed detail",
+        route: `/character/${GRAPPLED_SPEED_ID}`,
+        tabs: ["Stats"],
+        ready: /hit points/i,
+        open: [{ tap: { text: "SPEED", exact: true } }],
+        modal: "Movement Speeds",
+        expect: { textsMatching: [/Walking Speed: 0 ft/, /• Grappled/], absentMatching: [/Walking Speed: 30 ft/], fitsWidth: true },
+      },
+      // A Grappled swimmer keeps its swim speed on the sheet at 0 ft: the badge and the detail's section both show it.
+      ...(INTEGRATED
+        ? [
+            {
+              shot: true,
+              name: "Grappled swim badge",
+              route: `/character/${GRAPPLED_SWIMMER_ID}`,
+              tabs: ["Stats"],
+              ready: /hit points/i,
+              expect: { texts: ["🏊 0 ft"], fitsWidth: true },
+            },
+            {
+              shot: true,
+              name: "Grappled swim speed detail",
+              route: `/character/${GRAPPLED_SWIMMER_ID}`,
+              tabs: ["Stats"],
+              ready: /hit points/i,
+              open: [{ tap: { text: "SPEED", exact: true } }],
+              modal: "Movement Speeds",
+              expect: { textsMatching: [/Swimming Speed: 0 ft/, /• Grappled/], fitsWidth: true },
+            },
+          ]
+        : []),
       { shot: true, name: "Home", route: "/", ready: /5e Character Builder/ },
       // "New character" creates a draft on the Class step and opens the Creation Flow at /build/<id> directly.
       { name: "New character draft", route: "/", open: [{ tap: { name: "home-header-add" } }], ready: "Choose Your Class:", expect: { texts: ["Choose Your Class:"], placeholders: ["Search classes…"], fitsWidth: true } },

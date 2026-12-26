@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeChar } from "./testUtils.ts";
-import { applyShortRest, applyLongRest } from "../src/rules/rest.ts";
+import { applyShortRest, applyLongRest, conditionsAfterLongRest } from "../src/rules/rest.ts";
+import { maxHp } from "../src/rules/hp.ts";
 import type { CharacterClass, ResourceCounter } from "../src/types/character.ts";
 
 const cl = (className: string, level: number, source = "PHB"): CharacterClass => ({
@@ -242,6 +243,40 @@ test("applyLongRest decrements Exhaustion conditions and preserves other conditi
   });
   const r5 = applyLongRest(c5);
   assert.deepEqual(r5.conditions, ["Stunned", "Prone"]);
+});
+
+test("applyLongRest at Exhaustion 4 lowers it to 3 and heals to the full maximum, not the halved one", () => {
+  const char = makeChar({
+    classes: [cl("Fighter", 3)],
+    baseAbilityScores: { str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10 },
+    rolledHitPoints: { "Fighter__2": 9 },
+    conditions: ["Exhaustion 4"],
+    currentHp: 15,
+    tempHp: 5,
+  });
+  const r = applyLongRest(char);
+  assert.deepEqual(r.conditions, ["Exhaustion 3"]);
+  assert.equal(r.currentHp, 31);
+  assert.equal(r.tempHp, 0);
+});
+
+test("conditionsAfterLongRest lowers Exhaustion 4 to 3 and keeps the other conditions in order", () => {
+  assert.deepEqual(conditionsAfterLongRest(["Poisoned", "Exhaustion 4", "Blinded"]), ["Poisoned", "Exhaustion 3", "Blinded"]);
+});
+
+test("conditionsAfterLongRest removes a plain Exhaustion and keeps the other conditions", () => {
+  assert.deepEqual(conditionsAfterLongRest(["Exhaustion", "Frightened"]), ["Frightened"]);
+});
+
+test("the maximum read after a Long Rest at Exhaustion 4 is the full one, not the halved one", () => {
+  const char = makeChar({
+    classes: [cl("Fighter", 3)],
+    baseAbilityScores: { str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10 },
+    rolledHitPoints: { "Fighter__2": 9 },
+    conditions: ["Exhaustion 4"],
+  });
+  assert.equal(maxHp(char), 15);
+  assert.equal(maxHp({ ...char, conditions: conditionsAfterLongRest(char.conditions ?? []) }), 31);
 });
 
 test("applyLongRest resets activeWildShape to null", () => {

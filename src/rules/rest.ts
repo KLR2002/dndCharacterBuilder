@@ -1,5 +1,6 @@
 import type { Character, ResourceCounter } from "../types/character.ts";
 import { maxHp } from "./hp.ts";
+import { exhaustionLevel, setExhaustionLevel } from "./conditionEffects.ts";
 import { clearChangeableChoices } from "./ruleChoices.ts";
 import { endConcentration } from "./concentration.ts";
 import { isValidHitDie, recoverHitDiceLongRest } from "./hitDice.ts";
@@ -85,6 +86,11 @@ export function applyShortRest(
   };
 }
 
+/** The conditions a Long Rest leaves: the Exhaustion Level lowered by one, the other conditions kept in order. */
+export function conditionsAfterLongRest(conditions: readonly string[]): string[] {
+  return setExhaustionLevel(conditions, exhaustionLevel(conditions) - 1);
+}
+
 /**
  * Applies the benefits of a Long Rest (8 hours in 5e rules):
  * - Heals `currentHp` to full `maxHp(character)`.
@@ -100,7 +106,9 @@ export function applyLongRest(
   character: Character,
   diceToRecover?: Record<string, number>
 ): Character {
-  const max = maxHp(character);
+  const nextConditions = conditionsAfterLongRest(character.conditions ?? []);
+  // The maximum is read after the level falls, so Exhaustion 4 heals to the full maximum.
+  const max = maxHp({ ...character, conditions: nextConditions });
   const nextUsedHitDice = recoverHitDiceLongRest(character, diceToRecover).usedHitDice;
 
   // Reset resource counters (both short and long)
@@ -110,21 +118,6 @@ export function applyLongRest(
       nextResourceCounters[key] = { ...counter, current: counter.max };
     } else {
       nextResourceCounters[key] = { ...counter };
-    }
-  }
-
-  // Decrement exhaustion condition
-  const nextConditions: string[] = [];
-  for (const condition of character.conditions ?? []) {
-    const match = condition.match(/^exhaustion(?:\s+(\d+))?$/i);
-    if (!match) {
-      nextConditions.push(condition);
-    } else {
-      const level = match[1] ? parseInt(match[1], 10) : 1;
-      const newLevel = level - 1;
-      if (newLevel > 0) {
-        nextConditions.push(`Exhaustion ${newLevel}`);
-      }
     }
   }
 

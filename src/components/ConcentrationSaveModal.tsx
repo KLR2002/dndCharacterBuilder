@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "../context/ThemeContext";
 import type { D20Mode } from "../rules/dice";
+import { modeMarker } from "./dice/modeMarker";
 import { RollModeSheet } from "./dice/RollModeSheet";
 import { Button } from "./ui/Button";
 import { Modal } from "./ui/Modal";
@@ -10,11 +11,14 @@ export interface ConcentrationSaveRequest {
   /** The concentrated spell, as concentrationLabel names it, e.g. "Concentration (Bless)". */
   label: string;
   dc: number;
+  /** The Condition Mode of the Constitution save: what a plain press of Roll rolls with. */
+  mode: D20Mode;
 }
 
 interface ConcentrationSaveModalProps {
   request: ConcentrationSaveRequest;
-  onRoll: (mode: D20Mode) => void;
+  /** Called with the sheet's mode, or with no mode for a plain press of Roll (the Condition Mode). */
+  onRoll: (mode?: D20Mode) => void;
   onClose: () => void;
 }
 
@@ -31,7 +35,9 @@ export const ConcentrationSaveModal: React.FC<ConcentrationSaveModalProps> = ({ 
           <Button
             title="Roll"
             size="lg"
-            onPress={() => onRoll("none")}
+            icon={modeMarker(request.mode)}
+            accessibilityLabel={request.mode === "none" ? "Roll" : `Roll, ${request.mode}`}
+            onPress={() => onRoll()}
             onLongPress={() => setModeOpen(true)}
             delayLongPress={350}
             style={styles.wide}

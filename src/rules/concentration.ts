@@ -1,11 +1,9 @@
 import type { Character } from "../types/character.ts";
+import { exhaustionLevel, isExhaustionName, isIncapacitatingCondition } from "./conditionEffects.ts";
 
 export type ConcentrationRecord = NonNullable<Character["concentration"]>;
 
 const CONCENTRATION = "Concentration";
-
-/** Adding any of these conditions ends a held concentration (SRD). */
-const ENDING_CONDITIONS = ["Incapacitated", "Paralyzed", "Petrified", "Stunned", "Unconscious"];
 
 export function startConcentration(spell?: ConcentrationRecord): ConcentrationRecord {
   return spell ? { ...spell } : {};
@@ -43,10 +41,6 @@ export function isConcentrationName(name: string): boolean {
   return name.toLowerCase() === CONCENTRATION.toLowerCase();
 }
 
-function isEndingCondition(name: string): boolean {
-  return ENDING_CONDITIONS.some(ending => ending.toLowerCase() === name.toLowerCase());
-}
-
 /** The patch a picker row or an active-condition removal applies: Concentration starts or ends the field, any other name toggles `conditions`. Adding an incapacitating condition ends a held concentration; removing one does nothing. */
 export function conditionToggle(character: Character, name: string): Partial<Character> {
   if (isConcentrationName(name)) {
@@ -56,7 +50,7 @@ export function conditionToggle(character: Character, name: string): Partial<Cha
   if (current.includes(name)) return { conditions: current.filter(c => c !== name) };
   return {
     conditions: [...current, name],
-    ...(isEndingCondition(name) ? { concentration: endConcentration() } : {}),
+    ...(isIncapacitatingCondition(name) ? { concentration: endConcentration() } : {}),
   };
 }
 
@@ -76,10 +70,12 @@ export function concentrationAfterHp(
   return { concentration: endConcentration() };
 }
 
-/** The conditions a sheet lists: a held concentration counts once, and a stray Concentration entry in `conditions` is not counted. */
+/** The conditions a sheet lists: a held concentration counts once, a stray Concentration entry in `conditions` is not counted, and Exhaustion counts once at any level. */
 export function activeConditionCount(character: Pick<Character, "conditions" | "concentration">): number {
   const conditions = (character.conditions || []).filter(name => !isConcentrationName(name));
-  return conditions.length + (isConcentrating(character) ? 1 : 0);
+  const exhaustion = exhaustionLevel(conditions) > 0 ? 1 : 0;
+  const others = conditions.filter(name => !isExhaustionName(name)).length;
+  return others + exhaustion + (isConcentrating(character) ? 1 : 0);
 }
 
 /** Moves a legacy Concentration condition into the field. A held concentration keeps its spell. */

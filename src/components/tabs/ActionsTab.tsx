@@ -20,6 +20,7 @@ import {
 } from "../../rules/tacticalActions";
 import { findStandardWeapon } from "../../rules/attacks";
 import { damagePoolOf } from "../../rules/actionRolls";
+import { conditionMode } from "../../rules/conditionEffects";
 import { superiorityDieLabel } from "../../rules/combatDice";
 import { spellCastables } from "../../rules/spellPage";
 import { Badge } from "../ui/Badge";
@@ -123,6 +124,7 @@ export const ActionsTab: React.FC = () => {
                   testID="roll-badge-unarmed-tohit"
                   label={`${formatModifier(profBonus + modifiers.str)} to hit`}
                   modifier={profBonus + modifiers.str}
+                  conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "attack" })}
                   source="Unarmed Strike attack"
                   characterName={currentCharacter.name}
                   variant="accent"
@@ -178,6 +180,7 @@ export const ActionsTab: React.FC = () => {
                       testID={`roll-badge-attack-${idx}-tohit`}
                       label={`${formatModifier(attack.attackBonus)} to hit`}
                       modifier={attack.attackBonus}
+                      conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "attack" })}
                       pool={damagePoolOf(attack.damage) ?? undefined}
                       source={`${attack.name} attack`}
                       poolSource={`${attack.name} damage`}
@@ -278,6 +281,7 @@ export const ActionsTab: React.FC = () => {
                 testID="roll-badge-offhand-tohit"
                 label={`${formatModifier(dualWield.offHand.attackBonus)} to hit`}
                 modifier={dualWield.offHand.attackBonus}
+                conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "attack" })}
                 pool={damagePoolOf(dualWield.offHand.damage) ?? undefined}
                 source={`${dualWield.offHand.name} attack`}
                 poolSource={`${dualWield.offHand.name} damage`}
@@ -401,6 +405,7 @@ export const ActionsTab: React.FC = () => {
                       testID={`roll-badge-spell-${idx}-tohit`}
                       label={`${formatModifier(sp.attackBonus)} to hit`}
                       modifier={sp.attackBonus}
+                      conditionMode={conditionMode(currentCharacter.conditions || [], { kind: "attack" })}
                       pool={damagePoolOf(sp.damage) ?? undefined}
                       source={`${sp.name} attack`}
                       poolSource={`${sp.name} damage`}
