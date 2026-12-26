@@ -14,13 +14,15 @@ Two checks:
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The version test passes on the current tree (2.6.2 / 20602, changelogs 206021–206024 present).
-- [ ] Each failure case is covered on invented inputs (a version mismatch between the files, a wrong versionCode, a missing changelog, a changelog over 500 characters), and each failure message names the file. Red first: the tests fail before the check exists.
-- [ ] The tag script exits non-zero for `v2.6.1` against version 2.6.2 and zero for `v2.6.2`; a test covers both.
-- [ ] `ci.yml` triggers on `v*` tags and the new job runs only for tags; the existing jobs keep their branch and PR triggers.
-- [ ] "Releasing a new version" in `docs/fdroid/README.md` says the check and the tag job exist, in one sentence.
+**Landed:** chore/retro-features-1-3 (merge of t3/retro-01-release-version-check @ 15de5655). `checks/releaseVersion.test.ts` (12 tests), `scripts/lib/releaseVersion.mjs`, `scripts/check-release-tag.mjs`, `release-tag` CI job. The CI job has not run on GitHub yet.
+
+- [x] The version test passes on the current tree (2.6.2 / 20602, changelogs 206021–206024 present).
+- [x] Each failure case is covered on invented inputs (a version mismatch between the files, a wrong versionCode, a missing changelog, a changelog over 500 characters), and each failure message names the file. Red first: the tests fail before the check exists.
+- [x] The tag script exits non-zero for `v2.6.1` against version 2.6.2 and zero for `v2.6.2`; a test covers both.
+- [x] `ci.yml` triggers on `v*` tags and the new job runs only for tags; the existing jobs keep their branch and PR triggers.
+- [x] "Releasing a new version" in `docs/fdroid/README.md` says the check and the tag job exist, in one sentence.
 
 ## Constraints
 
