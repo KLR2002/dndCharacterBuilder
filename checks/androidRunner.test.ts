@@ -110,6 +110,41 @@ const FAKE_SEED = JSON.stringify({
   integrated: null,
 });
 
+// The scenario list the runner tests select from, passed in through the runner's buildScreens dependency. Each
+// entry copies a real scenario's name, route and step fields (the ones the runner reads), so the scripted dumps
+// satisfy it as they satisfy the real one. A scenario added to the shared list cannot change which of these
+// tests' ONLY terms match, or how many scenarios run. The order is the shared list's order.
+type FixtureScenario = {
+  name: string;
+  route: string;
+  ready?: string | RegExp;
+  fresh?: boolean;
+  webOnly?: boolean;
+  tabs?: string[];
+  open?: { tap: { text?: string; exact?: boolean; label?: string; pattern?: string } }[];
+  modal?: string;
+  scrollTo?: string;
+};
+const FIXTURE_CHARACTER_ROUTE = "/character/char_rendar";
+const FIXTURE_BATTLE_MASTER_ROUTE = "/character/char_battle_master";
+const FIXTURE_SCENARIOS: FixtureScenario[] = [
+  { name: "Builder Abilities", route: "/build/char_rendar?step=abilities", ready: /points remaining/i },
+  { name: "Builder Race language choice", route: "/build/char_half_elf?step=race", ready: /Granted Languages:/, scrollTo: "Granted Languages:" },
+  { name: "Builder Class feats", route: "/build/char_half_elf?step=asiFeats", ready: /Selected Ability Improvements/i, scrollTo: "Selected Ability Improvements" },
+  { name: "Builder Class fighting styles card collapsed", route: "/build/char_fighter?step=classChoices", fresh: true, ready: "Fighting Styles", open: [{ tap: { text: "Fighting Styles", exact: true } }], scrollTo: "Fighting Styles" },
+  { name: "Abilities rolled", route: "/build/char_rendar?step=abilities", open: [{ tap: { text: "Rolled", exact: true } }, { tap: { text: "Roll", exact: true } }], ready: /reroll/i, scrollTo: "Reroll" },
+  { name: "Stats", route: FIXTURE_CHARACTER_ROUTE, tabs: ["Stats"], ready: /hit points/i },
+  { name: "Stats add language modal", route: FIXTURE_CHARACTER_ROUTE, tabs: ["Stats"], open: [{ tap: { label: "Add language" } }], modal: "Add Language" },
+  { name: "Stats battle master superiority dice", route: FIXTURE_BATTLE_MASTER_ROUTE, tabs: ["Stats"], ready: /hit points/i, scrollTo: "Superiority Dice: 4d8 + 2d6" },
+  { name: "Actions", route: FIXTURE_CHARACTER_ROUTE, tabs: ["Actions"], ready: /attack action/i },
+  { name: "Actions battle master maneuver dice", route: FIXTURE_BATTLE_MASTER_ROUTE, tabs: ["Actions"], ready: /battle master maneuvers/i, scrollTo: "BATTLE MASTER MANEUVERS" },
+  { name: "Review notices none", route: FIXTURE_CHARACTER_ROUTE, tabs: ["Stats"], ready: /hit points/i },
+  { name: "Rest modal", route: FIXTURE_CHARACTER_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Take Rest" } }], modal: "Rest & Recovery" },
+  { name: "Home", route: "/", ready: /5e Character Builder/ },
+  { name: "Settings", route: "/options", ready: /settings & compendium/i, scrollTo: "Skip beasts" },
+  { name: "New character draft", route: "/", webOnly: true, ready: "Choose Your Class:" },
+];
+
 // A fake device world. `devices` is the `adb devices` output before the runner possibly boots an
 // emulator, `bootDevices` after startEmulator ran. Everything else is scripted per command.
 function makeWorld(options: {
@@ -180,6 +215,8 @@ function makeWorld(options: {
   gradleText?: string;
   // The fake os.tmpdir() of the world, so tests can isolate their run folders.
   tmpRoot?: string;
+  // The shared scenario list instead of FIXTURE_SCENARIOS, for the tests about that list (--list, --integrated).
+  realScenarios?: boolean;
 }) {
   const calls: Call[] = [];
   const starts: { bin: string; args: string[]; logPath: string; env?: Record<string, string> }[] = [];
@@ -356,6 +393,7 @@ function makeWorld(options: {
         writes.push({ path: p, content });
       },
       readFile: (p: string) => (p.endsWith(join("app", "build.gradle")) ? Buffer.from(options.gradleText ?? E2E_BUNDLE_INPUTS_MARKER) : readFileSync(p)),
+      buildScreens: options.realScenarios ? buildScreens : () => FIXTURE_SCENARIOS,
       makeSeed: () => {
         seedCalls += 1;
         return FAKE_SEED;
@@ -538,7 +576,7 @@ test("an unmatched ONLY term exits 2, lists the scenario names and never calls a
 });
 
 test("--list prints the scenario names as JSON and touches nothing", async () => {
-  const world = makeWorld({ argv: ["--list"] });
+  const world = makeWorld({ argv: ["--list"], realScenarios: true });
   const code = await world.runRun();
   assert.equal(code, 0);
   assert.deepEqual(JSON.parse(world.logs[0]), buildScreens({ integrated: false }).map((s: { name: string }) => s.name));
@@ -546,7 +584,7 @@ test("--list prints the scenario names as JSON and touches nothing", async () =>
 });
 
 test("--integrated switches the scenario list the ONLY terms match against", async () => {
-  const srd = makeWorld({ ...emulatorWorld, env: { ONLY: "tiefling" }, argv: ["--no-build"] });
+  const srd = makeWorld({ ...emulatorWorld, env: { ONLY: "tiefling" }, argv: ["--no-build"], realScenarios: true });
   assert.equal(await srd.runRun(), 2);
   // The integrated list holds the two Tiefling scenarios; their dumps carry the tabs, the choice row and
   // the CHA pick, so both play through.
@@ -558,6 +596,7 @@ test("--integrated switches the scenario list the ONLY terms match against", asy
     ...emulatorWorld,
     env: { ONLY: "tiefling", WIDTHS: "360" },
     argv: ["--no-build", "--integrated"],
+    realScenarios: true,
     dumpXml: (poll) => (poll <= 4 ? tiefling0 : tiefling1),
   });
   assert.equal(await integrated.runRun(), 0);
@@ -1032,10 +1071,10 @@ test("a tab whose target never shows fails the scenario, saves the -FAILED.png s
   assert.ok(world.errors.join("\n").includes("[360dp] Stats"));
   assert.equal(world.callsTo("input tap").length, 0);
   // The failed step target is a failure after launch: every selected scenario (ONLY "Stats" matches
-  // seven) saves its stuck screen as -FAILED.png, and no normal screenshot is taken.
+  // three in the fixture) saves its stuck screen as -FAILED.png, and no normal screenshot is taken.
   const failed = join(shots, "Stats-360-FAILED.png");
-  assert.equal(world.callsTo("screencap").length, 7);
-  assert.equal(world.callsTo("pull").length, 7);
+  assert.equal(world.callsTo("screencap").length, 3);
+  assert.equal(world.callsTo("pull").length, 3);
   assert.ok(world.callsTo("screencap").every((c) => (c.args.at(-1) as string).includes("-FAILED.png")));
   assert.ok(existsSync(failed));
   assert.deepEqual([...readFileSync(failed).subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -1531,6 +1570,7 @@ test("LAYOUT_INTEGRATED=1 selects the integrated scenario list like --integrated
     ...emulatorWorld,
     env: { ONLY: "tiefling", WIDTHS: "360", LAYOUT_INTEGRATED: "1" },
     argv: ["--no-build"],
+    realScenarios: true,
     dumpXml: (poll) => (poll <= 4 ? tiefling0 : tiefling1),
   });
   assert.equal(await world.runRun(), 0);

@@ -7,7 +7,7 @@
 // on PATH. The waits between polls go through the injectable async `sleep`, so the event loop turns
 // between device calls and a signal handler runs there.
 import { join } from "node:path";
-import { SEED_VARIANTS, buildScreens, buildSeed } from "./scenarios.mjs";
+import { SEED_VARIANTS, buildScreens as defaultBuildScreens, buildSeed } from "./scenarios.mjs";
 import { playScreen } from "./native-steps.mjs";
 import { parseDumpOutput } from "./uiautomator.mjs";
 import { E2E_BUNDLE_INPUTS_MARKER } from "../../plugins/lib/e2e-build-transforms.mjs";
@@ -507,6 +507,8 @@ export async function runAndroid(options) {
     fileExists,
     writeFile,
     readFile,
+    // The scenario list of a run, as `{ integrated }` -> screens; tests inject a fixed list, a run uses the shared one.
+    buildScreens = defaultBuildScreens,
     makeSeed = ({ root: r, integrated: i, variant }) => {
       const seed = buildSeed({ root: r, integrated: i });
       return JSON.stringify(variant === null ? seed : SEED_VARIANTS[variant](seed));
