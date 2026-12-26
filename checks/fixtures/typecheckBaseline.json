@@ -245,13 +245,13 @@
     {
       "file": "checks/ritualBook.test.ts",
       "code": "TS2740",
-      "message": "Type '{ name: string; level: number; school: string; classes: string[]; source: string; }' is missing the following properties from type 'SpellData': castingTime, range, components, componentsString, and 8 more.",
+      "message": "Type '{ name: string; level: number; school: string; classes: string[]; source: string; }' is missing the following properties from type 'SpellData': castingTime, range, components, componentsString, and N more.",
       "count": 3
     },
     {
       "file": "checks/ritualBook.test.ts",
       "code": "TS2740",
-      "message": "Type '{ name: string; level: number; school: string; classes: string[]; source: string; ritual: true; }' is missing the following properties from type 'SpellData': castingTime, range, components, componentsString, and 7 more.",
+      "message": "Type '{ name: string; level: number; school: string; classes: string[]; source: string; ritual: true; }' is missing the following properties from type 'SpellData': castingTime, range, components, componentsString, and N more.",
       "count": 4
     },
     {

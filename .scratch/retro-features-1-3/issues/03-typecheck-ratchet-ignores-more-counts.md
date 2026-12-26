@@ -6,12 +6,14 @@ Extend `normalizeMessage` so every `... <digits> more ...` becomes one fixed pla
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Red first: a test in `checks/typecheckRatchet.test.ts` shows that two invented errors differing only in the `... N more ...` number compare as the same baselined error. It fails before the change.
-- [ ] Another test shows a message with a different text around the placeholder is still a new error.
-- [ ] The baseline is re-recorded through the recorder; the report lists every changed entry and why it changed.
-- [ ] `npm run typecheck:checks` and `npm run check:all` pass.
+**Landed:** chore/retro-features-1-3 @ 9fe98130, plus e2b80b70 (the same placeholder for a missing-properties "and N more."). 6 baseline entries changed to the "... N more ..." placeholder and 2 to "and N more.", none merged (58 entries, 298 errors).
+
+- [x] Red first: a test in `checks/typecheckRatchet.test.ts` shows that two invented errors differing only in the `... N more ...` number compare as the same baselined error. It fails before the change.
+- [x] Another test shows a message with a different text around the placeholder is still a new error.
+- [x] The baseline is re-recorded through the recorder; the report lists every changed entry and why it changed.
+- [x] `npm run typecheck:checks` and `npm run check:all` pass.
 
 ## Constraints
 
