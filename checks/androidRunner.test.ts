@@ -82,6 +82,13 @@ const HOME = "/home/test";
 const SDK = join(HOME, "Android", "Sdk");
 const ADB = join(SDK, "platform-tools", "adb");
 const APK = apkPath(ROOT);
+// The versionCode of the fake app.json and of the fake generated build.gradle when a test does not set one.
+const APP_VERSION_CODE = 20602;
+
+// A generated android/app/build.gradle with the E2E bundle-input marker and the given versionCode in defaultConfig.
+function buildGradleText(versionCode: number) {
+  return `${E2E_BUNDLE_INPUTS_MARKER}\nandroid {\n    defaultConfig {\n        versionCode ${versionCode}\n    }\n}\n`;
+}
 
 type Call = { command: string; args: string[]; options?: Record<string, unknown> };
 
@@ -211,8 +218,11 @@ function makeWorld(options: {
   startClock?: number;
   // Folders under <tmpRoot>/layout-android that already exist (for the taken-name suffix).
   existingLayoutDirs?: string[];
-  /** The text of android/app/build.gradle the fake returns; the default carries the E2E bundle-input marker. */
+  /** The text of android/app/build.gradle the fake returns; the default carries the E2E bundle-input marker and the app's versionCode. */
   gradleText?: string;
+  // The versionCode the fake build.gradle is generated from, and the one the fake app.json declares.
+  gradleVersionCode?: number;
+  appVersionCode?: number;
   // The fake os.tmpdir() of the world, so tests can isolate their run folders.
   tmpRoot?: string;
   // The shared scenario list instead of FIXTURE_SCENARIOS, for the tests about that list (--list, --integrated).
@@ -392,7 +402,11 @@ function makeWorld(options: {
       writeFile: (p: string, content: string) => {
         writes.push({ path: p, content });
       },
-      readFile: (p: string) => (p.endsWith(join("app", "build.gradle")) ? Buffer.from(options.gradleText ?? E2E_BUNDLE_INPUTS_MARKER) : readFileSync(p)),
+      readFile: (p: string) => {
+        if (p.endsWith(join("app", "build.gradle"))) return Buffer.from(options.gradleText ?? buildGradleText(options.gradleVersionCode ?? APP_VERSION_CODE));
+        if (p === join(ROOT, "app.json")) return Buffer.from(JSON.stringify({ expo: { android: { versionCode: options.appVersionCode ?? APP_VERSION_CODE } } }));
+        return readFileSync(p);
+      },
       buildScreens: options.realScenarios ? buildScreens : () => FIXTURE_SCENARIOS,
       makeSeed: () => {
         seedCalls += 1;
@@ -768,6 +782,25 @@ test("a generated android/ project without the bundle-input wiring stops with th
   assert.equal(world.callsTo("gradlew").length, 0);
   assert.equal(world.calls.length, 0);
   assert.equal(world.starts.length, 0);
+});
+
+test("a generated project at another versionCode than app.json stops with both values and the prebuild hint, before any device work", async () => {
+  const world = makeWorld({ ...emulatorWorld, argv: [], gradleVersionCode: 20501, appVersionCode: 20602 });
+  const code = await world.runRun();
+  assert.equal(code, 2);
+  const errors = world.errors.join("\n");
+  assert.ok(errors.includes("20501"), "names the generated versionCode");
+  assert.ok(errors.includes("20602"), "names the app.json versionCode");
+  assert.ok(errors.includes("npx expo prebuild --platform android --no-install"));
+  assert.equal(world.callsTo("gradlew").length, 0);
+  assert.equal(world.calls.length, 0, "a refusal costs no device call, let alone a boot");
+  assert.equal(world.starts.length, 0);
+});
+
+test("--no-build installs the APK already built without comparing versionCodes", async () => {
+  const world = makeWorld({ ...emulatorWorld, argv: ["--no-build"], gradleVersionCode: 20501, appVersionCode: 20602, env: { WIDTHS: "360" } });
+  assert.equal(await world.runRun(), 0);
+  assert.equal(world.callsTo(`install -r ${APK}`).length, 1);
 });
 
 test("a missing APK with --no-build stops the run before installing and before any device work", async () => {

@@ -584,9 +584,21 @@ export async function runAndroid(options) {
     // A project generated before the config plugin wired the E2E flag into Gradle's bundle task would
     // reuse the bundle of an earlier build with the other flag value, so refuse to build on it.
     const gradleFile = join(android, "app", "build.gradle");
-    if (!fileExists(gradleFile) || !readFile(gradleFile).toString("utf8").includes(E2E_BUNDLE_INPUTS_MARKER)) {
+    const gradleText = fileExists(gradleFile) ? readFile(gradleFile).toString("utf8") : "";
+    if (!gradleText.includes(E2E_BUNDLE_INPUTS_MARKER)) {
       errorLog(
         `${gradleFile} does not carry the E2E build wiring (no line "${E2E_BUNDLE_INPUTS_MARKER}"), so a build could keep a stale JavaScript bundle. ` +
+          "Regenerate the project with: npx expo prebuild --platform android --no-install",
+      );
+      return 2;
+    }
+    // A project generated from another app.json versionCode installs as a different build (a downgrade
+    // fails on the device, after the boot), so refuse before any Gradle or adb call.
+    const generatedVersionCode = /\bversionCode\s+(\d+)/.exec(gradleText)?.[1];
+    const appVersionCode = JSON.parse(readFile(join(root, "app.json")).toString("utf8")).expo?.android?.versionCode;
+    if (generatedVersionCode !== String(appVersionCode)) {
+      errorLog(
+        `${gradleFile} is generated from versionCode ${generatedVersionCode ?? "(none)"}, but app.json says ${appVersionCode}. ` +
           "Regenerate the project with: npx expo prebuild --platform android --no-install",
       );
       return 2;
