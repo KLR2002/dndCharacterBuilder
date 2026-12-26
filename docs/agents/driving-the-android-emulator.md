@@ -8,7 +8,7 @@ The runner's flags, environment variables and exit codes are documented in the h
 
 - The Android SDK at `~/Android/Sdk` (`ANDROID_HOME` overrides it); `adb` and `emulator` are not on `PATH`, the runner finds them itself.
 - The AVD `Small_Phone`.
-- A generated `android/` project (gitignored): `npx expo prebuild --platform android --no-install`, run once. The tracked config plugin `plugins/e2e-build.mjs` wires the E2E build into it. The first build takes about 6 minutes, later ones are incremental; `--no-build` installs the APK already built.
+- A generated `android/` project (gitignored): `npx expo prebuild --platform android --no-install`, run once. The tracked config plugin `plugins/e2e-build.mjs` wires the E2E build into it. The first build takes about 6 minutes, later ones are incremental; `--no-build` installs the APK already built. A build refuses to start when the project's `versionCode` (in `android/app/build.gradle`) differs from `expo.android.versionCode` in `app.json`, so rerun the prebuild command after a version bump.
 
 ## What the runner does
 
