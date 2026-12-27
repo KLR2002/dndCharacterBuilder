@@ -7,7 +7,7 @@
 // on PATH. The waits between polls go through the injectable async `sleep`, so the event loop turns
 // between device calls and a signal handler runs there.
 import { join } from "node:path";
-import { SEED_VARIANTS, buildScreens, buildSeed } from "./scenarios.mjs";
+import { SEED_VARIANTS, buildScreens as defaultBuildScreens, buildSeed } from "./scenarios.mjs";
 import { playScreen } from "./native-steps.mjs";
 import { parseDumpOutput } from "./uiautomator.mjs";
 import { E2E_BUNDLE_INPUTS_MARKER } from "../../plugins/lib/e2e-build-transforms.mjs";
@@ -507,6 +507,8 @@ export async function runAndroid(options) {
     fileExists,
     writeFile,
     readFile,
+    // The scenario list of a run, as `{ integrated }` -> screens; tests inject a fixed list, a run uses the shared one.
+    buildScreens = defaultBuildScreens,
     makeSeed = ({ root: r, integrated: i, variant }) => {
       const seed = buildSeed({ root: r, integrated: i });
       return JSON.stringify(variant === null ? seed : SEED_VARIANTS[variant](seed));
@@ -582,9 +584,21 @@ export async function runAndroid(options) {
     // A project generated before the config plugin wired the E2E flag into Gradle's bundle task would
     // reuse the bundle of an earlier build with the other flag value, so refuse to build on it.
     const gradleFile = join(android, "app", "build.gradle");
-    if (!fileExists(gradleFile) || !readFile(gradleFile).toString("utf8").includes(E2E_BUNDLE_INPUTS_MARKER)) {
+    const gradleText = fileExists(gradleFile) ? readFile(gradleFile).toString("utf8") : "";
+    if (!gradleText.includes(E2E_BUNDLE_INPUTS_MARKER)) {
       errorLog(
         `${gradleFile} does not carry the E2E build wiring (no line "${E2E_BUNDLE_INPUTS_MARKER}"), so a build could keep a stale JavaScript bundle. ` +
+          "Regenerate the project with: npx expo prebuild --platform android --no-install",
+      );
+      return 2;
+    }
+    // A project generated from another app.json versionCode installs as a different build (a downgrade
+    // fails on the device, after the boot), so refuse before any Gradle or adb call.
+    const generatedVersionCode = /\bversionCode\s+(\d+)/.exec(gradleText)?.[1];
+    const appVersionCode = JSON.parse(readFile(join(root, "app.json")).toString("utf8")).expo?.android?.versionCode;
+    if (generatedVersionCode !== String(appVersionCode)) {
+      errorLog(
+        `${gradleFile} is generated from versionCode ${generatedVersionCode ?? "(none)"}, but app.json says ${appVersionCode}. ` +
           "Regenerate the project with: npx expo prebuild --platform android --no-install",
       );
       return 2;

@@ -82,6 +82,13 @@ const HOME = "/home/test";
 const SDK = join(HOME, "Android", "Sdk");
 const ADB = join(SDK, "platform-tools", "adb");
 const APK = apkPath(ROOT);
+// The versionCode of the fake app.json and of the fake generated build.gradle when a test does not set one.
+const APP_VERSION_CODE = 20602;
+
+// A generated android/app/build.gradle with the E2E bundle-input marker and the given versionCode in defaultConfig.
+function buildGradleText(versionCode: number) {
+  return `${E2E_BUNDLE_INPUTS_MARKER}\nandroid {\n    defaultConfig {\n        versionCode ${versionCode}\n    }\n}\n`;
+}
 
 type Call = { command: string; args: string[]; options?: Record<string, unknown> };
 
@@ -109,6 +116,42 @@ const FAKE_SEED = JSON.stringify({
   settings: { hasCompletedFirstRun: true },
   integrated: null,
 });
+
+// The scenario list the runner tests select from, passed in through the runner's buildScreens dependency. Each
+// entry carries the fields the runner reads (name, route, ready, steps), modelled on a real scenario so the
+// scripted dumps satisfy it; routes and order need not match the shared list, since the fake device ignores
+// routes. A scenario added to the shared list cannot change which of these tests' ONLY terms match, or how many
+// scenarios run.
+type FixtureScenario = {
+  name: string;
+  route: string;
+  ready?: string | RegExp;
+  fresh?: boolean;
+  webOnly?: boolean;
+  tabs?: string[];
+  open?: { tap: { text?: string; exact?: boolean; label?: string; pattern?: string } }[];
+  modal?: string;
+  scrollTo?: string;
+};
+const FIXTURE_CHARACTER_ROUTE = "/character/char_rendar";
+const FIXTURE_BATTLE_MASTER_ROUTE = "/character/char_battle_master";
+const FIXTURE_SCENARIOS: FixtureScenario[] = [
+  { name: "Builder Abilities", route: "/build/char_rendar?step=abilities", ready: /points remaining/i },
+  { name: "Builder Race language choice", route: "/build/char_half_elf?step=race", ready: /Granted Languages:/, scrollTo: "Granted Languages:" },
+  { name: "Builder Class feats", route: "/build/char_half_elf?step=asiFeats", ready: /Selected Ability Improvements/i, scrollTo: "Selected Ability Improvements" },
+  { name: "Builder Class fighting styles card collapsed", route: "/build/char_fighter?step=classChoices", fresh: true, ready: "Fighting Styles", open: [{ tap: { text: "Fighting Styles", exact: true } }], scrollTo: "Fighting Styles" },
+  { name: "Abilities rolled", route: "/build/char_rendar?step=abilities", open: [{ tap: { text: "Rolled", exact: true } }, { tap: { text: "Roll", exact: true } }], ready: /reroll/i, scrollTo: "Reroll" },
+  { name: "Stats", route: FIXTURE_CHARACTER_ROUTE, tabs: ["Stats"], ready: /hit points/i },
+  { name: "Stats add language modal", route: FIXTURE_CHARACTER_ROUTE, tabs: ["Stats"], open: [{ tap: { label: "Add language" } }], modal: "Add Language" },
+  { name: "Stats battle master superiority dice", route: FIXTURE_BATTLE_MASTER_ROUTE, tabs: ["Stats"], ready: /hit points/i, scrollTo: "Superiority Dice: 4d8 + 2d6" },
+  { name: "Actions", route: FIXTURE_CHARACTER_ROUTE, tabs: ["Actions"], ready: /attack action/i },
+  { name: "Actions battle master maneuver dice", route: FIXTURE_BATTLE_MASTER_ROUTE, tabs: ["Actions"], ready: /battle master maneuvers/i, scrollTo: "BATTLE MASTER MANEUVERS" },
+  { name: "Review notices none", route: FIXTURE_CHARACTER_ROUTE, tabs: ["Stats"], ready: /hit points/i },
+  { name: "Rest modal", route: FIXTURE_CHARACTER_ROUTE, tabs: ["Stats"], open: [{ tap: { pattern: "^Take Rest" } }], modal: "Rest & Recovery" },
+  { name: "Home", route: "/", ready: /5e Character Builder/ },
+  { name: "Settings", route: "/options", ready: /settings & compendium/i, scrollTo: "Skip beasts" },
+  { name: "New character draft", route: "/", webOnly: true, ready: "Choose Your Class:" },
+];
 
 // A fake device world. `devices` is the `adb devices` output before the runner possibly boots an
 // emulator, `bootDevices` after startEmulator ran. Everything else is scripted per command.
@@ -176,10 +219,15 @@ function makeWorld(options: {
   startClock?: number;
   // Folders under <tmpRoot>/layout-android that already exist (for the taken-name suffix).
   existingLayoutDirs?: string[];
-  /** The text of android/app/build.gradle the fake returns; the default carries the E2E bundle-input marker. */
+  /** The text of android/app/build.gradle the fake returns; the default carries the E2E bundle-input marker and the app's versionCode. */
   gradleText?: string;
+  // The versionCode the fake build.gradle is generated from, and the one the fake app.json declares.
+  gradleVersionCode?: number;
+  appVersionCode?: number;
   // The fake os.tmpdir() of the world, so tests can isolate their run folders.
   tmpRoot?: string;
+  // The shared scenario list instead of FIXTURE_SCENARIOS, for the tests about that list (--list, --integrated).
+  realScenarios?: boolean;
 }) {
   const calls: Call[] = [];
   const starts: { bin: string; args: string[]; logPath: string; env?: Record<string, string> }[] = [];
@@ -355,7 +403,12 @@ function makeWorld(options: {
       writeFile: (p: string, content: string) => {
         writes.push({ path: p, content });
       },
-      readFile: (p: string) => (p.endsWith(join("app", "build.gradle")) ? Buffer.from(options.gradleText ?? E2E_BUNDLE_INPUTS_MARKER) : readFileSync(p)),
+      readFile: (p: string) => {
+        if (p.endsWith(join("app", "build.gradle"))) return Buffer.from(options.gradleText ?? buildGradleText(options.gradleVersionCode ?? APP_VERSION_CODE));
+        if (p === join(ROOT, "app.json")) return Buffer.from(JSON.stringify({ expo: { android: { versionCode: options.appVersionCode ?? APP_VERSION_CODE } } }));
+        return readFileSync(p);
+      },
+      buildScreens: options.realScenarios ? buildScreens : () => FIXTURE_SCENARIOS,
       makeSeed: () => {
         seedCalls += 1;
         return FAKE_SEED;
@@ -538,7 +591,7 @@ test("an unmatched ONLY term exits 2, lists the scenario names and never calls a
 });
 
 test("--list prints the scenario names as JSON and touches nothing", async () => {
-  const world = makeWorld({ argv: ["--list"] });
+  const world = makeWorld({ argv: ["--list"], realScenarios: true });
   const code = await world.runRun();
   assert.equal(code, 0);
   assert.deepEqual(JSON.parse(world.logs[0]), buildScreens({ integrated: false }).map((s: { name: string }) => s.name));
@@ -546,7 +599,7 @@ test("--list prints the scenario names as JSON and touches nothing", async () =>
 });
 
 test("--integrated switches the scenario list the ONLY terms match against", async () => {
-  const srd = makeWorld({ ...emulatorWorld, env: { ONLY: "tiefling" }, argv: ["--no-build"] });
+  const srd = makeWorld({ ...emulatorWorld, env: { ONLY: "tiefling" }, argv: ["--no-build"], realScenarios: true });
   assert.equal(await srd.runRun(), 2);
   // The integrated list holds the two Tiefling scenarios; their dumps carry the tabs, the choice row and
   // the CHA pick, so both play through.
@@ -558,6 +611,7 @@ test("--integrated switches the scenario list the ONLY terms match against", asy
     ...emulatorWorld,
     env: { ONLY: "tiefling", WIDTHS: "360" },
     argv: ["--no-build", "--integrated"],
+    realScenarios: true,
     dumpXml: (poll) => (poll <= 4 ? tiefling0 : tiefling1),
   });
   assert.equal(await integrated.runRun(), 0);
@@ -729,6 +783,25 @@ test("a generated android/ project without the bundle-input wiring stops with th
   assert.equal(world.callsTo("gradlew").length, 0);
   assert.equal(world.calls.length, 0);
   assert.equal(world.starts.length, 0);
+});
+
+test("a generated project at another versionCode than app.json stops with both values and the prebuild hint, before any device work", async () => {
+  const world = makeWorld({ ...emulatorWorld, argv: [], gradleVersionCode: 20501, appVersionCode: 20602 });
+  const code = await world.runRun();
+  assert.equal(code, 2);
+  const errors = world.errors.join("\n");
+  assert.ok(errors.includes("20501"), "names the generated versionCode");
+  assert.ok(errors.includes("20602"), "names the app.json versionCode");
+  assert.ok(errors.includes("npx expo prebuild --platform android --no-install"));
+  assert.equal(world.callsTo("gradlew").length, 0);
+  assert.equal(world.calls.length, 0, "a refusal costs no device call, let alone a boot");
+  assert.equal(world.starts.length, 0);
+});
+
+test("--no-build installs the APK already built without comparing versionCodes", async () => {
+  const world = makeWorld({ ...emulatorWorld, argv: ["--no-build"], gradleVersionCode: 20501, appVersionCode: 20602, env: { WIDTHS: "360" } });
+  assert.equal(await world.runRun(), 0);
+  assert.equal(world.callsTo(`install -r ${APK}`).length, 1);
 });
 
 test("a missing APK with --no-build stops the run before installing and before any device work", async () => {
@@ -1032,10 +1105,10 @@ test("a tab whose target never shows fails the scenario, saves the -FAILED.png s
   assert.ok(world.errors.join("\n").includes("[360dp] Stats"));
   assert.equal(world.callsTo("input tap").length, 0);
   // The failed step target is a failure after launch: every selected scenario (ONLY "Stats" matches
-  // seven) saves its stuck screen as -FAILED.png, and no normal screenshot is taken.
+  // three in the fixture) saves its stuck screen as -FAILED.png, and no normal screenshot is taken.
   const failed = join(shots, "Stats-360-FAILED.png");
-  assert.equal(world.callsTo("screencap").length, 7);
-  assert.equal(world.callsTo("pull").length, 7);
+  assert.equal(world.callsTo("screencap").length, 3);
+  assert.equal(world.callsTo("pull").length, 3);
   assert.ok(world.callsTo("screencap").every((c) => (c.args.at(-1) as string).includes("-FAILED.png")));
   assert.ok(existsSync(failed));
   assert.deepEqual([...readFileSync(failed).subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -1531,6 +1604,7 @@ test("LAYOUT_INTEGRATED=1 selects the integrated scenario list like --integrated
     ...emulatorWorld,
     env: { ONLY: "tiefling", WIDTHS: "360", LAYOUT_INTEGRATED: "1" },
     argv: ["--no-build"],
+    realScenarios: true,
     dumpXml: (poll) => (poll <= 4 ? tiefling0 : tiefling1),
   });
   assert.equal(await world.runRun(), 0);

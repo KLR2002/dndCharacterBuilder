@@ -117,6 +117,38 @@ test("messages whose union has a different set of members do not compare equal",
   assert.equal(result.resolved, 1);
 });
 
+// tsc shortens a long object type in a message to "{ id: string; ...; ... 69 more ...; notes: string; }", where the
+// number counts the members it left out. Adding one field to the type changes that number, not the error, so the
+// count is normalized to a placeholder before messages are compared or recorded.
+
+const MORE_OUTPUT = (count: number, trailing = "notes: string") =>
+  `checks/invented.test.ts(5,9): error TS2345: Argument of type '{ id: string; ...; ... ${count} more ...; ${trailing}; }' is not assignable to parameter of type 'Widget'.\n`;
+
+test("two messages that differ only in the '... N more ...' count compare equal", () => {
+  const recorded = toBaseline(parseTscOutput(MORE_OUTPUT(69)));
+  const grown = parseTscOutput(MORE_OUTPUT(70));
+  const result = compareToBaseline(grown, recorded);
+  assert.deepEqual(result.newErrors, []);
+  assert.equal(result.resolved, 0);
+});
+
+test("a message with different text around the '... N more ...' placeholder is still a new error", () => {
+  const recorded = toBaseline(parseTscOutput(MORE_OUTPUT(69)));
+  const changed = parseTscOutput(MORE_OUTPUT(70, "labels: string"));
+  const result = compareToBaseline(changed, recorded);
+  assert.equal(result.newErrors.length, 1);
+  assert.equal(result.newErrors[0].line, 5);
+  assert.equal(result.resolved, 1);
+});
+
+test("two missing-property messages that differ only in the 'and N more.' count compare equal", () => {
+  const missing = (count: number) =>
+    `checks/invented.test.ts(8,3): error TS2740: Type '{ name: string; }' is missing the following properties from type 'Gizmo': size, weight, colour, and ${count} more.\n`;
+  const result = compareToBaseline(parseTscOutput(missing(9)), toBaseline(parseTscOutput(missing(8))));
+  assert.deepEqual(result.newErrors, []);
+  assert.equal(result.resolved, 0);
+});
+
 test("the normalizer leaves a message without unions unchanged", () => {
   const plain = "Type 'string' is not assignable to type 'number'.";
   assert.equal(normalizeMessage(plain), plain);
